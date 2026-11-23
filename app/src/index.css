@@ -97,8 +97,8 @@
  *   line-dashed(2.05)·photo-border(1.36)는 장식선 전용. 입력칸처럼 알아봐야 하는 테두리는 ink로 [03-1.4.11]
  */
 @theme static {
-  --color-paper: #f8f6f1; /* 배경, 종이색 */
-  --color-paper-highlight: #fdfcf9; /* 강조 칸 배경 (주말 칸) */
+  --color-paper: #f3eee4; /* 배경, 종이색 — 오트 화이트 (2026-11-23 대표 결정) */
+  --color-paper-highlight: #f9f6f0; /* 강조 칸 배경 (주말 칸) — 오트 화이트보다 한 톤 밝게 */
   --color-ink: #3a2626; /* 기본 글자·선·진한 요소, 내가 쓴 글 */
   --color-ink-muted: #6b5450; /* 보조 글자, 비활성 메뉴 */
   --color-pink: #e9b7be; /* 테이프, 배지 배경, 사진 자리 */
@@ -143,7 +143,7 @@
 @layer base {
   html,
   body {
-    background: var(--color-counter);
+    background: var(--color-paper); /* 화면 전체 바탕도 오트 화이트 — 넓은 화면의 양옆까지 (2026-11-23 대표 결정) */
     color: var(--color-ink);
     font-family: var(--font-body);
     line-height: 1.6;
@@ -189,7 +189,7 @@
 
 /* 바탕 종이 결 (레퍼런스 1·3·4의 종이 질감) */
 .grain {
-  background-color: var(--color-counter);
+  background-color: var(--color-paper); /* 오트 화이트 (2026-11-23 대표 결정) */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.12 0 0 0 0 0.14 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -1668,3 +1668,28 @@ textarea.wl__input { display: block; resize: none; overflow: hidden; line-height
 .diary.is-editing .decor .wl__input,
 .diary.is-editing .decor .wl__box--btn,
 .diary.is-editing .decor:has(.wl__input) .wl__dot { pointer-events: auto; }
+
+/* ── 화면 넘김 모션 (2026-11-23, lib/motion.ts slideTo) ──
+ * 홈 ↔ 다이어리: 지금 장은 옆으로 나가고 새 장이 반대쪽에서 들어온다. 하단 메뉴는 제자리 */
+.paper-nav--fixed { view-transition-name: paper-nav; }
+@keyframes slide-out-left { to { transform: translateX(-100%); } }
+@keyframes slide-out-right { to { transform: translateX(100%); } }
+@keyframes slide-in-from-right { from { transform: translateX(100%); } }
+@keyframes slide-in-from-left { from { transform: translateX(-100%); } }
+html[data-slide]::view-transition-old(root),
+html[data-slide]::view-transition-new(root) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.22, 0.8, 0.24, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+/* 나가는 장 위로 들어오는 장이 덮이며, 나가는 장에는 살짝 그림자 */
+html[data-slide]::view-transition-new(root) { box-shadow: -10px 0 24px -12px rgb(42 38 34 / 0.35); }
+html[data-slide="next"]::view-transition-old(root) { animation-name: slide-out-left; }
+html[data-slide="next"]::view-transition-new(root) { animation-name: slide-in-from-right; }
+html[data-slide="prev"]::view-transition-old(root) { animation-name: slide-out-right; }
+html[data-slide="prev"]::view-transition-new(root) { animation-name: slide-in-from-left; box-shadow: 10px 0 24px -12px rgb(42 38 34 / 0.35); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-slide]::view-transition-old(root),
+  html[data-slide]::view-transition-new(root) { animation: none; }
+}
