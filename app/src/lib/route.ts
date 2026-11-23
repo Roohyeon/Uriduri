@@ -6,6 +6,8 @@ export type Route =
   /** 자유 꾸미기 보드 (예전 홈, 2026-11-23 / → /decor) */
   | { name: 'desk' }
   | { name: 'album' }
+  /** 홈 대표 사진 고르기 (2026-11-23) */
+  | { name: 'cover' }
   | { name: 'login' }
   | { name: 'intro' }
   | { name: 'invite'; token: string }
@@ -30,6 +32,7 @@ const table: [RegExp, (m: RegExpExecArray) => Route][] = [
   [/^\/decor$/, () => ({ name: 'desk' })], // 자유 꾸미기 보드 (예전 홈)
   [/^\/board$/, () => ({ name: 'list' })], // 영수증 보드
   [/^\/album$/, () => ({ name: 'album' })], // 사진첩
+  [/^\/cover$/, () => ({ name: 'cover' })], // 홈 대표 사진 고르기
   [/^\/login$/, () => ({ name: 'login' })],
   [/^\/welcome\/intro$/, () => ({ name: 'intro' })],
   [new RegExp(`^/i/${ID}$`), (m) => ({ name: 'invite', token: m[1] })],
@@ -59,6 +62,7 @@ export function routePath(r: Route): string {
     case 'desk': return '/decor';
     case 'list': return '/board';
     case 'album': return '/album';
+    case 'cover': return '/cover';
     case 'login': return '/login';
     case 'intro': return '/welcome/intro';
     case 'invite': return `/i/${r.token}`;
@@ -81,6 +85,7 @@ export const routeTitle: Record<Route['name'], string> = {
   news: '주간 신문',
   desk: '꾸미기 보드',
   album: '사진첩',
+  cover: '대표 사진 고르기',
   login: '로그인',
   intro: '앱 소개',
   invite: '초대',

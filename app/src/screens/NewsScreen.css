@@ -180,3 +180,178 @@
   padding-top: 16px;
   border-top: var(--line-solid);
 }
+
+/* ───── 홈 대표 사진안 (2026-11-23) ─────
+ * 위의 .news-headline* · .news-front* · .news__briefs · .news__brief-list · .news-brief* · .news__section-title--small · .news__badges 는
+ * 예전 1면·단신·배지용 — 지금은 안 쓴다 (지우지 않고 남겨 둠) */
+
+/* 날짜 줄: 대표 사진 바로 위 */
+.news-cover { margin-top: 16px; }
+.news-cover__date {
+  margin: 0 0 6px;
+  font-size: var(--text-meta);
+  color: var(--color-ink-muted);
+}
+/* 화면 너비 가득: .news 좌우 여백(16)만큼 밖으로 */
+.news-cover__frame,
+.news-cover__strip { margin: 0 -16px; }
+.news-cover__frame { position: relative; height: 300px; }
+.news-cover__strip { display: block; line-height: 0; }
+.news-cover__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.news-cover__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* 대표 사진은 정해진 300px 칸을 채운다 (가장자리는 잘릴 수 있음) */
+}
+.news-cover__badge {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border-radius: var(--radius-full);
+  pointer-events: none; /* 배지를 눌러도 사진(사진첩)이 눌리게 */
+}
+.news-cover__edit {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--line-solid);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+/* 사진을 못 불러올 때: 같은 자리에 안내 글 */
+.news-photo-missing {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  text-align: center;
+  color: var(--color-ink-muted);
+  background: var(--color-paper-highlight);
+}
+
+/* 우리의 또 다른 기록 */
+.news-more { margin-top: 20px; }
+.news-more__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.news-more__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.news-more__all {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  color: var(--color-ink);
+}
+/* 길면 이 칸 안에서만 세로 스크롤 */
+.news-more__list {
+  max-height: 60vh;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.news-more__list:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+/* 한 줄: 사진 칸 120 고정 + 글. 짝수 줄은 좌우를 바꾼다. 위쪽 정렬 */
+.news-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 10px 0;
+}
+.news-row--flip { grid-template-columns: minmax(0, 1fr) 120px; }
+.news-row--flip .news-row__photo { order: 2; }
+.news-row--flip .news-row__body { order: 1; text-align: right; }
+.news-row--me { color: var(--color-ink); }
+.news-row--partner { color: var(--color-partner); }
+
+.news-row__photo {
+  display: block;
+  width: 120px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.news-row__img {
+  display: block;
+  width: 120px;
+  height: auto;       /* 원본 비율대로 */
+  max-height: 200px;  /* 200 넘으면 자름 */
+  object-fit: cover;
+}
+.news-row__body { min-width: 0; }
+.news-row__open {
+  /* 단추는 내용이 짧으면 세로 가운데로 가서, flex로 위쪽에 붙인다 (날짜 = 사진 윗선) */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.news-row__date {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: var(--text-meta);
+  line-height: 1.2; /* 사진 윗선과 같은 높이에서 시작 */
+  color: var(--color-ink-muted);
+}
+.news-row__text {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--clamp, 4);
+  line-clamp: var(--clamp, 4);
+}
+.news-row__text--open {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+.news-row--flip .news__more { margin-left: 0; margin-right: -4px; }

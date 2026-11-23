@@ -1,27 +1,27 @@
-import { useId, useMemo, type CSSProperties } from 'react';
-import { MOOD_NAMES, type Receipt } from '../data';
-import { dday, todayIso } from '../lib/dates';
-import { inWeek, issueNo, pickBriefs, pickFront, weekOfMonth } from '../lib/news';
-import { Badge, BottomNav, DayLabel, NewsHeader, Polaroid, useLineClamp, weekdayOf, WEEKDAY_KO, type PaperTab } from '../components/paper';
+import { useId, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
+import type { Receipt } from '../data';
+import { todayIso } from '../lib/dates';
+import { issueNo, weekOfMonth } from '../lib/news';
+import { coverStore, enDate, newestFirst, resolveCover } from '../lib/cover';
+import { routePath } from '../lib/route';
+import type { ReceiptRec } from '../services';
+import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
 import type { BoardData, Nav, Session } from '../App';
 import './NewsScreen.css';
 
 /*
  * 홈 — 주간 신문 (2026-11-23), 주소 /
- * 신문 헤더 → 이번 주 1면(손글씨 헤드라인 + 폴라로이드 + 기사) → 점선 → 이번 주 단신 → 배지 → 하단 메뉴
- * - 영수증 하나 = 그날 칸의 글 하나. 한 주 = 월~일 (lib/news.ts)
- * - 1면: 이번 주 영수증이 가장 많은 날, 같으면 최근 날짜. 그날 가장 늦게 쓴 글이 헤드라인
- * - 내 글 ink, 상대 글 partner 색 손글씨
- * - 연결: 설정 아이콘 → 설정 / 1면 사진 → 사진첩 / 글 → 영수증 상세
+ * 신문 헤더 → 날짜 줄 → 대표 사진(화면 너비, 높이 300) → 체크 띠 → "우리의 또 다른 기록" 지그재그 목록 → 하단 메뉴
+ * - 대표 사진: 고른 기록, 안 골랐으면 가장 최근 기록. 연필 단추 → 고르기 화면(/cover)
+ *   ⚠ 고른 기록은 이 기기에만 저장 → 상대 화면에는 안 보인다 (lib/cover.ts 참고)
+ * - 목록: 대표를 뺀 모든 기록, 최신순. 사진 칸 너비 120 고정, 높이는 원본 비율(200 넘으면 자름)
+ *   글은 4줄 넘으면 접고 "더 보기". 쓴 사람은 글자색으로만 (나 ink, 상대 partner) + 화면 읽기용 숨김 글
+ * - 연결: 설정 아이콘 → 설정 / 대표 사진 → 사진첩 / 목록 글·사진 → 영수증 상세 / → 화살표 → 영수증 보드(/board)
  *   하단 메뉴 다이어리 → 영수증 보드(/board), 쓰기 → 영수증 발행(/new) — 다이어리·쓰기 화면이 생기면 바꾼다
- * - 사진이 안 보이는 1면(사진 주소를 못 불러옴)은 글 중심으로
  * 예전 홈(자유 꾸미기 보드)은 /decor
  */
 
-const mdText = (iso: string) => {
-  const [, m, d] = iso.split('-').map(Number);
-  return `${m}월 ${d}일`;
-};
+type Item = { r: Receipt; rec: ReceiptRec };
 
 export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   session: Session;
@@ -37,26 +37,28 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   const { month, week } = weekOfMonth(today);
   const [y, m, d] = today.split('-');
 
-  // 이번 주 글 → 1면 · 단신. 고르는 기준(쓴 시각)은 저장된 영수증에만 있어서 records로 고르고 화면용 receipts로 바꾼다
-  const { front, sameDay, briefs, count } = useMemo(() => {
+  // 고르는 기준(쓴 시각·사진 크기)은 저장된 영수증(records)에만 있어서 records로 고르고 화면용 receipts와 짝 짓는다
+  const { cover, rest } = useMemo(() => {
     const view = new Map(board.receipts.map((r) => [r.id, r]));
-    const week = inWeek(board.records, today);
-    const picked = pickFront(week);
-    const toView = (ids: { id: string }[]) => ids.map((x) => view.get(x.id)).filter((r): r is Receipt => !!r);
+    const items = newestFirst(board.records)
+      .map((rec) => ({ rec, r: view.get(rec.id) }))
+      .filter((x): x is Item => !!x.r);
+    const c = resolveCover(items.map((x) => x.rec), coverStore.get(room.id, me));
     return {
-      front: picked ? view.get(picked.item.id) : undefined,
-      // 1면 날의 다른 글 (기사 본문에)
-      sameDay: picked ? toView(pickBriefs(week.filter((r) => r.date === picked.date), picked.item.id, 99)) : [],
-      briefs: picked ? toView(pickBriefs(week.filter((r) => r.date !== picked.date), undefined, 3)) : [],
-      count: week.length,
+      cover: items.find((x) => x.rec.id === c?.id),
+      rest: items.filter((x) => x.rec.id !== c?.id),
     };
-  }, [board.records, board.receipts, today]);
+  }, [board.records, board.receipts, room.id, me]);
 
   const tab = (t: PaperTab) => {
     if (t === 'diary') nav({ name: 'list' });
     if (t === 'write') nav({ name: 'compose' });
   };
   const authorOf = (r: Receipt) => (r.authorId === me ? 'me' : 'partner');
+  const toBoard = (e: MouseEvent) => {
+    e.preventDefault(); // 주소는 그대로 두고 앱 안에서 이동 (새 탭 열기는 href로 가능)
+    nav({ name: 'list' });
+  };
 
   return (
     <div className="news">
@@ -70,58 +72,50 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
           <p className="news__note">인터넷 연결을 확인하고 다시 시도해 주세요.</p>
           <button type="button" className="news__btn" onClick={onRefresh}>다시 불러오기</button>
         </div>
+      ) : !cover ? (
+        <div className="news__empty">
+          <p className="news__empty-title">우리 신문은 아직 비어 있어요</p>
+          <p className="news__note">오늘 있었던 일을 남기면 여기에 실려요.</p>
+          <button type="button" className="news__btn" onClick={() => nav({ name: 'compose' })}>오늘 글 쓰기</button>
+        </div>
       ) : (
         <>
-          <section className="news__front" aria-labelledby="news-front-title">
-            <h2 id="news-front-title" className="news__section-title">이번 주 우리의 1면</h2>
-            {front ? (
-              <Front
-                r={front}
-                author={authorOf(front)}
-                sameDay={sameDay}
-                authorOf={authorOf}
-                onOpen={onOpen}
-                onAlbum={() => nav({ name: 'album' })}
-              />
-            ) : (
-              <div className="news__empty">
-                <p className="news__empty-title">이번 주 신문은 아직 비어 있어요</p>
-                <p className="news__note">오늘 있었던 일을 남기면 1면에 실려요.</p>
-                <button type="button" className="news__btn" onClick={() => nav({ name: 'compose' })}>오늘 글 쓰기</button>
-              </div>
-            )}
+          <section className="news-cover" aria-label="대표 사진">
+            <p className="news-cover__date">
+              {enDate(cover.r.date)}
+              {cover.r.place && <> · {cover.r.place}</>}
+            </p>
+            <div className="news-cover__frame">
+              <button type="button" className="news-cover__photo" onClick={() => nav({ name: 'album' })}>
+                <Photo src={cover.r.photo.src} alt={cover.r.photo.label} className="news-cover__img" />
+                <span className="sr-only">, 사진첩 열기</span>
+              </button>
+              <span className="news-cover__badge"><HeartIcon size={14} />기억하고 싶은 날</span>
+              <button type="button" className="news-cover__edit" aria-label="대표 사진 바꾸기" onClick={() => nav({ name: 'cover' })}>
+                <WriteIcon size={20} />
+              </button>
+            </div>
+            <div className="news-cover__strip"><CheckStrip height={12} /></div>
           </section>
 
-          {front && (
-            <section className="news__briefs" aria-labelledby="news-briefs-title">
-              <h2 id="news-briefs-title" className="news__section-title news__section-title--small">이번 주 단신</h2>
-              {briefs.length ? (
-                <ul className="news__brief-list">
-                  {briefs.map((r) => (
-                    <li key={r.id}>
-                      <button type="button" className={`news-brief news-brief--${authorOf(r)}`} onClick={() => onOpen(r)}>
-                        <span className="news-brief__head">
-                          <DayLabel day={weekdayOf(r.date)} />
-                          <span className="news-brief__date">{mdText(r.date)}</span>
-                        </span>
-                        <span className="news-brief__text">
-                          <span className="sr-only">{authorOf(r) === 'me' ? '나' : r.author}의 글: </span>
-                          {r.memo}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="news__note">이번 주 다른 소식은 아직 없어요.</p>
-              )}
-            </section>
-          )}
-
-          <div className="news__badges">
-            <Badge>D+{dday(room.anniversary, today)}</Badge>
-            <Badge tone="outline">이번 주 {count}편</Badge>
-          </div>
+          <section className="news-more" aria-labelledby="news-more-title">
+            <div className="news-more__head">
+              <h2 id="news-more-title" className="news-more__title">우리의 또 다른 기록</h2>
+              <a href={routePath({ name: 'list' })} className="news-more__all" aria-label="우리의 또 다른 기록 전체 보기" onClick={toBoard}>
+                <ArrowRightIcon size={20} />
+              </a>
+            </div>
+            {rest.length ? (
+              // 길면 이 칸 안에서만 세로 스크롤 — 키보드로도 스크롤할 수 있게 초점을 받는다
+              <ul className="news-more__list" tabIndex={0} aria-label="기록 목록">
+                {rest.map((x, i) => (
+                  <Row key={x.r.id} item={x} flip={i % 2 === 1} author={authorOf(x.r)} onOpen={onOpen} />
+                ))}
+              </ul>
+            ) : (
+              <p className="news__note">아직 다른 기록이 없어요.</p>
+            )}
+          </section>
         </>
       )}
 
@@ -130,58 +124,47 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   );
 }
 
-/** 1면: 손글씨 헤드라인(긴 글은 접기) + 왼쪽 폴라로이드 + 오른쪽 기사 */
-function Front({ r, author, sameDay, authorOf, onOpen, onAlbum }: {
-  r: Receipt;
-  author: 'me' | 'partner';
-  sameDay: Receipt[];
-  authorOf: (r: Receipt) => 'me' | 'partner';
-  onOpen: (r: Receipt) => void;
-  onAlbum: () => void;
-}) {
-  const headId = useId();
+/** 목록 한 줄: 홀수 줄은 사진 왼쪽, 짝수 줄은 사진 오른쪽(글 오른쪽 정렬) */
+function Row({ item: { r, rec }, flip, author, onOpen }: { item: Item; flip: boolean; author: 'me' | 'partner'; onOpen: (r: Receipt) => void }) {
+  const textId = useId();
   const { ref, open, toggle, showToggle } = useLineClamp<HTMLSpanElement>(r.memo);
   const who = author === 'me' ? '나' : r.author;
-  const hasPhoto = !!r.photo.src;
-  const day = weekdayOf(r.date);
 
   return (
-    <>
-      <button type="button" className={`news-headline news-headline--${author}`} onClick={() => onOpen(r)}>
-        {/* 단추 안에는 <p>를 못 넣어서 span (CSS에서 block) */}
-        <span ref={ref} id={headId} className={`news-headline__text${open ? ' news-headline__text--open' : ''}`} style={{ '--clamp': 3 } as CSSProperties}>
-          <span className="sr-only">{who}의 글: </span>
-          {r.memo}
-        </span>
-        <span className="sr-only"> 영수증 보기</span>
+    <li className={`news-row news-row--${author}${flip ? ' news-row--flip' : ''}`}>
+      {/* 사진도 같은 상세로 — 글 단추와 겹치므로 화면 읽기·탭 이동에서는 뺀다 */}
+      <button type="button" className="news-row__photo" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(r)}>
+        <Photo src={r.photo.src} alt="" w={rec.photoW} h={rec.photoH} className="news-row__img" />
       </button>
-      {showToggle && (
-        <button type="button" className="news__more" aria-expanded={open} aria-controls={headId} onClick={toggle}>
-          {open ? '접기' : '더 보기'}
+      <div className="news-row__body">
+        <button type="button" className="news-row__open" onClick={() => onOpen(r)}>
+          <span className="news-row__date">{enDate(r.date)}</span>
+          {/* 단추 안이라 <p> 대신 span (CSS에서 block) */}
+          <span ref={ref} id={textId} className={`news-row__text${open ? ' news-row__text--open' : ''}`} style={{ '--clamp': 4 } as CSSProperties}>
+            <span className="sr-only">{who}의 글: </span>
+            {r.memo}
+          </span>
+          <span className="sr-only"> 영수증 보기</span>
         </button>
-      )}
-
-      <div className={`news-front${hasPhoto ? '' : ' news-front--text'}`}>
-        {hasPhoto && (
-          <div className="news-front__photo">
-            <Polaroid src={r.photo.src} alt={r.photo.label} tilt={-3} width={140} tape="top" onClick={onAlbum} clickLabel="사진첩 열기" />
-          </div>
+        {showToggle && (
+          <button type="button" className="news__more" aria-expanded={open} aria-controls={textId} onClick={toggle}>
+            {open ? '접기' : '더 보기'}
+          </button>
         )}
-        <div className="news-front__article">
-          <p className="news-front__meta">
-            {mdText(r.date)} {WEEKDAY_KO[day]}
-            {r.place && <> · {r.place}</>}
-          </p>
-          {r.mood && <p className="news-front__body">이날 기분은 ‘{MOOD_NAMES[r.mood]}’.</p>}
-          {sameDay.map((s) => (
-            <button key={s.id} type="button" className={`news-front__more-entry news-front__more-entry--${authorOf(s)}`} onClick={() => onOpen(s)}>
-              <span className="sr-only">{authorOf(s) === 'me' ? '나' : s.author}의 같은 날 글: </span>
-              {s.memo}
-            </button>
-          ))}
-          <p className="news-front__byline">글 · {r.author}</p>
-        </div>
       </div>
-    </>
+    </li>
   );
+}
+
+/** 사진 — 주소가 없거나 못 불러오면 같은 자리에 안내 글 */
+function Photo({ src, alt, w, h, className }: { src?: string; alt: string; w?: number; h?: number; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <span className={`${className} news-photo-missing`} style={w && h ? { aspectRatio: `${w} / ${h}` } : undefined} role={alt ? 'img' : undefined} aria-label={alt || undefined}>
+        <span aria-hidden="true">사진을 불러오지 못했어요</span>
+      </span>
+    );
+  }
+  return <img src={src} alt={alt} width={w} height={h} className={className} onError={() => setFailed(true)} />;
 }

@@ -23,6 +23,7 @@ import { DetailScreen } from './screens/DetailScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { DeskScreen } from './screens/DeskScreen';
 import { NewsScreen } from './screens/NewsScreen';
+import { CoverScreen } from './screens/CoverScreen';
 import { AlbumScreen } from './screens/AlbumScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { IntroScreen, SplashScreen } from './screens/IntroScreens';
@@ -283,6 +284,7 @@ export default function App() {
         {route.name === 'news' && sess.room && <NewsScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onRefresh={reloadAll} />}
         {/* 자유 꾸미기 보드 (예전 홈, 주소 /decor) */}
         {route.name === 'desk' && sess.room && <DeskScreen session={sess} board={board} nav={navigate} />}
+        {route.name === 'cover' && sess.room && <CoverScreen session={sess} board={board} nav={navigate} />}
         {route.name === 'album' && sess.room && <AlbumScreen roomId={sess.room.id} receipts={board.receipts} nav={navigate} />}
         {route.name === 'compose' && sess.room && (
           <ComposeScreen me={sess.profile?.nickname ?? ''} anniversary={sess.room.anniversary} nav={navigate} onDone={afterPublish} />

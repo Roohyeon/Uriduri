@@ -49,3 +49,10 @@ export const HeartIcon = ({ size = 14 }: { size?: number }) => (
     <path d="M12 19s-7-4.4-7-9.5A3.8 3.8 0 0 1 12 7a3.8 3.8 0 0 1 7 2.5C19 14.6 12 19 12 19Z" />
   </Svg>
 );
+
+/** 오른쪽 화살표 (전체 보기) */
+export const ArrowRightIcon = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Svg>
+);
