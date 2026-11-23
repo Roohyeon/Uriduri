@@ -171,7 +171,12 @@ export function HomeSkeleton({ mode, onWrite }: { mode: 'empty' | 'loading'; onW
     <div className={`news-skel${loading ? ' news-skel--loading' : ''}`} aria-busy={loading || undefined}>
       {loading && <p className="sr-only" role="status">신문을 불러오고 있어요</p>}
       <div className="news-cover">
-        <p className="news-cover__date" aria-hidden="true"><span className="news-skel__bar news-skel__bar--date" /></p>
+        {loading ? (
+          <p className="news-cover__date" aria-hidden="true"><span className="news-skel__bar news-skel__bar--date" /></p>
+        ) : (
+          // 빈 상태: 대표 사진 자리 위에 오늘 날짜 (실제 홈의 날짜 줄과 같은 자리·모양)
+          <p className="news-cover__date">{enDate(todayIso())}</p>
+        )}
         <div className="news-cover__frame">
           <div className="news-skel__cover">
             {!loading && (
