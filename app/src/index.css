@@ -33,8 +33,7 @@
 @theme {
   --color-*: initial;
   --color-counter: #e6e7e9;
-  --color-paper: #fcfcfa;
-  --color-ink: #1f2023;
+  /* --color-paper(#fcfcfa→)·--color-ink(#1f2023→)는 아래 '종이 신문 리뉴얼 토큰'에서 정의 (2026-11-23) */
   --color-fade: #5f5688; /* 2026-11-17 #6e6496→ 회색 바탕 대비 4.32→5.35 [03-1.4.3] */
   --color-seal: #c93a2b;
   --color-seal-ink: #a92e21; /* 빨간 글씨 전용(오류 안내, 위험 행): 오류 바탕 5.9:1, 회색 바탕 5.48:1 [03-1.4.3] */
@@ -82,6 +81,57 @@
 
   --shadow-*: initial;
   --shadow-paper: 0 1px 0 #d5d6d9, 0 6px 14px -8px rgb(31 32 35 / 0.25);
+}
+
+/*
+ * 종이 신문 + 다꾸 리뉴얼 토큰 (2026-11-23) — 신문 홈 · 주간 다이어리 · 오늘 칸 쓰기와 공통 컴포넌트는 이 토큰만 쓴다.
+ * 규칙: 색은 아래 10가지 안에서만. 그라데이션·그림자·네온 효과 금지.
+ * paper·ink는 위 기존 토큰과 이름이 같아 여기서 값을 덮어쓴다 → 기존 화면도 같은 종이·잉크색으로 바뀜.
+ * static: 아직 클래스로 안 쓰여도 CSS 변수를 항상 내보낸다 (컴포넌트 CSS에서 var()로 참조).
+ *
+ * 명암 대비 (WCAG, 계산값) [03-1.4.3]
+ *   ink 위 paper 12.59 · paper-highlight 13.25 · white 14.14
+ *   ink-muted 위 paper 6.22 · paper-highlight 6.54
+ *   partner 위 paper 5.85 · paper-highlight 6.16 · white 6.57
+ *   pink-text-on-pink 위 pink 5.88 · ink 위 pink 8.07
+ *   line-dashed(2.05)·photo-border(1.36)는 장식선 전용. 입력칸처럼 알아봐야 하는 테두리는 ink로 [03-1.4.11]
+ */
+@theme static {
+  --color-paper: #f7f1e8; /* 배경, 종이색 */
+  --color-paper-highlight: #fbf7f1; /* 강조 칸 배경 (주말 칸) */
+  --color-ink: #3a2626; /* 기본 글자·선·진한 요소, 내가 쓴 글 */
+  --color-ink-muted: #6b5450; /* 보조 글자, 비활성 메뉴 */
+  --color-pink: #e9b7be; /* 테이프, 배지 배경, 사진 자리 */
+  --color-pink-text-on-pink: #72243e; /* 핑크 배경 위 글자 */
+  --color-partner: #9a3e55; /* 상대가 쓴 글 */
+  --color-line-dashed: #b9a898; /* 점선 칸 테두리 */
+  --color-photo-border: #dccfc0; /* 폴라로이드 테두리 */
+  --color-white: #ffffff; /* 폴라로이드 틀, 입력창 배경 */
+
+  /* 글꼴 (모두 SIL OFL 1.1, @fontsource로 앱에 포함 — main.tsx) */
+  --font-serif: 'Noto Serif KR', 'Apple SD Gothic Neo', 'Malgun Gothic', serif; /* 본문·제목 400/600 */
+  --font-diary: 'Gaegu', 'Noto Serif KR', cursive; /* 손글씨: 일기 내용, 강조 문구 */
+  --font-masthead: 'Playfair Display', 'Noto Serif KR', serif; /* 영문 제호 700 */
+
+  /* 글자 크기 */
+  --text-masthead: 34px; /* 제호 */
+  --text-title: 21px; /* 화면 제목 (20~22) */
+  --text-body: 13px; /* 본문 */
+  --text-diary: 18px; /* 손글씨 일기 (17~19) */
+  --text-headline: 44px; /* 손글씨 헤드라인 */
+  --text-meta: 11px; /* 라벨·메타 정보 (작은 쪽) */
+  --text-label: 12px; /* 라벨·메타 정보 (큰 쪽) */
+
+  /* 모양 */
+  --radius-cell: 6px; /* 요일 칸 모서리. 알약 라벨은 --radius-full */
+}
+
+/* 선·크기 토큰 (테마 이름 공간 밖이라 :root에 둔다) */
+:root {
+  --line-double: 4px double var(--color-ink); /* 제호 아래, 하단 메뉴 위 */
+  --line-solid: 1px solid var(--color-ink); /* 섹션 구분 */
+  --line-dashed: 1px dashed var(--color-line-dashed); /* 요일 칸 테두리, 기사 사이 구분 */
+  --touch-min: 44px; /* 버튼·터치 영역 최소 높이 [03-2.5.8] */
 }
 
 @layer base {
