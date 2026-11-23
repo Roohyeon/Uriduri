@@ -55,7 +55,7 @@ function homeItem(id: string, author: 'me' | 'partner', date: string, memo: stri
   return { r, w, h };
 }
 
-/** 홈 예시 목록은 3개만 (긴 글 · 가로 사진 · 세로 사진) */
+/** 홈 예시 목록은 3개만 — 사진 비율 가로 4:3(800×600) · 1:1 · 세로 3:4 */
 const LONG_MEMO = '비 오는 날 우산 하나 같이 쓰고 걷다가 둘 다 어깨가 다 젖었는데 그래도 웃겼던 하루였어 고마워 정말로';
 
 export function PaperPreviewScreen() {
@@ -64,9 +64,9 @@ export function PaperPreviewScreen() {
   const home = useMemo(() => ({
     cover: homeItem('c1', 'partner', '2026-11-24', '다음에 또 가자!', 1200, 900, { place: 'Seongsu' }),
     rest: [
-      homeItem('h1', 'me', '2026-11-24', '성수에서 소금빵 먹었다', 800, 600),
-      homeItem('h2', 'partner', '2026-11-22', LONG_MEMO, 1200, 400),
-      homeItem('h3', 'me', '2026-11-20', '세로로 긴 사진 (200px에서 잘림)', 400, 1000),
+      homeItem('h1', 'me', '2026-11-24', '성수에서 소금빵 먹었다 (가로 4:3)', 800, 600),
+      homeItem('h2', 'partner', '2026-11-22', LONG_MEMO + ' (정사각 1:1)', 600, 600),
+      homeItem('h3', 'me', '2026-11-20', '퇴근길 붕어빵 (세로 3:4)', 600, 800),
     ],
     single: homeItem('s1', 'me', '2026-11-26', '하나뿐인 기록', 900, 1200, { place: '한강' }),
     broken: homeItem('b1', 'me', '2026-11-26', '대표 사진을 못 불러옴', 900, 1200, { broken: true }),

@@ -13,7 +13,8 @@ import './NewsScreen.css';
  * 신문 헤더 → 날짜 줄 → 대표 사진(화면 너비, 높이 300) → 체크 띠 → "우리의 또 다른 기록" 지그재그 목록 → 하단 메뉴
  * - 대표 사진: 고른 기록, 안 골랐으면 가장 최근 기록. 연필 단추 → 고르기 화면(/cover)
  *   ⚠ 고른 기록은 이 기기에만 저장 → 상대 화면에는 안 보인다 (lib/cover.ts 참고)
- * - 목록: 대표를 뺀 모든 기록, 최신순. 사진 칸 너비 120 고정, 높이는 원본 비율(200 넘으면 자름)
+ * - 목록: 대표를 뺀 모든 기록, 최신순. 사진 칸 너비 120 고정, 높이는 원본 비율(가로 4:3 · 1:1 · 세로 3:4 등, 200 넘으면 자름)
+ *   목록이 비면 줄 모양은 두고 사진 자리에 "아직 다른 기록이 없어요"
  *   글은 4줄 넘으면 접고 "더 보기". 목록 칸 안 스크롤 없음. 쓴 사람은 글자색으로만 (나 ink, 상대 partner) + 화면 읽기용 숨김 글
  * - 연결: 설정 아이콘 → 설정 / 대표 사진 → 사진첩 / 목록 글·사진 → 영수증 상세 / → 화살표 → 영수증 보드(/board)
  *   하단 메뉴 다이어리 → 영수증 보드(/board), 쓰기 → 영수증 발행(/new) — 다이어리·쓰기 화면이 생기면 바꾼다
@@ -144,7 +145,13 @@ export function HomeFeed({ cover, rest, authorOf, onOpen, onAlbum, onEditCover, 
             ))}
           </ul>
         ) : (
-          <p className="news__note">아직 다른 기록이 없어요.</p>
+          // 목록이 비어도 줄 모양은 그대로 — 사진 자리(4:3)에 안내 글
+          <div className="news-more__list">
+            <div className="news-row">
+              <span className="news-row__img news-photo-missing" style={{ aspectRatio: '4 / 3' }}>아직 다른 기록이 없어요</span>
+              <span className="news-row__body" />
+            </div>
+          </div>
         )}
       </section>
     </>
