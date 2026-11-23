@@ -1,10 +1,12 @@
-import { useId, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { Receipt } from '../data';
 import { todayIso } from '../lib/dates';
 import { issueNo, weekOfMonth } from '../lib/news';
 import { getWeekStart } from '../lib/weekStartPref';
 import { coverStore, enDate, newestFirst, resolveCover } from '../lib/cover';
 import { routePath } from '../lib/route';
+import { useSwipe } from '../lib/useSwipe';
+import { slideTo } from '../lib/motion';
 import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, PlusIcon, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
 import type { BoardData, Nav, Session } from '../App';
 import './NewsScreen.css';
@@ -53,13 +55,17 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   }, [board.records, board.receipts, room.id, me]);
 
   const tab = (t: PaperTab) => {
-    if (t === 'diary') nav({ name: 'diary' });
+    if (t === 'diary') slideTo('next', () => nav({ name: 'diary' }));
     if (t === 'write') nav({ name: 'compose' });
   };
   const authorOf = (r: Receipt) => (r.authorId === me ? 'me' : 'partner');
 
+  // ← 밀면 다이어리로 (손가락·마우스 끌기). 다이어리 장이 오른쪽에서 밀려 들어온다
+  const root = useRef<HTMLDivElement>(null);
+  useSwipe(root, { onLeft: () => slideTo('next', () => nav({ name: 'diary' })) });
+
   return (
-    <div className="news">
+    <div ref={root} className="news">
       <NewsHeader issueNo={issueNo(room.anniversary, today, weekStartDay)} dateText={`${y}. ${m}. ${d}`} month={month} week={week} onSettings={() => nav({ name: 'settings' })} />
 
       {board.status === 'loading' && !board.records.length ? (

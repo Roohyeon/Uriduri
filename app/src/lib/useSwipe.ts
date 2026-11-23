@@ -1,0 +1,92 @@
+import { useEffect, useRef, type RefObject } from 'react';
+
+/*
+ * 화면 넘기기용 가로 밀기 (2026-11-23) — 홈 ← 밀기 → 다이어리, 다이어리 왼쪽 끝·머리말에서 → 밀기 → 홈
+ * - 손가락: touchstart / touchend (브라우저가 가로 스크롤을 가져가도 끝 위치를 받을 수 있게)
+ * - 마우스: 누른 채 끌기 (pointerType === 'mouse'만)
+ * - 60px 넘게, 세로보다 1.5배 넘게 가로로 움직였을 때만. 입력칸·창(dialog)에서 시작한 밀기는 무시
+ * - from: 이 자리에서 시작한 밀기만 받는다. lock: 받은 밀기 동안 화면이 같이 스크롤되지 않게 막는다
+ * - 마우스로 끌어 넘긴 직후의 클릭은 막는다 (끌다가 놓은 자리의 버튼이 눌리지 않게)
+ */
+const MIN_X = 60;
+
+const ignored = (t: EventTarget | null) =>
+  t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [data-no-swipe]');
+
+type Opts = {
+  onLeft?: () => void;
+  onRight?: () => void;
+  /** 이 자리(화면 좌표)에서 시작한 밀기만. 없으면 어디서든 */
+  from?: (target: Element, x: number, y: number) => boolean;
+  /** 받은 밀기 동안 화면 스크롤을 막는다 (세로 스크롤이 있는 화면에서는 끈다) */
+  lock?: boolean;
+};
+
+export function useSwipe(ref: RefObject<HTMLElement | null>, opts: Opts) {
+  const cb = useRef(opts);
+  cb.current = opts;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let start: { x: number; y: number; locked: boolean } | null = null;
+
+    const begin = (t: EventTarget | null, x: number, y: number) => {
+      if (ignored(t)) return null;
+      const from = cb.current.from;
+      if (from && !(t instanceof Element && from(t, x, y))) return null;
+      return { x, y, locked: !!cb.current.lock };
+    };
+    const finish = (x: number, y: number) => {
+      if (!start) return false;
+      const dx = x - start.x, dy = y - start.y;
+      start = null;
+      if (Math.abs(dx) < MIN_X || Math.abs(dx) < Math.abs(dy) * 1.5) return false;
+      const fn = dx < 0 ? cb.current.onLeft : cb.current.onRight;
+      if (!fn) return false;
+      fn();
+      return true;
+    };
+
+    const tStart = (e: TouchEvent) => {
+      start = e.touches.length === 1 ? begin(e.target, e.touches[0].clientX, e.touches[0].clientY) : null;
+    };
+    // 시작 자리를 정한 밀기: 그 사이 날짜 장이 같이 넘어가지 않게
+    const tMove = (e: TouchEvent) => { if (start?.locked && e.cancelable) e.preventDefault(); };
+    const tEnd = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (t) finish(t.clientX, t.clientY);
+    };
+    const tCancel = () => { start = null; };
+
+    const pDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      start = begin(e.target, e.clientX, e.clientY);
+      if (start?.locked) e.preventDefault(); // 글자 고르기 대신 밀기
+    };
+    const pUp = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      if (finish(e.clientX, e.clientY)) {
+        const block = (c: MouseEvent) => { c.preventDefault(); c.stopPropagation(); };
+        window.addEventListener('click', block, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener('click', block, true), 0);
+      }
+    };
+
+    // capture: 안쪽(날짜 장의 마우스 끌기)보다 먼저 시작 자리를 본다
+    el.addEventListener('touchstart', tStart, { passive: true, capture: true });
+    el.addEventListener('touchmove', tMove, { passive: false });
+    el.addEventListener('touchend', tEnd, { passive: true });
+    el.addEventListener('touchcancel', tCancel, { passive: true });
+    el.addEventListener('pointerdown', pDown, true);
+    window.addEventListener('pointerup', pUp);
+    return () => {
+      el.removeEventListener('touchstart', tStart, true);
+      el.removeEventListener('touchmove', tMove);
+      el.removeEventListener('touchend', tEnd);
+      el.removeEventListener('touchcancel', tCancel);
+      el.removeEventListener('pointerdown', pDown, true);
+      window.removeEventListener('pointerup', pUp);
+    };
+  }, [ref]);
+}
