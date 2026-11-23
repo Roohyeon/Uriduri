@@ -97,8 +97,8 @@
  *   line-dashed(2.05)·photo-border(1.36)는 장식선 전용. 입력칸처럼 알아봐야 하는 테두리는 ink로 [03-1.4.11]
  */
 @theme static {
-  --color-paper: #f7f1e8; /* 배경, 종이색 */
-  --color-paper-highlight: #fbf7f1; /* 강조 칸 배경 (주말 칸) */
+  --color-paper: #f8f6f1; /* 배경, 종이색 */
+  --color-paper-highlight: #fdfcf9; /* 강조 칸 배경 (주말 칸) */
   --color-ink: #3a2626; /* 기본 글자·선·진한 요소, 내가 쓴 글 */
   --color-ink-muted: #6b5450; /* 보조 글자, 비활성 메뉴 */
   --color-pink: #e9b7be; /* 테이프, 배지 배경, 사진 자리 */
