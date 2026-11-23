@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { InkFilterDefs } from './components/Receipt';
 import { Button, Notice } from './components/ui';
 import { parseRoute, routePath, routeTitle, type Route } from './lib/route';
@@ -25,6 +25,11 @@ import { DeskScreen } from './screens/DeskScreen';
 import { AlbumScreen } from './screens/AlbumScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { IntroScreen, SplashScreen } from './screens/IntroScreens';
+
+// 공통 컴포넌트 미리보기 (/dev/paper) — 개발 모드에서만 불러오고, 배포 빌드에서는 빠진다
+const PaperPreviewScreen = import.meta.env.DEV
+  ? lazy(() => import('./screens/PaperPreviewScreen').then((m) => ({ default: m.PaperPreviewScreen })))
+  : null;
 
 export type Nav = (r: Route, opts?: { replace?: boolean }) => void;
 
@@ -60,6 +65,7 @@ function toView(rec: ReceiptRec, s: Session, reads: Set<string>, src?: string): 
 
 /** 로그인·프로필·방 상태에 따라 갈 수 있는 화면을 정한다 (R1~R3 흐름) */
 function guard(route: Route, s: Session): Route | null {
+  if (route.name === 'paperdemo') return null; // 개발 모드 미리보기는 로그인과 상관없이
   // 로그인 전 순서 (2026-11-18): 스플래시 → 소개 4장 → 닉네임 → 사귄 날 → 로그인
   // 이 기기에서 소개를 본 사람은 스플래시 → 바로 로그인
   if (!s.user) {
@@ -240,7 +246,7 @@ export default function App() {
       </div>
     );
   }
-  if (splash === 'show') {
+  if (splash === 'show' && route.name !== 'paperdemo') {
     return <div className="grain min-h-screen"><div className="relative z-0 mx-auto max-w-[390px]"><SplashScreen onDone={endSplash} /></div></div>;
   }
   if (boot || guard(route, sess)) {
@@ -252,6 +258,7 @@ export default function App() {
     <div className="grain min-h-screen">
       <InkFilterDefs />
       <div ref={screenRef} key={key} className="relative z-0 mx-auto min-h-screen max-w-[390px]">
+        {route.name === 'paperdemo' && PaperPreviewScreen && <Suspense fallback={null}><PaperPreviewScreen /></Suspense>}
         {route.name === 'login' && <LoginScreen nav={navigate} onSignedIn={refreshSession} />}
         {route.name === 'invite' && <InviteScreen token={route.token} session={sess} nav={navigate} onJoined={reloadAll} onSignedIn={refreshSession} />}
         {route.name === 'intro' && <IntroScreen nav={navigate} />}
