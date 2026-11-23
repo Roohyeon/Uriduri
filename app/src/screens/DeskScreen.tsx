@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MOOD_NAMES, photoBg, type Receipt } from '../data';
 import { useToast } from '../components/ui';
 import { addDays, dday, todayIso, type IsoDate } from '../lib/dates';
 import { DecorBoard, lift, type DecorApi, type WidgetDef } from '../components/diary/DecorBoard';
-import { LineComposer, ListComposer, StickerPicker, StylePicker, TextComposer, WidgetPicker, type WidgetKind } from '../components/diary/sheets';
-import { CameraSheet } from '../components/diary/CameraSheet';
-import { fitPhotos, type ListKind, type Piece } from '../components/diary/pieces';
-import { frameStyleOf, type FrameStyle, type ListStyle, type MemoStyle } from '../components/diary/styles';
-import { listPhotos, photoUrl, savePhoto, type DiaryPhoto } from '../services/diaryPhotos';
+import { CameraIcon, DecorToolbar, useDecorSheets } from '../components/diary/DecorTools';
+import { listPhotos, photoUrl, type DiaryPhoto } from '../services/diaryPhotos';
 import type { BoardData, Nav, Session } from '../App';
 
 /*
@@ -22,20 +19,6 @@ import type { BoardData, Nav, Session } from '../App';
 
 const FOOTER_TOAST = 'calc(var(--footer-h, 88px) + 24px + env(safe-area-inset-bottom))';
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-
-/** 아래 탭에서 연 창 */
-type Open =
-  | { kind: 'stickers' }
-  | { kind: 'text'; editing?: Extract<Piece, { type: 'text' }> }
-  | { kind: 'line'; editing?: Extract<Piece, { type: 'line' }> }
-  | { kind: 'widgets' }
-  /** 위젯 스타일 고르기. change: 편집 화면에서 이미 붙인 위젯의 스타일 바꾸기 */
-  | { kind: 'style'; widget: WidgetKind; change?: Piece }
-  | { kind: 'memo'; style: MemoStyle; editing?: Extract<Piece, { type: 'memo' }> }
-  | { kind: 'list'; list: ListKind; style: ListStyle; editing?: Extract<Piece, { type: 'list' }> }
-  /** frameId·cell: 포토프레임의 그 칸부터 빈 칸을 채운다 (count장까지) */
-  | { kind: 'camera'; frameId?: string; cell?: number; count?: number; toWidget?: boolean }
-  | null;
 
 /** 사진 위젯에 보여 줄 다이어리 사진 (주소까지 읽어 온 것) */
 type ShownPhoto = DiaryPhoto & { url: string };
@@ -58,9 +41,6 @@ export function DeskScreen({ session, board, nav }: { session: Session; board: B
 
   const [panel, setPanel] = useState<Panel>(null);
   const decorApi = useRef<DecorApi | null>(null);
-  const [open, setOpen] = useState<Open>(null);
-  const close = useCallback(() => setOpen(null), []);
-  const [addOpen, setAddOpen] = useState(false);
 
   // 카메라로 찍은 가장 최근 사진 — 사진 위젯 자리에 보인다
   const [shot, setShot] = useState<ShownPhoto | null>(null);
@@ -136,46 +116,24 @@ export function DeskScreen({ session, board, nav }: { session: Session; board: B
     },
   ];
 
-  const editPiece = (p: Piece) => {
-    if (p.type === 'text') setOpen({ kind: 'text', editing: p });
-    else if (p.type === 'line') setOpen({ kind: 'line', editing: p });
-    else if (p.type === 'memo') setOpen({ kind: 'memo', style: p.style, editing: p });
-    else if (p.type === 'list') setOpen({ kind: 'list', list: p.kind, style: p.style, editing: p });
-  };
-
-  /** 포토프레임의 빈 칸 → 카메라 (그 칸부터 남은 빈 칸 수만큼 찍을 수 있다) */
-  const fillFrame = (frameId: string, cell: number) => {
-    const f = decorApi.current?.getPiece(frameId);
-    if (!f || f.type !== 'frame') return;
-    const count = Math.max(1, f.photos.slice(cell).filter((x) => !x).length);
-    setOpen({ kind: 'camera', frameId, cell, count });
-  };
-
-  /** 스타일을 골랐을 때: 새로 붙이기(쓰기 창·카메라로) 또는 붙인 위젯의 스타일 바꾸기 */
-  const pickStyle = (widget: WidgetKind, style: string, change?: Piece) => {
-    const api = decorApi.current;
-    if (!api) return;
-    if (change) {
-      if (change.type === 'frame') api.update(change.id, { style: style as FrameStyle, photos: fitPhotos(change.photos, style as FrameStyle) });
-      else if (change.type === 'memo') api.update(change.id, { style: style as MemoStyle });
-      else if (change.type === 'list') api.update(change.id, { style: style as ListStyle });
-      close();
-      return;
-    }
-    if (widget === 'memo') setOpen({ kind: 'memo', style: style as MemoStyle });
-    else if (widget === 'frame') {
-      // 빈 액자를 먼저 붙이고 바로 카메라 (닫아도 액자는 남고, 빈 칸을 누르면 다시 찍기)
-      const cells = frameStyleOf(style).cells;
-      const frameId = api.add({ type: 'frame', style: style as FrameStyle, photos: Array(cells).fill(null), date: today, dplus: d });
-      setOpen({ kind: 'camera', frameId, cell: 0, count: cells });
-    } else {
-      // 버킷·투두: 고른 디자인을 바로 화면에 붙이고 골라 둔다. 한 번 더 누르면 그 자리에서 쓴다 (2026-11-20 사용자 요청)
-      // 버킷리스트는 붙인 해를 제목에 ('2026 버킷리스트')
-      const id = api.add({ type: 'list', kind: widget, items: [], style: style as ListStyle, ...(widget === 'bucket' ? { year: new Date().getFullYear() } : {}) });
-      api.focus(id);
-      close();
-    }
-  };
+  const { setOpen, editPiece, fillFrame, changeStyle, sheets } = useDecorSheets({
+    roomId: room.id,
+    me,
+    today,
+    dplus: d,
+    suggestions,
+    api: decorApi,
+    showToast,
+    widgets,
+    // 영수증 위젯은 하나: 떼어 두었으면 다시 붙이고, 이미 있으면 알려 준다
+    onReceiptWidget: () => {
+      if (decorApi.current?.hiddenWidgets().includes('receipt')) {
+        decorApi.current.showWidget('receipt');
+        showToast('영수증 위젯을 붙였어요.');
+      } else showToast('영수증 위젯은 이미 붙어 있어요.');
+    },
+    onPhotosSaved: (saved) => showShot(saved[saved.length - 1]),
+  });
 
   return (
     <DecorBoard
@@ -188,7 +146,7 @@ export function DeskScreen({ session, board, nav }: { session: Session; board: B
       onEditPiece={editPiece}
       onOpenPhoto={() => nav({ name: 'album' })}
       onFillFrame={fillFrame}
-      onChangeStyle={(p) => setOpen({ kind: 'style', widget: p.type === 'list' ? p.kind : (p.type as 'memo' | 'frame'), change: p })}
+      onChangeStyle={changeStyle}
     >
       <header className="diary-header">
         <h1 tabIndex={-1} className="sr-only">
@@ -234,141 +192,13 @@ export function DeskScreen({ session, board, nav }: { session: Session; board: B
         }}
       </SidePanels>
 
-      <footer className="diary-footer">
-        <nav aria-label="붙이기 도구">
-          <ul className="icon-nav">
-            <li>
-              <button type="button" className="icon-nav__btn" aria-label="스티커 붙이기" title="스티커" onClick={() => setOpen({ kind: 'stickers' })}>
-                <StickerIcon />
-              </button>
-            </li>
-            <li>
-              <AddMenu
-                open={addOpen}
-                setOpen={setAddOpen}
-                items={[
-                  { key: 'camera', label: '사진', icon: <CameraIcon size={24} />, run: () => setOpen({ kind: 'camera' }) },
-                ]}
-              />
-            </li>
-            <li>
-              <button type="button" className="icon-nav__btn" aria-label="위젯 붙이기" title="위젯" onClick={() => setOpen({ kind: 'widgets' })}>
-                <WidgetIcon />
-              </button>
-            </li>
-          </ul>
-        </nav>
-      </footer>
+      <DecorToolbar
+        onStickers={() => setOpen({ kind: 'stickers' })}
+        onCamera={() => setOpen({ kind: 'camera' })}
+        onWidgets={() => setOpen({ kind: 'widgets' })}
+      />
 
-      {open?.kind === 'stickers' && (
-        <StickerPicker
-          onClose={close}
-          hiddenWidgets={widgets.filter((w) => decorApi.current?.hiddenWidgets().includes(w.id))}
-          onRestore={(id) => { decorApi.current?.showWidget(id); close(); }}
-          onPick={(art) => { decorApi.current?.add({ type: 'art', art }); close(); }}
-          onWrite={() => setOpen({ kind: 'text' })}
-        />
-      )}
-      {open?.kind === 'text' && (
-        <TextComposer
-          initial={open.editing}
-          onClose={close}
-          onDone={(t) => {
-            if (open.editing) decorApi.current?.update(open.editing.id, t);
-            else decorApi.current?.add({ type: 'text', ...t });
-            close();
-          }}
-        />
-      )}
-      {open?.kind === 'line' && (
-        <LineComposer
-          initial={open.editing?.text}
-          suggestions={suggestions}
-          onClose={close}
-          onDone={(text) => {
-            if (open.editing) decorApi.current?.update(open.editing.id, { text });
-            else decorApi.current?.add({ type: 'line', text, by: me });
-            close();
-          }}
-        />
-      )}
-      {open?.kind === 'widgets' && (
-        <WidgetPicker
-          onClose={close}
-          onPick={(k) => {
-            if (k !== 'receipt') { setOpen({ kind: 'style', widget: k }); return; }
-            // 영수증 위젯은 하나: 떼어 두었으면 다시 붙이고, 이미 있으면 알려 준다
-            close();
-            if (decorApi.current?.hiddenWidgets().includes('receipt')) {
-              decorApi.current.showWidget('receipt');
-              showToast('영수증 위젯을 붙였어요.');
-            } else showToast('영수증 위젯은 이미 붙어 있어요.');
-          }}
-        />
-      )}
-      {open?.kind === 'style' && (
-        <StylePicker
-          kind={open.widget}
-          current={open.change && 'style' in open.change ? (open.change.style as string) : undefined}
-          onClose={close}
-          onBack={open.change ? undefined : () => setOpen({ kind: 'widgets' })}
-          onPick={(st) => pickStyle(open.widget, st, open.change)}
-        />
-      )}
-      {open?.kind === 'memo' && (
-        <LineComposer
-          memo
-          initial={open.editing?.text}
-          suggestions={suggestions}
-          onClose={close}
-          onDone={(text) => {
-            if (open.editing) decorApi.current?.update(open.editing.id, { text });
-            else decorApi.current?.add({ type: 'memo', text, style: open.style });
-            close();
-          }}
-        />
-      )}
-      {open?.kind === 'list' && (
-        <ListComposer
-          kind={open.list}
-          style={open.style}
-          initial={open.editing?.items}
-          onClose={close}
-          onBack={open.editing ? undefined : () => setOpen({ kind: 'style', widget: open.list })}
-          onDone={(items) => {
-            if (open.editing) decorApi.current?.update(open.editing.id, { items });
-            else decorApi.current?.add({ type: 'list', kind: open.list, items, style: open.style });
-            close();
-          }}
-        />
-      )}
-      {open?.kind === 'camera' && (
-        <CameraSheet
-          count={open.count ?? 1}
-          onClose={close}
-          onDone={async (shots) => {
-            const saved = [];
-            for (const sh of shots) saved.push(await savePhoto(room.id, sh.blob, sh.w, sh.h));
-            const f = open.frameId ? decorApi.current?.getPiece(open.frameId) : undefined;
-            if (f && f.type === 'frame') {
-              // 고른 칸부터 빈 칸을 차례로 채운다
-              const photos = [...f.photos];
-              let k = 0;
-              for (let i = open.cell ?? 0; i < photos.length && k < saved.length; i++) if (!photos[i]) photos[i] = saved[k++].id;
-              decorApi.current?.update(f.id, { photos });
-              showToast(`액자에 사진 ${k}장을 넣었어요.`);
-            } else if (open.toWidget) {
-              // 사진 위젯의 빈 자리에서 찍었으면 그 자리에 바로 보인다
-              showToast('사진을 넣었어요. 사진을 누르면 사진첩에서 볼 수 있어요.');
-            } else {
-              decorApi.current?.add({ type: 'photo', photoId: saved[0].id, date: saved[0].date });
-              showToast('사진을 붙였어요. 사진을 누르면 사진첩에서 볼 수 있어요.');
-            }
-            if (saved.length) await showShot(saved[saved.length - 1]);
-            close();
-          }}
-        />
-      )}
+      {sheets}
       {toast}
     </DecorBoard>
   );
@@ -420,68 +250,6 @@ function MiniReceipt({ r, onOpen }: { r: Receipt; onOpen: () => void }) {
         <span className="receipt__row receipt__total"><span>TOTAL</span><span>{r.dplus >= 1 ? `D+${r.dplus}` : `D-${1 - r.dplus}`}</span></span>
       </span>
     </button>
-  );
-}
-
-/* ───────────────── 가운데 + : 둥글게 펼쳐지는 메뉴 ───────────────── */
-
-type AddItem = { key: string; label: string; icon: ReactNode; run: () => void };
-
-function AddMenu({ open, setOpen, items }: { open: boolean; setOpen: (v: boolean) => void; items: AddItem[] }) {
-  const btn = useRef<HTMLButtonElement>(null);
-  const first = useRef<HTMLButtonElement>(null);
-  const wrap = useRef<HTMLDivElement>(null);
-
-  // 열리면 첫 메뉴로 초점. Esc·바깥을 누르면 닫는다
-  useEffect(() => {
-    if (!open) return;
-    first.current?.focus({ preventScroll: true });
-    const key = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btn.current?.focus(); }
-    };
-    const down = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('keydown', key, true);
-    document.addEventListener('pointerdown', down);
-    return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', down); };
-  }, [open, setOpen]);
-
-  // + 위쪽 부채꼴에 고르게: 왼쪽 위 → 위 → 오른쪽 위
-  const spread = 110;
-  const angle = (i: number) => (items.length === 1 ? -90 : -90 - spread / 2 + (spread * i) / (items.length - 1));
-
-  return (
-    <div ref={wrap} className={`radial ${open ? 'is-open' : ''}`}>
-      <ul id="add-menu" className="radial__menu" role="menu" aria-label="붙이기">
-        {items.map((it, i) => (
-          <li key={it.key} role="none" style={{ '--a': `${angle(i)}deg`, '--i': i } as CSSProperties}>
-            <button
-              ref={i === 0 ? first : undefined}
-              type="button"
-              role="menuitem"
-              className="radial__item"
-              tabIndex={open ? 0 : -1}
-              aria-hidden={!open}
-              onClick={() => { setOpen(false); it.run(); }}
-            >
-              <span className="radial__icon">{it.icon}</span>
-              <span className="radial__label">{it.label}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button
-        ref={btn}
-        type="button"
-        className="icon-nav__btn icon-nav__btn--camera radial__toggle"
-        aria-label={open ? '붙이기 메뉴 닫기' : '붙이기 메뉴 열기'}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls="add-menu"
-        onClick={() => setOpen(!open)}
-      >
-        <PlusIcon />
-      </button>
-    </div>
   );
 }
 
@@ -667,49 +435,11 @@ function SettingsIcon() {
   );
 }
 
-function StickerIcon() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 12a9 9 0 1 1-9-9" /><path d="M12 3v5a4 4 0 0 0 4 4h5z" fill="#f6e39b" />
-      <circle cx="7.6" cy="12.6" r="1" fill="currentColor" stroke="none" /><circle cx="10.8" cy="12.6" r="1" fill="currentColor" stroke="none" />
-      <path d="M7 16.2c1.3 1.4 3.4 1.4 4.6 0" />
-    </svg>
-  );
-}
-
-function CameraIcon({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z" /><circle cx="12" cy="13.2" r="3.4" /><path d="M17.6 10.6h.01" />
-    </svg>
-  );
-}
-
 /** 영수증: 아래가 톱니처럼 뜯긴 종이 */
 function ReceiptIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z" /><path d="M9 8h6M9 11.5h6M9 15h3.5" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-/** 위젯: 둥근 네모 넷 (휴대폰 홈 화면 위젯 모양) */
-function WidgetIcon() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2" fill="#f6e39b" />
-      <rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2" />
-      <rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2" />
-      <rect x="13" y="13" width="7.5" height="7.5" rx="3.75" fill="#f7b3c8" />
     </svg>
   );
 }

@@ -369,11 +369,15 @@ const WIDGET_KINDS: { kind: PickKind; name: string }[] = [
 ];
 
 /** 위젯 붙이기: 위젯 그림만 스티커처럼 (이름·바탕 없이) */
-export function WidgetPicker({ onPick, onClose }: { onPick: (k: PickKind) => void; onClose: () => void }) {
+export function WidgetPicker({ onPick, onClose, noReceipt = false }: {
+  onPick: (k: PickKind) => void; onClose: () => void;
+  /** 영수증 위젯 빼기 (다이어리: 홈에만 있는 위젯이라) */
+  noReceipt?: boolean;
+}) {
   return (
     <Sheet title="위젯 붙이기" onClose={onClose} className="sheet-box--glass" grabber>
       <ul className="grid grid-cols-2 gap-3">
-        {WIDGET_KINDS.map((w) => (
+        {WIDGET_KINDS.filter((w) => !(noReceipt && w.kind === 'receipt')).map((w) => (
           <li key={w.kind}>
             <button type="button" onClick={() => onPick(w.kind)} className="widget-pick" aria-label={w.name}>
               <span className="widget-pick__art" aria-hidden="true">{w.kind === 'receipt' ? <ReceiptPreview /> : <WidgetPreview kind={w.kind} />}</span>
