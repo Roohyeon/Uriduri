@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { Receipt } from '../data';
 import {
   Badge,
   BottomNav,
@@ -13,6 +14,7 @@ import {
   type DayEntry,
   type PaperTab,
 } from '../components/paper';
+import { HomeFeed, type HomeItem } from './NewsScreen';
 import './PaperPreviewScreen.css';
 
 /*
@@ -31,14 +33,72 @@ const LONG =
 const me = (id: string, text: string, photo?: DayEntry['photo']): DayEntry => ({ id, text, author: 'me', authorName: '나', photo });
 const you = (id: string, text: string, photo?: DayEntry['photo']): DayEntry => ({ id, text, author: 'partner', authorName: '두리', photo });
 
+/** 예시 사진: 원본 크기(w×h) 비율의 그림. 색은 토큰 값을 읽어서 쓴다 (실제 사진 대신) */
+function samplePhoto(w: number, h: number): string {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name: string) => cs.getPropertyValue(name).trim();
+  const r = Math.min(w, h) / 3;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
+    `<rect width="100%" height="100%" fill="${v('--color-photo-border')}"/>` +
+    `<circle cx="${w / 2}" cy="${h / 2}" r="${r}" fill="${v('--color-pink')}"/>` +
+    `<text x="50%" y="${h / 2 + r * 0.15}" font-size="${r * 0.4}" text-anchor="middle" fill="${v('--color-ink-muted')}">${w}×${h}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** 홈 예시 기록 하나 — src를 비우면 "사진을 못 불러온" 상태 */
+function homeItem(id: string, author: 'me' | 'partner', date: string, memo: string, w: number, h: number, opts: { place?: string; broken?: boolean } = {}): HomeItem {
+  const name = author === 'me' ? '나' : '두리';
+  const r: Receipt = {
+    id, no: id, date, memo, place: opts.place, author: name, authorId: author, dplus: 1, stamps: [], isNew: false,
+    photo: { from: '', to: '', emoji: '', label: `${name}의 ${date} 사진`, src: opts.broken ? undefined : samplePhoto(w, h) },
+  };
+  return { r, w, h };
+}
+
+const LONG_MEMO = '비 오는 날 우산 하나 같이 쓰고 걷다가 둘 다 어깨가 다 젖었는데 그래도 웃겼던 하루였어 고마워 정말로';
+
 export function PaperPreviewScreen() {
   const [tab, setTab] = useState<PaperTab>('news');
   const [opened, setOpened] = useState('');
+  const home = useMemo(() => ({
+    cover: homeItem('c1', 'partner', '2026-11-24', '다음에 또 가자!', 1200, 900, { place: 'Seongsu' }),
+    rest: [
+      homeItem('h1', 'me', '2026-11-24', '성수에서 소금빵 먹었다', 800, 600),
+      homeItem('h2', 'partner', '2026-11-22', LONG_MEMO, 1200, 400),
+      homeItem('h3', 'me', '2026-11-20', '세로로 긴 사진 (200px에서 잘림)', 400, 1000),
+      homeItem('h4', 'partner', '2026-11-18', '사진을 못 불러온 날', 600, 600, { broken: true }),
+      homeItem('h5', 'me', '2026-11-15', LONG_MEMO + ' ' + LONG_MEMO + ' 길게 써 본 글 (50자 넘는 글은 아직 저장이 안 됨 — 접기 확인용)', 600, 800),
+    ],
+    single: homeItem('s1', 'me', '2026-11-26', '하나뿐인 기록', 900, 1200, { place: '한강' }),
+    broken: homeItem('b1', 'me', '2026-11-26', '대표 사진을 못 불러옴', 900, 1200, { broken: true }),
+  }), []);
+  const homeProps = {
+    authorOf: (r: Receipt) => r.authorId as 'me' | 'partner',
+    onOpen: (r: Receipt) => setOpened(`기록 ${r.id} 열기 (상세)`),
+    onAlbum: () => setOpened('대표 사진 → 사진첩'),
+    onEditCover: () => setOpened('연필 → 대표 사진 고르기(/cover)'),
+    onAll: () => setOpened('→ 화살표 → 영수증 보드(/board)'),
+  };
 
   return (
     <main className="paper-preview">
       <h1 className="paper-preview__title">공통 컴포넌트 미리보기</h1>
       <p className="paper-preview__note">개발 모드 전용 · 예시 데이터 · 사진은 사진 자리(pink)로 보여요</p>
+
+      <Section title="홈 — 대표 사진 + 우리의 또 다른 기록 (누르면 아래에 표시)">
+        {opened && <p className="paper-preview__note" role="status">{opened}</p>}
+        <div className="news paper-preview__home">
+          <HomeFeed cover={home.cover} rest={home.rest} {...homeProps} />
+        </div>
+        <p className="paper-preview__note">대표 사진 하나뿐일 때 (목록 빔)</p>
+        <div className="news paper-preview__home">
+          <HomeFeed cover={home.single} rest={[]} {...homeProps} />
+        </div>
+        <p className="paper-preview__note">대표 사진을 못 불러올 때</p>
+        <div className="news paper-preview__home">
+          <HomeFeed cover={home.broken} rest={[]} {...homeProps} />
+        </div>
+      </Section>
 
       <Section title="신문 헤더">
         <NewsHeader issueNo={12} dateText="2026. 11. 23" month={11} week={4} mastheadAs="p" onSettings={() => setOpened('설정 아이콘을 눌렀어요')} />

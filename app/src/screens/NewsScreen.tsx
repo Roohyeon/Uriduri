@@ -4,7 +4,6 @@ import { todayIso } from '../lib/dates';
 import { issueNo, weekOfMonth } from '../lib/news';
 import { coverStore, enDate, newestFirst, resolveCover } from '../lib/cover';
 import { routePath } from '../lib/route';
-import type { ReceiptRec } from '../services';
 import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
 import type { BoardData, Nav, Session } from '../App';
 import './NewsScreen.css';
@@ -21,7 +20,8 @@ import './NewsScreen.css';
  * 예전 홈(자유 꾸미기 보드)은 /decor
  */
 
-type Item = { r: Receipt; rec: ReceiptRec };
+/** 홈 목록 한 칸: 화면용 영수증 + 원본 사진 크기(비율용) */
+export type HomeItem = { r: Receipt; w: number; h: number };
 
 export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   session: Session;
@@ -40,13 +40,12 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   // 고르는 기준(쓴 시각·사진 크기)은 저장된 영수증(records)에만 있어서 records로 고르고 화면용 receipts와 짝 짓는다
   const { cover, rest } = useMemo(() => {
     const view = new Map(board.receipts.map((r) => [r.id, r]));
-    const items = newestFirst(board.records)
-      .map((rec) => ({ rec, r: view.get(rec.id) }))
-      .filter((x): x is Item => !!x.r);
-    const c = resolveCover(items.map((x) => x.rec), coverStore.get(room.id, me));
+    const recs = newestFirst(board.records).filter((rec) => view.has(rec.id));
+    const c = resolveCover(recs, coverStore.get(room.id, me));
+    const items: HomeItem[] = recs.map((rec) => ({ r: view.get(rec.id)!, w: rec.photoW, h: rec.photoH }));
     return {
-      cover: items.find((x) => x.rec.id === c?.id),
-      rest: items.filter((x) => x.rec.id !== c?.id),
+      cover: items.find((x) => x.r.id === c?.id),
+      rest: items.filter((x) => x.r.id !== c?.id),
     };
   }, [board.records, board.receipts, room.id, me]);
 
@@ -55,10 +54,6 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
     if (t === 'write') nav({ name: 'compose' });
   };
   const authorOf = (r: Receipt) => (r.authorId === me ? 'me' : 'partner');
-  const toBoard = (e: MouseEvent) => {
-    e.preventDefault(); // 주소는 그대로 두고 앱 안에서 이동 (새 탭 열기는 href로 가능)
-    nav({ name: 'list' });
-  };
 
   return (
     <div className="news">
@@ -79,44 +74,15 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
           <button type="button" className="news__btn" onClick={() => nav({ name: 'compose' })}>오늘 글 쓰기</button>
         </div>
       ) : (
-        <>
-          <section className="news-cover" aria-label="대표 사진">
-            <p className="news-cover__date">
-              {enDate(cover.r.date)}
-              {cover.r.place && <> · {cover.r.place}</>}
-            </p>
-            <div className="news-cover__frame">
-              <button type="button" className="news-cover__photo" onClick={() => nav({ name: 'album' })}>
-                <Photo src={cover.r.photo.src} alt={cover.r.photo.label} className="news-cover__img" />
-                <span className="sr-only">, 사진첩 열기</span>
-              </button>
-              <span className="news-cover__badge"><HeartIcon size={14} />기억하고 싶은 날</span>
-              <button type="button" className="news-cover__edit" aria-label="대표 사진 바꾸기" onClick={() => nav({ name: 'cover' })}>
-                <WriteIcon size={20} />
-              </button>
-            </div>
-            <div className="news-cover__strip"><CheckStrip height={12} /></div>
-          </section>
-
-          <section className="news-more" aria-labelledby="news-more-title">
-            <div className="news-more__head">
-              <h2 id="news-more-title" className="news-more__title">우리의 또 다른 기록</h2>
-              <a href={routePath({ name: 'list' })} className="news-more__all" aria-label="우리의 또 다른 기록 전체 보기" onClick={toBoard}>
-                <ArrowRightIcon size={20} />
-              </a>
-            </div>
-            {rest.length ? (
-              // 길면 이 칸 안에서만 세로 스크롤 — 키보드로도 스크롤할 수 있게 초점을 받는다
-              <ul className="news-more__list" tabIndex={0} aria-label="기록 목록">
-                {rest.map((x, i) => (
-                  <Row key={x.r.id} item={x} flip={i % 2 === 1} author={authorOf(x.r)} onOpen={onOpen} />
-                ))}
-              </ul>
-            ) : (
-              <p className="news__note">아직 다른 기록이 없어요.</p>
-            )}
-          </section>
-        </>
+        <HomeFeed
+          cover={cover}
+          rest={rest}
+          authorOf={authorOf}
+          onOpen={onOpen}
+          onAlbum={() => nav({ name: 'album' })}
+          onEditCover={() => nav({ name: 'cover' })}
+          onAll={() => nav({ name: 'list' })}
+        />
       )}
 
       <BottomNav current="news" onNavigate={tab} />
@@ -124,8 +90,70 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   );
 }
 
+/**
+ * 대표 사진 + "우리의 또 다른 기록" 목록 — 데이터 없이 받은 값만 그린다 (홈과 /dev/paper 미리보기가 같이 씀)
+ */
+export function HomeFeed({ cover, rest, authorOf, onOpen, onAlbum, onEditCover, onAll }: {
+  cover: HomeItem;
+  rest: HomeItem[];
+  authorOf: (r: Receipt) => 'me' | 'partner';
+  onOpen: (r: Receipt) => void;
+  /** 대표 사진 누르기 → 사진첩 */
+  onAlbum: () => void;
+  /** 연필 → 대표 사진 고르기 */
+  onEditCover: () => void;
+  /** → 화살표 → 영수증 보드 */
+  onAll: () => void;
+}) {
+  const titleId = useId(); // 미리보기에서 여러 번 그려도 id가 겹치지 않게
+  const toAll = (e: MouseEvent) => {
+    e.preventDefault(); // 주소는 그대로 두고 앱 안에서 이동 (새 탭 열기는 href로 가능)
+    onAll();
+  };
+  return (
+    <>
+      <section className="news-cover" aria-label="대표 사진">
+        <p className="news-cover__date">
+          {enDate(cover.r.date)}
+          {cover.r.place && <> · {cover.r.place}</>}
+        </p>
+        <div className="news-cover__frame">
+          <button type="button" className="news-cover__photo" onClick={onAlbum}>
+            <Photo src={cover.r.photo.src} alt={cover.r.photo.label} className="news-cover__img" />
+            <span className="sr-only">, 사진첩 열기</span>
+          </button>
+          <span className="news-cover__badge"><HeartIcon size={14} />기억하고 싶은 날</span>
+          <button type="button" className="news-cover__edit" aria-label="대표 사진 바꾸기" onClick={onEditCover}>
+            <WriteIcon size={20} />
+          </button>
+        </div>
+        <div className="news-cover__strip"><CheckStrip height={12} /></div>
+      </section>
+
+      <section className="news-more" aria-labelledby={titleId}>
+        <div className="news-more__head">
+          <h2 id={titleId} className="news-more__title">우리의 또 다른 기록</h2>
+          <a href={routePath({ name: 'list' })} className="news-more__all" aria-label="우리의 또 다른 기록 전체 보기" onClick={toAll}>
+            <ArrowRightIcon size={20} />
+          </a>
+        </div>
+        {rest.length ? (
+          // 길면 이 칸 안에서만 세로 스크롤 — 키보드로도 스크롤할 수 있게 초점을 받는다
+          <ul className="news-more__list" tabIndex={0} aria-label="기록 목록">
+            {rest.map((x, i) => (
+              <Row key={x.r.id} item={x} flip={i % 2 === 1} author={authorOf(x.r)} onOpen={onOpen} />
+            ))}
+          </ul>
+        ) : (
+          <p className="news__note">아직 다른 기록이 없어요.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
 /** 목록 한 줄: 홀수 줄은 사진 왼쪽, 짝수 줄은 사진 오른쪽(글 오른쪽 정렬) */
-function Row({ item: { r, rec }, flip, author, onOpen }: { item: Item; flip: boolean; author: 'me' | 'partner'; onOpen: (r: Receipt) => void }) {
+function Row({ item: { r, w, h }, flip, author, onOpen }: { item: HomeItem; flip: boolean; author: 'me' | 'partner'; onOpen: (r: Receipt) => void }) {
   const textId = useId();
   const { ref, open, toggle, showToggle } = useLineClamp<HTMLSpanElement>(r.memo);
   const who = author === 'me' ? '나' : r.author;
@@ -134,7 +162,7 @@ function Row({ item: { r, rec }, flip, author, onOpen }: { item: Item; flip: boo
     <li className={`news-row news-row--${author}${flip ? ' news-row--flip' : ''}`}>
       {/* 사진도 같은 상세로 — 글 단추와 겹치므로 화면 읽기·탭 이동에서는 뺀다 */}
       <button type="button" className="news-row__photo" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(r)}>
-        <Photo src={r.photo.src} alt="" w={rec.photoW} h={rec.photoH} className="news-row__img" />
+        <Photo src={r.photo.src} alt="" w={w} h={h} className="news-row__img" />
       </button>
       <div className="news-row__body">
         <button type="button" className="news-row__open" onClick={() => onOpen(r)}>

@@ -46,3 +46,11 @@
   font-size: var(--text-label);
   border: var(--line-solid);
 }
+
+/* 홈 미리보기 틀: 실제 홈(.news)과 같은 좌우 여백, 높이·아래 여백만 줄임 */
+.paper-preview__home {
+  min-height: 0;
+  margin: 8px 0 16px;
+  padding: 0 16px 16px;
+  border: var(--line-solid);
+}
