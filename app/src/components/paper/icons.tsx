@@ -56,3 +56,10 @@ export const ArrowRightIcon = ({ size }: { size?: number }) => (
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Svg>
 );
+
+/** 더하기 (기록하러 가기) */
+export const PlusIcon = ({ size = 20 }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);

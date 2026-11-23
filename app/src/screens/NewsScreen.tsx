@@ -4,7 +4,7 @@ import { todayIso } from '../lib/dates';
 import { issueNo, weekOfMonth } from '../lib/news';
 import { coverStore, enDate, newestFirst, resolveCover } from '../lib/cover';
 import { routePath } from '../lib/route';
-import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
+import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, PlusIcon, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
 import type { BoardData, Nav, Session } from '../App';
 import './NewsScreen.css';
 
@@ -156,10 +156,13 @@ export function HomeFeed({ cover, rest, authorOf, onOpen, onAlbum, onEditCover, 
 
 /**
  * 기록이 없을 때의 홈 틀 — 실제 홈(HomeFeed)과 같은 자리·크기의 와이어프레임 (2026-11-23)
- * - empty: 움직임 없는 틀. 대표 사진 자리에 안내 글 + "오늘 글 쓰기"만 실제로 동작한다
+ * - empty: 움직임 없는 틀. 대표 사진 자리 안내 글 + "오늘 글 쓰기", 목록 자리는 흐린 예시 기록 1줄 + "기록하러 가기"
  * - loading: 같은 틀이 깜빡인다(움직임 줄이기 설정이면 멈춤). 화면 읽기에는 "불러오고 있어요"만
- * 자리 표시(막대·빈 상자)에는 가짜 날짜·문장을 넣지 않고, 모두 aria-hidden + 누를 수 없게
+ * 막대·빈 상자는 aria-hidden + 누를 수 없게. 예시 기록은 "예시" 표시를 붙이고 화면 읽기에도 예시라고 읽힌다
  */
+/** 빈 홈 목록의 예시 기록 — 실제 기록이 아니므로 화면에 "예시" 표시 */
+const EXAMPLE = { date: 'Tue, Nov 24', memo: '성수에서 소금빵 먹었다' };
+
 export function HomeSkeleton({ mode, onWrite }: { mode: 'empty' | 'loading'; onWrite?: () => void }) {
   const loading = mode === 'loading';
   return (
@@ -186,19 +189,40 @@ export function HomeSkeleton({ mode, onWrite }: { mode: 'empty' | 'loading'; onW
           {/* 갈 곳이 없어 → 화살표는 숨기되, 자리는 남겨 기록이 생겨도 높이가 안 바뀌게 */}
           <span className="news-more__all news-skel__hidden" aria-hidden="true" />
         </div>
-        <div className="news-more__list" aria-hidden="true">
-          {[3, 2, 3].map((lines, i) => (
-            <div key={i} className={`news-row${i % 2 === 1 ? ' news-row--flip' : ''}`}>
-              <span className="news-row__photo"><span className="news-skel__photo" /></span>
-              <span className="news-row__body">
-                <span className="news-skel__bar news-skel__bar--date" />
-                {Array.from({ length: lines }, (_, j) => (
-                  <span key={j} className={`news-skel__bar news-skel__bar--text${j === lines - 1 ? ' news-skel__bar--last' : ''}`} />
-                ))}
+        {loading ? (
+          <div className="news-more__list" aria-hidden="true">
+            {[3, 2, 3].map((lines, i) => (
+              <div key={i} className={`news-row${i % 2 === 1 ? ' news-row--flip' : ''}`}>
+                <span className="news-row__photo"><span className="news-skel__photo" /></span>
+                <span className="news-row__body">
+                  <span className="news-skel__bar news-skel__bar--date" />
+                  {Array.from({ length: lines }, (_, j) => (
+                    <span key={j} className={`news-skel__bar news-skel__bar--text${j === lines - 1 ? ' news-skel__bar--last' : ''}`} />
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="news-more__list">
+            {/* 1줄: 예시 기록 — 흐리게, 누를 수 없게. 화면 읽기에는 "예시 기록: …"으로만 */}
+            <div className="news-row news-skel__example">
+              <p className="sr-only">예시 기록: {EXAMPLE.memo}</p>
+              <span className="news-row__photo" aria-hidden="true"><span className="news-skel__photo news-skel__photo--pink" /></span>
+              <span className="news-row__body" aria-hidden="true">
+                <span className="news-row__date">{EXAMPLE.date}<span className="news-skel__tag">예시</span></span>
+                <span className="news-row__text">{EXAMPLE.memo}</span>
               </span>
             </div>
-          ))}
-        </div>
+            {/* 2줄: 기록하러 가기 (지그재그 둘째 줄 자리) */}
+            <div className="news-skel__go">
+              <a href={routePath({ name: 'compose' })} className="news-skel__go-link" onClick={(e) => { e.preventDefault(); onWrite?.(); }}>
+                <PlusIcon size={20} />기록하러 가기
+              </a>
+              <p className="news-skel__go-note">둘의 기록이 여기에 차곡차곡 쌓여요</p>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

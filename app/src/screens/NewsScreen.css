@@ -431,3 +431,44 @@
   .news-skel--loading .news-skel__cover,
   .news-skel--loading .news-more__title { animation: none; opacity: 0.7; }
 }
+
+/* 빈 홈 목록: 예시 기록 1줄 (흐리게, 누를 수 없게) */
+.news-skel__example { opacity: 0.6; pointer-events: none; user-select: none; }
+.news-skel__photo--pink { background: var(--color-pink); border: 0; }
+.news-skel__tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+  border: 1px solid var(--color-ink-muted);
+  border-radius: var(--radius-full);
+  vertical-align: 1px;
+}
+
+/* 빈 홈 목록: 기록하러 가기 (지그재그 둘째 줄 자리) */
+.news-skel__go { padding: 10px 0; }
+.news-skel__go-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+  padding: 12px 16px;
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+  text-decoration: none;
+  background: var(--color-paper-highlight);
+  border: var(--line-dashed);
+}
+.news-skel__go-link:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.news-skel__go-note {
+  margin: 6px 0 0;
+  font-size: var(--text-label);
+  text-align: center;
+  color: var(--color-ink-muted);
+}
