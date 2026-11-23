@@ -1,17 +1,19 @@
 // 종이 신문 선(stroke) 아이콘 — 색은 currentColor(부모의 토큰 색)를 따른다. 장식이라 화면 읽기에서는 숨긴다.
 import type { ReactNode } from 'react';
 
-function Svg({ size = 22, children }: { size?: number; children: ReactNode }) {
+type IconProps = { size?: number; stroke?: number };
+
+function Svg({ size = 22, stroke = 1.6, children }: { size?: number; stroke?: number; children: ReactNode }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {children}
     </svg>
   );
 }
 
 /** 신문 */
-export const NewsIcon = ({ size }: { size?: number }) => (
-  <Svg size={size}>
+export const NewsIcon = ({ size, stroke }: IconProps) => (
+  <Svg size={size} stroke={stroke}>
     <path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Z" />
     <path d="M17 9h3v8a2 2 0 0 1-2 2h-1" />
     <path d="M7 8.5h7M7 12h7M7 15.5h4" />
@@ -19,16 +21,16 @@ export const NewsIcon = ({ size }: { size?: number }) => (
 );
 
 /** 다이어리 (펼친 책) */
-export const DiaryIcon = ({ size }: { size?: number }) => (
-  <Svg size={size}>
+export const DiaryIcon = ({ size, stroke }: IconProps) => (
+  <Svg size={size} stroke={stroke}>
     <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z" />
     <path d="M12 6.5v13" />
   </Svg>
 );
 
 /** 쓰기 (연필) */
-export const WriteIcon = ({ size }: { size?: number }) => (
-  <Svg size={size}>
+export const WriteIcon = ({ size, stroke }: IconProps) => (
+  <Svg size={size} stroke={stroke}>
     <path d="M15.5 4.5 19.5 8.5 9 19H5v-4L15.5 4.5Z" />
     <path d="M13.5 6.5l4 4" />
   </Svg>
@@ -63,3 +65,15 @@ export const PlusIcon = ({ size = 20 }: { size?: number }) => (
     <path d="M12 5v14M5 12h14" />
   </Svg>
 );
+
+/**
+ * 하단 메뉴 아이콘 — 메뉴별 아이콘은 여기서만 정한다 (바꿀 때 이 줄만 고치면 됨).
+ * 크기·선 굵기도 여기서: 22px, 1.7
+ */
+export const NAV_ICON_SIZE = 22;
+export const NAV_ICON_STROKE = 1.7;
+export const NAV_ICONS: Record<'news' | 'diary' | 'write', (p: IconProps) => ReactNode> = {
+  news: NewsIcon,
+  diary: DiaryIcon,
+  write: WriteIcon,
+};

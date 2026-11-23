@@ -1,7 +1,7 @@
 /* 주간 신문 홈 (/) — 리뉴얼 토큰만 쓴다. 그라데이션·그림자 없음 */
 .news {
   min-height: 100vh;
-  padding: 8px 16px calc(56px + 4px + 24px + env(safe-area-inset-bottom)); /* 아래: 하단 메뉴(56 + 이중선 4)에 가리지 않게 */
+  padding: 8px 16px var(--nav-clearance); /* 아래: 떠 있는 하단 메뉴에 가리지 않게 */
   font-family: var(--font-serif);
   font-size: var(--text-body);
   line-height: 1.6;
