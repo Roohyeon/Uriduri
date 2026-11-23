@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
+import { useLineClamp } from './useLineClamp';
 import { DayLabel } from './DayLabel';
 import { Polaroid } from './Polaroid';
 import { MaskingTape } from './MaskingTape';
@@ -79,33 +80,16 @@ export function DayCell({
 
 function Entry({ entry, clampLines, onOpen, openLabel }: { entry: DayEntry; clampLines: number; onOpen?: (id: string) => void; openLabel: string }) {
   const textId = useId();
-  const textRef = useRef<HTMLParagraphElement>(null);
-  const [open, setOpen] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-
-  // 접힌 상태에서 넘치는지 잰다 — 폭이 바뀔 때, 글꼴을 다 받았을 때 다시
-  const measure = useCallback(() => {
-    const el = textRef.current;
-    if (!el || open) return;
-    setOverflows(el.scrollHeight > el.clientHeight + 1);
-  }, [open]);
-  useLayoutEffect(measure, [measure, entry.text]);
-  useEffect(() => {
-    const el = textRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    let alive = true;
-    void document.fonts?.ready.then(() => { if (alive) measure(); });
-    return () => { alive = false; ro.disconnect(); };
-  }, [measure]);
+  // 접힌 상태에서 넘치는지 재는 일은 useLineClamp가 한다 (신문 1면 헤드라인과 같이 씀)
+  const { ref: textRef, open, toggle, showToggle } = useLineClamp<HTMLSpanElement>(entry.text);
 
   const who = entry.author === 'me' ? '나' : entry.authorName;
   const text = (
-    <p ref={textRef} id={textId} className="day-entry__text" style={{ '--clamp': clampLines } as CSSProperties}>
+    // 단추 안에 들어갈 수 있어서 <p> 대신 span (CSS에서 block)
+    <span ref={textRef} id={textId} className="day-entry__text" style={{ '--clamp': clampLines } as CSSProperties}>
       <span className="sr-only">{who}의 글: </span>
       {entry.text}
-    </p>
+    </span>
   );
 
   return (
@@ -122,8 +106,8 @@ function Entry({ entry, clampLines, onOpen, openLabel }: { entry: DayEntry; clam
             <span className="sr-only"> {openLabel}</span>
           </button>
         ) : text}
-        {(overflows || open) && (
-          <button type="button" className="day-entry__more" aria-expanded={open} aria-controls={textId} onClick={() => setOpen((v) => !v)}>
+        {showToggle && (
+          <button type="button" className="day-entry__more" aria-expanded={open} aria-controls={textId} onClick={toggle}>
             {open ? '접기' : '더 보기'}
           </button>
         )}

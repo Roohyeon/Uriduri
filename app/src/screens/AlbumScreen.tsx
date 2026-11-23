@@ -56,7 +56,7 @@ export function AlbumScreen({ roomId, receipts, nav }: { roomId: string; receipt
 
   return (
     <div className="album min-h-screen bg-paper">
-      <AppBar title="사진첩" onBack={() => nav({ name: 'desk' })} />
+      <AppBar title="사진첩" onBack={() => nav({ name: 'news' })} />
       <main className="space-y-8 px-4 pt-4 pb-16">
         {error && <Notice tone="error">{error}</Notice>}
 
@@ -67,7 +67,7 @@ export function AlbumScreen({ roomId, receipts, nav }: { roomId: string; receipt
           ) : photos.length === 0 ? (
             <div className="mt-2 space-y-3">
               <p className="text-sm text-fade">아직 찍은 사진이 없어요. 홈 아래 카메라 버튼으로 찍어 붙여 보세요.</p>
-              <Button variant="line" onClick={() => nav({ name: 'desk' })}>홈으로 가기</Button>
+              <Button variant="line" onClick={() => nav({ name: 'news' })}>홈으로 가기</Button>
             </div>
           ) : (
             days.map(([date, list]) => (

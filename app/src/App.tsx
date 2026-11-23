@@ -22,6 +22,7 @@ import { ComposeScreen } from './screens/ComposeScreen';
 import { DetailScreen } from './screens/DetailScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { DeskScreen } from './screens/DeskScreen';
+import { NewsScreen } from './screens/NewsScreen';
 import { AlbumScreen } from './screens/AlbumScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { IntroScreen, SplashScreen } from './screens/IntroScreens';
@@ -84,7 +85,7 @@ function guard(route: Route, s: Session): Route | null {
     // 상대가 방을 지웠으면 안내가 있는 방 만들기 화면으로 (R13)
     return { name: pendingAnniversary.get() || s.profile.roomDeletedNotice ? 'noroom' : 'anniversary' };
   }
-  if (['login', 'intro', 'nickname', 'anniversary', 'noroom'].includes(route.name)) return { name: 'desk' };
+  if (['login', 'intro', 'nickname', 'anniversary', 'noroom'].includes(route.name)) return { name: 'news' };
   return null;
 }
 
@@ -226,7 +227,7 @@ export default function App() {
   const afterPublish = async (rec: ReceiptRec) => {
     setDropId(rec.id);
     await loadBoard();
-    navigate({ name: 'desk' });
+    navigate({ name: 'news' });
   };
 
   const me = sess.user?.id ?? '';
@@ -278,7 +279,9 @@ export default function App() {
             onJoinSeen={() => { void backend.markJoinNoticeSeen(); }}
           />
         )}
-        {/* 홈 = 다이어리 (2026-11-19, 주소 /) */}
+        {/* 홈 = 주간 신문 (2026-11-23, 주소 /) */}
+        {route.name === 'news' && sess.room && <NewsScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onRefresh={reloadAll} />}
+        {/* 자유 꾸미기 보드 (예전 홈, 주소 /decor) */}
         {route.name === 'desk' && sess.room && <DeskScreen session={sess} board={board} nav={navigate} />}
         {route.name === 'album' && sess.room && <AlbumScreen roomId={sess.room.id} receipts={board.receipts} nav={navigate} />}
         {route.name === 'compose' && sess.room && (
@@ -299,7 +302,7 @@ export default function App() {
             me={me}
             meName={sess.profile?.nickname ?? ''}
             nav={navigate}
-            onDeleted={async () => { await loadBoard(); navigate({ name: 'desk' }, { replace: true }); }}
+            onDeleted={async () => { await loadBoard(); navigate({ name: 'news' }, { replace: true }); }}
             onStampSaved={() => { void loadBoard(); }}
           />
         )}
@@ -309,7 +312,7 @@ export default function App() {
         {(route.name === 'detail' || route.name === 'edit') && !detail && boardLoading && <div aria-busy="true" />}
         {(route.name === 'notfound' ||
           ((route.name === 'detail' || route.name === 'edit') && !boardLoading && (!detail || (route.name === 'edit' && detailRec?.authorId !== me)))) && (
-          <NotFound onHome={() => navigate({ name: 'desk' }, { replace: true })} />
+          <NotFound onHome={() => navigate({ name: 'news' }, { replace: true })} />
         )}
       </div>
       {/* 입력칸을 가리지 않게 보드·로그인·설정에서만 */}

@@ -1,6 +1,9 @@
 // 주소 ↔ 화면 (디자인 보류 C4: 주소에 화면을 반영해 새로고침·뒤로가기가 되게) — 순수 함수
 export type Route =
   | { name: 'list' }
+  /** 홈 — 주간 신문 (2026-11-23) */
+  | { name: 'news' }
+  /** 자유 꾸미기 보드 (예전 홈, 2026-11-23 / → /decor) */
   | { name: 'desk' }
   | { name: 'album' }
   | { name: 'login' }
@@ -23,7 +26,8 @@ const DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
 
 const ID = '([A-Za-z0-9_-]{1,64})';
 const table: [RegExp, (m: RegExpExecArray) => Route][] = [
-  [/^\/$/, () => ({ name: 'desk' })], // 홈 = 다이어리 (2026-11-19)
+  [/^\/$/, () => ({ name: 'news' })], // 홈 = 주간 신문 (2026-11-23)
+  [/^\/decor$/, () => ({ name: 'desk' })], // 자유 꾸미기 보드 (예전 홈)
   [/^\/board$/, () => ({ name: 'list' })], // 영수증 보드
   [/^\/album$/, () => ({ name: 'album' })], // 사진첩
   [/^\/login$/, () => ({ name: 'login' })],
@@ -51,7 +55,8 @@ export function parseRoute(pathname: string): Route {
 
 export function routePath(r: Route): string {
   switch (r.name) {
-    case 'desk': return '/';
+    case 'news': return '/';
+    case 'desk': return '/decor';
     case 'list': return '/board';
     case 'album': return '/album';
     case 'login': return '/login';
@@ -73,7 +78,8 @@ export function routePath(r: Route): string {
 /** 탭 제목에 쓰는 화면 이름 */
 export const routeTitle: Record<Route['name'], string> = {
   list: '우리 보드',
-  desk: '오늘',
+  news: '주간 신문',
+  desk: '꾸미기 보드',
   album: '사진첩',
   login: '로그인',
   intro: '앱 소개',

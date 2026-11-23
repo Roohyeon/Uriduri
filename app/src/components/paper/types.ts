@@ -2,10 +2,10 @@
 import type { IsoDate } from '../../lib/dates';
 
 /** 요일 라벨에 쓰는 소문자 영문 요일 */
-export type Weekday = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
-export const WEEKDAYS: readonly Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+export type Weekday = 'SUN' | 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT';
+export const WEEKDAYS: readonly Weekday[] = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 /** 화면 읽기용 한국어 요일 */
-export const WEEKDAY_KO: Record<Weekday, string> = { sun: '일요일', mon: '월요일', tue: '화요일', wed: '수요일', thu: '목요일', fri: '금요일', sat: '토요일' };
+export const WEEKDAY_KO: Record<Weekday, string> = { SUN: '일요일', MON: '월요일', TUE: '화요일', WED: '수요일', THU: '목요일', FRI: '금요일', SAT: '토요일' };
 
 /** 'YYYY-MM-DD' → 요일 (기기 시간대와 상관없이 날짜 값 그대로) */
 export function weekdayOf(iso: IsoDate): Weekday {
@@ -13,7 +13,7 @@ export function weekdayOf(iso: IsoDate): Weekday {
   return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
 }
 
-export const isWeekend = (day: Weekday) => day === 'sat' || day === 'sun';
+export const isWeekend = (day: Weekday) => day === 'SAT' || day === 'SUN';
 
 /**
  * 오늘 칸에 붙이는 장식 프리셋 — 사용자가 끌어 옮기지 않고 칸의 정해진 자리에 붙는다.

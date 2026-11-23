@@ -9,5 +9,6 @@ export { MaskingTape, type TapeCorner } from './MaskingTape';
 export { CheckStrip } from './CheckStrip';
 export { Badge } from './Badge';
 export { BottomNav, type PaperTab } from './BottomNav';
+export { useLineClamp } from './useLineClamp';
 export { NewsIcon, DiaryIcon, WriteIcon, SettingsIcon, HeartIcon } from './icons';
 export * from './types';

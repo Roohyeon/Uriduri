@@ -53,21 +53,21 @@ export function PaperPreviewScreen() {
       <Section title="요일 칸 — 2열 그리드 (누르면 아래에 표시)">
         {opened && <p className="paper-preview__note" role="status">{opened}</p>}
         <div className="paper-preview__grid">
-          <DayCell day="mon" dateText="11.23" dateLabel="11월 23일 월요일 · 빈 칸" entries={[]} />
-          <DayCell day="tue" dateText="11.24" dateLabel="11월 24일 화요일 · 나만 씀" entries={[me('a', SHORT_ME)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
-          <DayCell day="wed" dateText="11.25" dateLabel="11월 25일 수요일 · 상대만 씀" entries={[you('b', SHORT_YOU)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
-          <DayCell day="thu" dateText="11.26" dateLabel="11월 26일 목요일 · 둘 다 씀" entries={[me('c', SHORT_ME), you('d', SHORT_YOU)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
-          <DayCell day="fri" dateText="11.27" dateLabel="11월 27일 금요일 · 사진 있는 날(두 칸)" wide entries={[me('e', SHORT_ME, { alt: '나의 11월 27일 사진' }), you('f', SHORT_YOU)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
-          <DayCell day="sat" dateText="11.28" dateLabel="11월 28일 토요일 · 주말, 긴 글" highlight entries={[you('g', LONG)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
-          <DayCell day="sun" dateText="11.29" dateLabel="11월 29일 일요일 · 주말 빈 칸" highlight entries={[]} />
-          <DayCell day="mon" dateText="11.30" dateLabel="11월 30일 월요일 · 긴 글, 사진, 두 칸" wide entries={[me('h', LONG, { alt: '나의 11월 30일 사진' })]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
+          <DayCell day="MON" dateText="11.23" dateLabel="11월 23일 월요일 · 빈 칸" entries={[]} />
+          <DayCell day="TUE" dateText="11.24" dateLabel="11월 24일 화요일 · 나만 씀" entries={[me('a', SHORT_ME)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
+          <DayCell day="WED" dateText="11.25" dateLabel="11월 25일 수요일 · 상대만 씀" entries={[you('b', SHORT_YOU)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
+          <DayCell day="THU" dateText="11.26" dateLabel="11월 26일 목요일 · 둘 다 씀" entries={[me('c', SHORT_ME), you('d', SHORT_YOU)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
+          <DayCell day="FRI" dateText="11.27" dateLabel="11월 27일 금요일 · 사진 있는 날(두 칸)" wide entries={[me('e', SHORT_ME, { alt: '나의 11월 27일 사진' }), you('f', SHORT_YOU)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
+          <DayCell day="SAT" dateText="11.28" dateLabel="11월 28일 토요일 · 주말, 긴 글" highlight entries={[you('g', LONG)]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
+          <DayCell day="SUN" dateText="11.29" dateLabel="11월 29일 일요일 · 주말 빈 칸" highlight entries={[]} />
+          <DayCell day="MON" dateText="11.30" dateLabel="11월 30일 월요일 · 긴 글, 사진, 두 칸" wide entries={[me('h', LONG, { alt: '나의 11월 30일 사진' })]} onOpen={(id) => setOpened(`글 ${id} 열기`)} />
         </div>
       </Section>
 
       <Section title="요일 칸 — 장식 프리셋 (정해진 자리에 자동으로)">
         <div className="paper-preview__grid">
           {DECOR_PRESETS.map((p) => (
-            <DayCell key={p.id} day="tue" dateText={p.name} dateLabel={`장식: ${p.name}`} decor={p.id} entries={[me(`dec-${p.id}`, SHORT_ME)]} />
+            <DayCell key={p.id} day="TUE" dateText={p.name} dateLabel={`장식: ${p.name}`} decor={p.id} entries={[me(`dec-${p.id}`, SHORT_ME)]} />
           ))}
         </div>
       </Section>
