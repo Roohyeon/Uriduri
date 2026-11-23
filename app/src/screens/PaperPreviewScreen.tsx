@@ -14,7 +14,7 @@ import {
   type DayEntry,
   type PaperTab,
 } from '../components/paper';
-import { HomeFeed, type HomeItem } from './NewsScreen';
+import { HomeFeed, HomeSkeleton, type HomeItem } from './NewsScreen';
 import './PaperPreviewScreen.css';
 
 /*
@@ -92,6 +92,14 @@ export function PaperPreviewScreen() {
         <p className="paper-preview__note">대표 사진 하나뿐일 때 (목록 빔)</p>
         <div className="news paper-preview__home">
           <HomeFeed cover={home.single} rest={[]} {...homeProps} />
+        </div>
+        <p className="paper-preview__note">기록이 하나도 없을 때 (정지된 틀)</p>
+        <div className="news paper-preview__home">
+          <HomeSkeleton mode="empty" onWrite={() => setOpened('오늘 글 쓰기 → 영수증 발행(/new)')} />
+        </div>
+        <p className="paper-preview__note">불러오는 중 (깜빡이는 틀)</p>
+        <div className="news paper-preview__home">
+          <HomeSkeleton mode="loading" />
         </div>
         <p className="paper-preview__note">대표 사진을 못 불러올 때</p>
         <div className="news paper-preview__home">

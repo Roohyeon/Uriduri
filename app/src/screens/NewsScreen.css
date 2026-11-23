@@ -351,3 +351,83 @@
   line-clamp: none;
 }
 .news-row--flip .news__more { margin-left: 0; margin-right: -4px; }
+
+/* ───── 기록이 없을 때의 홈 틀 (HomeSkeleton, 2026-11-23) ─────
+ * 실제 홈과 같은 클래스(.news-cover__frame · .news-row 등)로 자리·크기를 맞추고, 여기서는 막대·빈 상자만 그린다 */
+.news-skel__bar,
+.news-skel__photo { pointer-events: none; }
+.news-skel__bar {
+  display: block;
+  height: 8px;
+  background: var(--color-photo-border);
+  border-radius: var(--radius-full);
+}
+/* 날짜 줄: 글자 한 줄 높이 안에 짧은 막대 하나 */
+.news-cover__date .news-skel__bar--date {
+  display: inline-block;
+  width: 96px;
+  vertical-align: middle;
+}
+/* 목록 날짜 막대: .news-row__date 한 줄(11px × 1.2) 높이에 맞춤 */
+.news-row__body .news-skel__bar--date { width: 72px; height: 8px; margin: 3px 0 2px; }
+/* 글 막대: .news-row__text 한 줄(14px × 1.45 ≈ 20px)마다 하나 */
+.news-row__body .news-skel__bar--text { height: 10px; margin-top: 10px; }
+.news-row__body .news-skel__bar--last { width: 60%; }
+.news-row--flip .news-skel__bar { margin-left: auto; }
+
+/* 대표 사진 자리: 300px 칸을 채우는 점선 상자 */
+.news-skel__cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 16px;
+  text-align: center;
+  background: var(--color-paper-highlight);
+  border: var(--line-dashed);
+}
+.news-skel__guide {
+  margin: 0;
+  font-family: var(--font-diary);
+  font-size: var(--text-diary);
+  line-height: 1.35;
+  color: var(--color-ink);
+}
+
+/* 목록 사진 자리: 사진 칸(120)과 같은 너비, 4:3 */
+.news-skel__photo {
+  display: block;
+  width: 120px;
+  aspect-ratio: 4 / 3;
+  background: var(--color-paper-highlight);
+  border: var(--line-dashed);
+}
+.news-skel__next {
+  margin: 0;
+  font-family: var(--font-diary);
+  font-size: var(--text-diary);
+  line-height: 1.35;
+  color: var(--color-ink-muted);
+}
+.news-skel__hidden { visibility: hidden; }
+.news-skel .news-row__photo { cursor: default; pointer-events: none; }
+
+/* 불러오는 중: 같은 틀이 천천히 깜빡인다 (빈 상태는 정지) */
+.news-skel--loading .news-skel__bar,
+.news-skel--loading .news-skel__photo,
+.news-skel--loading .news-skel__cover,
+.news-skel--loading .news-more__title {
+  animation: news-skel-pulse 1.2s ease-in-out infinite alternate;
+}
+.news-skel--loading .news-more__title { color: var(--color-ink-muted); }
+@keyframes news-skel-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .news-skel--loading .news-skel__bar,
+  .news-skel--loading .news-skel__photo,
+  .news-skel--loading .news-skel__cover,
+  .news-skel--loading .news-more__title { animation: none; opacity: 0.7; }
+}

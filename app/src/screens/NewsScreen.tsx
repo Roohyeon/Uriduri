@@ -61,7 +61,7 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
       <NewsHeader issueNo={issueNo(room.anniversary, today)} dateText={`${y}. ${m}. ${d}`} month={month} week={week} onSettings={() => nav({ name: 'settings' })} />
 
       {board.status === 'loading' && !board.records.length ? (
-        <p className="news__note" aria-busy="true">신문을 불러오고 있어요</p>
+        <HomeSkeleton mode="loading" />
       ) : board.status === 'error' && !board.records.length ? (
         <div className="news__empty" role="alert">
           <p className="news__empty-title">신문을 불러오지 못했어요</p>
@@ -69,11 +69,7 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
           <button type="button" className="news__btn" onClick={onRefresh}>다시 불러오기</button>
         </div>
       ) : !cover ? (
-        <div className="news__empty">
-          <p className="news__empty-title">우리 신문은 아직 비어 있어요</p>
-          <p className="news__note">오늘 있었던 일을 남기면 여기에 실려요.</p>
-          <button type="button" className="news__btn" onClick={() => nav({ name: 'compose' })}>오늘 글 쓰기</button>
-        </div>
+        <HomeSkeleton mode="empty" onWrite={() => nav({ name: 'compose' })} />
       ) : (
         <HomeFeed
           cover={cover}
@@ -145,16 +141,66 @@ export function HomeFeed({ cover, rest, authorOf, onOpen, onAlbum, onEditCover, 
             ))}
           </ul>
         ) : (
-          // 목록이 비어도 줄 모양은 그대로 — 사진 자리(4:3)에 안내 글
+          // 기록이 하나뿐: 줄 모양은 그대로 — 점선 사진 자리 1줄 + 안내 글
           <div className="news-more__list">
             <div className="news-row">
-              <span className="news-row__img news-photo-missing" style={{ aspectRatio: '4 / 3' }}>아직 다른 기록이 없어요</span>
-              <span className="news-row__body" />
+              <span className="news-skel__photo" aria-hidden="true" />
+              <p className="news-row__body news-skel__next">다음 기록이 여기에 쌓여요</p>
             </div>
           </div>
         )}
       </section>
     </>
+  );
+}
+
+/**
+ * 기록이 없을 때의 홈 틀 — 실제 홈(HomeFeed)과 같은 자리·크기의 와이어프레임 (2026-11-23)
+ * - empty: 움직임 없는 틀. 대표 사진 자리에 안내 글 + "오늘 글 쓰기"만 실제로 동작한다
+ * - loading: 같은 틀이 깜빡인다(움직임 줄이기 설정이면 멈춤). 화면 읽기에는 "불러오고 있어요"만
+ * 자리 표시(막대·빈 상자)에는 가짜 날짜·문장을 넣지 않고, 모두 aria-hidden + 누를 수 없게
+ */
+export function HomeSkeleton({ mode, onWrite }: { mode: 'empty' | 'loading'; onWrite?: () => void }) {
+  const loading = mode === 'loading';
+  return (
+    <div className={`news-skel${loading ? ' news-skel--loading' : ''}`} aria-busy={loading || undefined}>
+      {loading && <p className="sr-only" role="status">신문을 불러오고 있어요</p>}
+      <div className="news-cover">
+        <p className="news-cover__date" aria-hidden="true"><span className="news-skel__bar news-skel__bar--date" /></p>
+        <div className="news-cover__frame">
+          <div className="news-skel__cover">
+            {!loading && (
+              <>
+                <p className="news-skel__guide">기억하고 싶은 날의 사진이 여기에 실려요</p>
+                <button type="button" className="news__btn" onClick={onWrite}>오늘 글 쓰기</button>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="news-cover__strip"><CheckStrip height={12} /></div>
+      </div>
+
+      <section className="news-more" aria-label={loading ? undefined : '우리의 또 다른 기록'} aria-hidden={loading || undefined}>
+        <div className="news-more__head">
+          <h2 className="news-more__title">우리의 또 다른 기록</h2>
+          {/* 갈 곳이 없어 → 화살표는 숨기되, 자리는 남겨 기록이 생겨도 높이가 안 바뀌게 */}
+          <span className="news-more__all news-skel__hidden" aria-hidden="true" />
+        </div>
+        <div className="news-more__list" aria-hidden="true">
+          {[3, 2, 3].map((lines, i) => (
+            <div key={i} className={`news-row${i % 2 === 1 ? ' news-row--flip' : ''}`}>
+              <span className="news-row__photo"><span className="news-skel__photo" /></span>
+              <span className="news-row__body">
+                <span className="news-skel__bar news-skel__bar--date" />
+                {Array.from({ length: lines }, (_, j) => (
+                  <span key={j} className={`news-skel__bar news-skel__bar--text${j === lines - 1 ? ' news-skel__bar--last' : ''}`} />
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
