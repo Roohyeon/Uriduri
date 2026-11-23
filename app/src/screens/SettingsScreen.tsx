@@ -9,6 +9,8 @@ import { buildBackupZip } from '../services/backup';
 import { downloadFile } from '../services/exportImage';
 import type { ReceiptRec } from '../services';
 import type { Nav } from '../App';
+import type { WeekStartDay } from '../lib/news';
+import { getWeekStart, setWeekStart, WEEK_START_NAMES } from '../lib/weekStartPref';
 
 /**
  * 설정 한 줄 [02-7, 03-4.1.2]
@@ -71,7 +73,14 @@ export function SettingsScreen({
   };
   const nick = profile.nickname;
   const anniv = room.anniversary;
-  const [edit, setEdit] = useState<'nick' | 'anniv'>();
+  const [edit, setEdit] = useState<'nick' | 'anniv' | 'week'>();
+  const [weekStart, setWeekStartState] = useState<WeekStartDay>(getWeekStart);
+  const chooseWeekStart = (v: WeekStartDay) => {
+    setWeekStart(v);
+    setWeekStartState(v);
+    setEdit(undefined);
+    showToast(`한 주가 ${WEEK_START_NAMES[v]}부터 시작해요`);
+  };
   const [draftNick, setDraftNick] = useState(nick);
   const [draftAnniv, setDraftAnniv] = useState(anniv);
   const [saving, setSaving] = useState(false);
@@ -155,6 +164,12 @@ export function SettingsScreen({
         )}
 
         <section>
+          <h2 className="pb-1 text-base font-bold">다이어리</h2>
+          <Row label="한 주의 시작" value={WEEK_START_NAMES[weekStart]} onClick={() => setEdit('week')} />
+          <p className="pt-2 text-sm text-fade">주간 다이어리의 요일 순서와 신문의 주차가 이 요일부터 세어져요. 이 기기에만 저장돼요.</p>
+        </section>
+
+        <section>
           <h2 className="pb-1 text-base font-bold">계정</h2>
           {/* [임시 Q7] 닉네임은 설정에서 바꿀 수 있음 */}
           <Row label="닉네임" value={nick} onClick={() => { setDraftNick(nick); setEdit('nick'); }} />
@@ -187,6 +202,21 @@ export function SettingsScreen({
           <p className="text-xs text-fade">바꾸면 두 사람 화면 모두 바뀌어요.</p>
           <Button disabled={saving} aria-busy={saving} onClick={() => save(() => backend.setAnniversary(draftAnniv), '사귄 날을 바꿨어요')}>저장하기</Button>
           <Button variant="line" onClick={() => setEdit(undefined)}>그대로 두기</Button>
+        </Sheet>
+      )}
+
+      {edit === 'week' && (
+        <Sheet title="한 주의 시작" onClose={() => setEdit(undefined)}>
+          <fieldset className="space-y-1">
+            <legend className="sr-only">한 주의 시작 요일</legend>
+            {(['sun', 'mon'] as const).map((v) => (
+              <label key={v} className="flex min-h-13 cursor-pointer items-center gap-3 border-b border-rule text-base">
+                <input type="radio" name="week-start" className="size-5 accent-ink" checked={weekStart === v} onChange={() => chooseWeekStart(v)} />
+                {WEEK_START_NAMES[v]}
+              </label>
+            ))}
+          </fieldset>
+          <Button variant="line" onClick={() => setEdit(undefined)}>닫기</Button>
         </Sheet>
       )}
 

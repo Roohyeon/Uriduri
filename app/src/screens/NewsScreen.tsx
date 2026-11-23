@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type CSSProperties, type MouseEvent } from 'r
 import type { Receipt } from '../data';
 import { todayIso } from '../lib/dates';
 import { issueNo, weekOfMonth } from '../lib/news';
+import { getWeekStart } from '../lib/weekStartPref';
 import { coverStore, enDate, newestFirst, resolveCover } from '../lib/cover';
 import { routePath } from '../lib/route';
 import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, PlusIcon, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
@@ -17,7 +18,7 @@ import './NewsScreen.css';
  *   목록이 비면 줄 모양은 두고 사진 자리에 "아직 다른 기록이 없어요"
  *   글은 4줄 넘으면 접고 "더 보기". 목록 칸 안 스크롤 없음. 쓴 사람은 글자색으로만 (나 ink, 상대 partner) + 화면 읽기용 숨김 글
  * - 연결: 설정 아이콘 → 설정 / 대표 사진 → 사진첩 / 목록 글·사진 → 영수증 상세 / → 화살표 → 영수증 보드(/board)
- *   하단 메뉴 다이어리 → 영수증 보드(/board), 쓰기 → 영수증 발행(/new) — 다이어리·쓰기 화면이 생기면 바꾼다
+ *   하단 메뉴 다이어리 → 주간 다이어리(/diary), 쓰기 → 영수증 발행(/new)
  * 예전 홈(자유 꾸미기 보드)은 /decor
  */
 
@@ -35,7 +36,8 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   const room = session.room!;
   const me = session.user!.id;
   const today = todayIso();
-  const { month, week } = weekOfMonth(today);
+  const weekStartDay = getWeekStart(); // 설정의 한 주 시작 (다이어리와 같은 기준)
+  const { month, week } = weekOfMonth(today, weekStartDay);
   const [y, m, d] = today.split('-');
 
   // 고르는 기준(쓴 시각·사진 크기)은 저장된 영수증(records)에만 있어서 records로 고르고 화면용 receipts와 짝 짓는다
@@ -51,14 +53,14 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
   }, [board.records, board.receipts, room.id, me]);
 
   const tab = (t: PaperTab) => {
-    if (t === 'diary') nav({ name: 'list' });
+    if (t === 'diary') nav({ name: 'diary' });
     if (t === 'write') nav({ name: 'compose' });
   };
   const authorOf = (r: Receipt) => (r.authorId === me ? 'me' : 'partner');
 
   return (
     <div className="news">
-      <NewsHeader issueNo={issueNo(room.anniversary, today)} dateText={`${y}. ${m}. ${d}`} month={month} week={week} onSettings={() => nav({ name: 'settings' })} />
+      <NewsHeader issueNo={issueNo(room.anniversary, today, weekStartDay)} dateText={`${y}. ${m}. ${d}`} month={month} week={week} onSettings={() => nav({ name: 'settings' })} />
 
       {board.status === 'loading' && !board.records.length ? (
         <HomeSkeleton mode="loading" />

@@ -1,0 +1,153 @@
+/* 주간 다이어리 (/diary) — 리뉴얼 토큰만 쓴다 */
+.diary {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh; /* 페이지 높이는 화면에 맞춰 고정 — 글이 길면 그 장 안에서만 세로 스크롤 */
+  padding: 8px 16px var(--nav-clearance);
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+/* 머리말: 제목 + 이번 주 범위, 지난주 / 다음 주 */
+.diary-head__title {
+  margin: 8px 0 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.diary-head__week {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.diary-head__range {
+  font-size: var(--text-label);
+  color: var(--color-ink-muted);
+}
+.diary-head__week-btn {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 4px;
+  font-family: var(--font-serif);
+  font-size: var(--text-label);
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 요일 탭: 지금 보는 날은 ink 배경 + paper 글자 */
+.diary-tabs {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 4px 0 8px;
+}
+.diary-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-min);
+  padding: 2px 0;
+  color: var(--color-ink);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-cell);
+  cursor: pointer;
+}
+.diary-tab__pill {
+  padding: 0 6px;
+  font-size: var(--text-meta);
+  line-height: 18px;
+  border: var(--line-solid);
+  border-radius: var(--radius-full);
+}
+.diary-tab[aria-current='true'] .diary-tab__pill {
+  color: var(--color-paper);
+  background: var(--color-ink);
+}
+.diary-tab__date {
+  font-size: var(--text-meta);
+  line-height: 1.2;
+  color: var(--color-ink-muted);
+}
+.diary-tab__date--today { font-weight: 600; color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; }
+.diary-tab:focus-visible,
+.diary-head__week-btn:focus-visible,
+.diary-pager__btn:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.diary__note {
+  margin: 16px 0 0;
+  font-size: var(--text-label);
+  color: var(--color-ink-muted);
+}
+
+/* 넘기는 칸: [이전] [페이지] [다음] — 화면 좌우 여백까지 써서 페이지 폭을 넓힌다 */
+.diary-pager {
+  display: grid;
+  grid-template-columns: var(--touch-min) minmax(0, 1fr) var(--touch-min);
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -16px;
+}
+.diary-pager__btn {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  color: var(--color-ink);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.diary-pager__btn:disabled {
+  color: var(--color-line-dashed);
+  cursor: default;
+}
+.diary-pager__scroller {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain; /* 끝에서 밀어도 브라우저 뒤로 가기가 안 되게 */
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.diary-pager__scroller::-webkit-scrollbar { display: none; }
+.diary-pager__scroller:focus { outline: none; }
+
+/* 한 장 = 하루 */
+.diary-page {
+  flex: 0 0 100%;
+  height: 100%;
+  padding: 2px; /* 점선 테두리가 잘리지 않게 */
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always; /* 세게 밀어도 한 장씩 */
+}
+.diary-page .day-cell { min-height: 100%; }
+.diary-page--edge {
+  display: grid;
+  place-items: center;
+}
+.diary-page__edge {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-ink-muted);
+}

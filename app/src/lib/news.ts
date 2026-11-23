@@ -1,28 +1,36 @@
-// 주간 신문 규칙 — 순수 함수 (화면·네트워크 없음). 테스트: tests/news.test.ts
-// 한 주 = 월요일 ~ 일요일. 영수증 하나 = 그날 칸의 글 하나.
+// 주간 신문·주간 다이어리 규칙 — 순수 함수 (화면·네트워크 없음). 테스트: tests/news.test.ts
+// 한 주 = 7일. 시작 요일은 설정에서 고른다 (일요일 'sun' / 월요일 'mon', lib/weekStartPref.ts). 함수 기본값은 월요일.
+// 영수증 하나 = 그날 칸의 글 하나.
 import { addDays, type IsoDate } from './dates.ts';
+
+export type WeekStartDay = 'sun' | 'mon';
 
 const DAY = 86_400_000;
 const ms = (iso: IsoDate) => {
   const [y, m, d] = iso.split('-').map(Number);
   return Date.UTC(y, m - 1, d);
 };
-/** 0 = 월요일 … 6 = 일요일 */
-const mondayIndex = (iso: IsoDate) => (new Date(ms(iso)).getUTCDay() + 6) % 7;
+/** 주의 첫날부터 몇 번째 날인지 (0 ~ 6) */
+const dayIndex = (iso: IsoDate, start: WeekStartDay) => {
+  const sun0 = new Date(ms(iso)).getUTCDay(); // 0 = 일요일
+  return start === 'sun' ? sun0 : (sun0 + 6) % 7;
+};
 
-/** 그 날짜가 속한 주의 월요일 */
-export const weekStart = (iso: IsoDate): IsoDate => addDays(iso, -mondayIndex(iso));
+/** 그 날짜가 속한 주의 첫날 (월요일 또는 일요일) */
+export const weekStart = (iso: IsoDate, start: WeekStartDay = 'mon'): IsoDate => addDays(iso, -dayIndex(iso, start));
 
-/** 그 주의 7일 (월 ~ 일) */
-export const weekDays = (iso: IsoDate): IsoDate[] => Array.from({ length: 7 }, (_, i) => addDays(weekStart(iso), i));
+/** 그 주의 7일 (첫날 ~ 마지막 날) */
+export const weekDays = (iso: IsoDate, start: WeekStartDay = 'mon'): IsoDate[] =>
+  Array.from({ length: 7 }, (_, i) => addDays(weekStart(iso, start), i));
 
 /**
- * "N월 N주차" — 그 주의 목요일이 속한 달 기준 (한 주가 두 달에 걸치면 날이 더 많은 쪽 달).
+ * "N월 N주차" — 그 주의 가운데 날(4번째 날: 월요일 시작이면 목요일, 일요일 시작이면 수요일)이 속한 달 기준
+ * (한 주가 두 달에 걸치면 날이 더 많은 쪽 달).
  * 예: 2026-11-23(월)이 있는 주의 목요일은 11-26 → 11월 4주차
  */
-export function weekOfMonth(iso: IsoDate): { month: number; week: number } {
-  const thu = addDays(weekStart(iso), 3);
-  const [, m, d] = thu.split('-').map(Number);
+export function weekOfMonth(iso: IsoDate, start: WeekStartDay = 'mon'): { month: number; week: number } {
+  const mid = addDays(weekStart(iso, start), 3);
+  const [, m, d] = mid.split('-').map(Number);
   return { month: m, week: Math.ceil(d / 7) };
 }
 
@@ -30,8 +38,8 @@ export function weekOfMonth(iso: IsoDate): { month: number; week: number } {
  * "제 N호" — 사귄 날이 있는 주를 제1호로, 한 주에 한 호씩 센다.
  * 사귄 날이 이번 주보다 뒤면(날짜를 미래로 고른 경우) 1호
  */
-export function issueNo(anniversary: IsoDate, today: IsoDate): number {
-  const weeks = Math.round((ms(weekStart(today)) - ms(weekStart(anniversary))) / (7 * DAY));
+export function issueNo(anniversary: IsoDate, today: IsoDate, start: WeekStartDay = 'mon'): number {
+  const weeks = Math.round((ms(weekStart(today, start)) - ms(weekStart(anniversary, start))) / (7 * DAY));
   return Math.max(1, weeks + 1);
 }
 
@@ -50,9 +58,9 @@ export function pickFront<T extends NewsItem>(weekItems: T[]): { date: IsoDate; 
   return { date, item };
 }
 
-/** 이번 주에 해당하는 것만 (월 ~ 일) */
-export function inWeek<T extends { date: IsoDate }>(items: T[], today: IsoDate): T[] {
-  const days = new Set(weekDays(today));
+/** 이번 주에 해당하는 것만 */
+export function inWeek<T extends { date: IsoDate }>(items: T[], today: IsoDate, start: WeekStartDay = 'mon'): T[] {
+  const days = new Set(weekDays(today, start));
   return items.filter((x) => days.has(x.date));
 }
 

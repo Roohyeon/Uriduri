@@ -23,6 +23,7 @@ import { DetailScreen } from './screens/DetailScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { DeskScreen } from './screens/DeskScreen';
 import { NewsScreen } from './screens/NewsScreen';
+import { DiaryScreen } from './screens/DiaryScreen';
 import { CoverScreen } from './screens/CoverScreen';
 import { AlbumScreen } from './screens/AlbumScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
@@ -282,6 +283,8 @@ export default function App() {
         )}
         {/* 홈 = 주간 신문 (2026-11-23, 주소 /) */}
         {route.name === 'news' && sess.room && <NewsScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onRefresh={reloadAll} />}
+        {/* 주간 다이어리 — 하루 한 장씩 넘겨 보기 (2026-11-23, 주소 /diary) */}
+        {route.name === 'diary' && sess.room && <DiaryScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onRefresh={reloadAll} />}
         {/* 자유 꾸미기 보드 (예전 홈, 주소 /decor) */}
         {route.name === 'desk' && sess.room && <DeskScreen session={sess} board={board} nav={navigate} />}
         {route.name === 'cover' && sess.room && <CoverScreen session={sess} board={board} nav={navigate} />}
