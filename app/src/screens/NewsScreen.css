@@ -275,16 +275,12 @@
   height: var(--touch-min);
   color: var(--color-ink);
 }
-/* 길면 이 칸 안에서만 세로 스크롤 */
+/* 목록 칸 안 스크롤 없음 — 페이지와 함께 내려간다 */
 .news-more__list {
-  max-height: 60vh;
   margin: 8px 0 0;
   padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   list-style: none;
 }
-.news-more__list:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 
 /* 한 줄: 사진 칸 120 고정 + 글. 짝수 줄은 좌우를 바꾼다. 위쪽 정렬 */
 .news-row {
