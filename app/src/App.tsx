@@ -286,7 +286,7 @@ export default function App() {
         {route.name === 'news' && sess.room && <NewsScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onRefresh={reloadAll} />}
         {/* 주간 다이어리 — 편성표(/diary)와 하루 일기면(/diary/날짜) (2026-11-23 시안 J·H) */}
         {route.name === 'diary' && sess.room && <DiaryScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onRefresh={reloadAll} />}
-        {route.name === 'diaryDay' && sess.room && <DiaryDayScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} date={route.date} />}
+        {route.name === 'diaryDay' && sess.room && <DiaryDayScreen session={sess} board={board} nav={navigate} onOpen={openReceipt} onPublished={async () => { await loadBoard(); }} date={route.date} />}
         {/* 자유 꾸미기 보드 (예전 홈, 주소 /decor) */}
         {route.name === 'desk' && sess.room && <DeskScreen session={sess} board={board} nav={navigate} />}
         {route.name === 'cover' && sess.room && <CoverScreen session={sess} board={board} nav={navigate} />}

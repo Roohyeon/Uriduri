@@ -22,6 +22,14 @@ import './DiaryScreen.css';
 let lastWeek: IsoDate | null = null;
 export const rememberDiaryWeek = (iso: IsoDate) => { lastWeek = iso; };
 
+/** 하단 메뉴 연필: 예전 작성 화면(/new) 대신 오늘 일기면을 열고 빈 기사 틀을 펼친다 (2026-11-24 대표 요청) */
+let draftAt = 0; // 연필을 누른 시각 — 화면 넘김(약 0.3초) 뒤 일기면이 열릴 때만 쓴다 (개발 모드에서 두 번 그려도 같게, 지우지 않고 시간으로 본다)
+export const draftRequested = () => Date.now() - draftAt < 2000;
+export const writeToday = (nav: Nav) => {
+  draftAt = Date.now();
+  slideTo('next', () => nav({ name: 'diaryDay', date: todayIso() }));
+};
+
 /** 날짜별 기록 (쓴 순서대로) */
 export function useEntriesByDate(board: BoardData) {
   return useMemo(() => {
@@ -32,6 +40,18 @@ export function useEntriesByDate(board: BoardData) {
     return map;
   }, [board.receipts, board.records]);
 }
+
+/** 일기 글 (일기면 빈 곳을 눌러 쓰는 글) — 날짜별로 이 기기에만 저장 (2026-11-24) */
+export const noteKey = (roomId: string, iso: IsoDate) => `uriduri.diary.note.v1.${roomId}.${iso}`;
+export const loadNote = (key: string) => {
+  try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
+};
+export const saveNote = (key: string, text: string) => {
+  try {
+    if (text.trim()) localStorage.setItem(key, text);
+    else localStorage.removeItem(key);
+  } catch { /* 저장이 막힌 브라우저: 이번만 유지 */ }
+};
 
 /** 11월 23일 월요일 */
 export const longLabel = (iso: IsoDate) => {
@@ -92,7 +112,7 @@ export function DiaryScreen({ session, board, nav, onRefresh }: {
 
   const tab = (t: PaperTab) => {
     if (t === 'news') goHome();
-    if (t === 'write') nav({ name: 'compose' });
+    if (t === 'write') writeToday(nav);
   };
 
   return (
@@ -121,17 +141,18 @@ export function DiaryScreen({ session, board, nav, onRefresh }: {
           {days.map((iso) => {
             const list = byDate.get(iso) ?? [];
             const first = list[0];
+            const note = first ? '' : loadNote(noteKey(room.id, iso)).trim().split('\n')[0];
             const day = weekdayOf(iso);
             const isToday = iso === today;
             const who = [...new Set(list.map((r) => (r.authorId === me ? '나' : r.author)))];
             const photos = list.filter((r) => r.photo.src);
             const meta = [who.join(' · '), photos.length ? `사진 ${photos.length}` : '', list.length > 1 ? `기록 ${list.length}` : '', isToday ? '오늘' : ''].filter(Boolean).join(' · ');
             return (
-              <li key={iso}>
+              <li key={iso} className={isToday ? 'is-today' : undefined}>
                 <button
                   type="button"
                   className="dweek__row"
-                  aria-label={`${longLabel(iso)}${isToday ? ', 오늘' : ''}, ${first ? `${list.length}개 기록` : '기록 없음'}, 일기면 열기`}
+                  aria-label={`${longLabel(iso)}${isToday ? ', 오늘' : ''}, ${first ? `${list.length}개 기록` : note ? `일기 ${note}` : '기록 없음'}, 일기면 열기`}
                   onClick={() => openDay(iso)}
                 >
                   <span className={`dweek__day${isToday ? ' is-today' : ''}${day === 'SUN' || day === 'SAT' ? ' is-weekend' : ''}`} aria-hidden="true">
@@ -141,6 +162,8 @@ export function DiaryScreen({ session, board, nav, onRefresh }: {
                   <span className="dweek__body" aria-hidden="true">
                     {first ? (
                       <span className={`dweek__title${first.authorId === me ? '' : ' is-partner'}`}>{first.memo || first.place || '기록'}</span>
+                    ) : note ? (
+                      <span className="dweek__title">{note}</span>
                     ) : (
                       <span className="dweek__empty">아직 아무도 쓰지 않았어요</span>
                     )}

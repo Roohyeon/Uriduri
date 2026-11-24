@@ -8,6 +8,7 @@ import { Board, type BoardPos } from '../components/Board';
 import { backend } from '../services';
 import { copyInvite } from './AuthScreens';
 import type { BoardData, Nav, Session } from '../App';
+import { writeToday } from './DiaryScreen';
 
 const PULL_PX = 80;
 const JOIN_NOTICE_MS = 5000;
@@ -183,7 +184,7 @@ export function ListScreen({
         )}
         {status === 'ready' && receipts.length === 0 && (
           <EmptyState mark="🧾" title="아직 영수증이 없어요" body="오늘 데이트 사진 한 장과 한 줄이면 첫 영수증이 발행돼요.">
-            <Button variant="seal" onClick={() => nav({ name: 'compose' })}>첫 영수증 발행하기</Button>
+            <Button variant="seal" onClick={() => writeToday(nav)}>첫 영수증 발행하기</Button>
             <p className="mt-6 text-sm text-fade">가끔 설정에서 전체 백업을 받아 두면 더 안심이에요.</p>
           </EmptyState>
         )}
@@ -213,7 +214,7 @@ export function ListScreen({
         >
           <button
             type="button"
-            onClick={() => nav({ name: 'compose' })}
+            onClick={() => writeToday(nav)}
             aria-label="영수증 발행"
             className="pointer-events-auto flex min-h-12 items-center gap-1 rounded-full bg-seal pr-4 pl-3 text-sm font-bold text-paper shadow-paper hover:bg-seal-ink"
           >

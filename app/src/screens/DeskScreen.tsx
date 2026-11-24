@@ -6,6 +6,7 @@ import { DecorBoard, lift, type DecorApi, type WidgetDef } from '../components/d
 import { CameraIcon, DecorToolbar, useDecorSheets } from '../components/diary/DecorTools';
 import { listPhotos, photoUrl, type DiaryPhoto } from '../services/diaryPhotos';
 import type { BoardData, Nav, Session } from '../App';
+import { writeToday } from './DiaryScreen';
 
 /*
  * 홈 — 다이어리 (2026-11-19, planning/uriduri/sketches/diary-home-tidy.html), 주소 /
@@ -106,7 +107,7 @@ export function DeskScreen({ session, board, nav }: { session: Session; board: B
           {latest ? (
             <MiniReceipt r={latest} onOpen={() => nav({ name: 'detail', id: latest.id })} />
           ) : (
-            <button type="button" className="slot-empty" onClick={() => nav({ name: 'compose' })}>
+            <button type="button" className="slot-empty" onClick={() => writeToday(nav)}>
               <ReceiptIcon />
               첫 영수증 쓰기
             </button>

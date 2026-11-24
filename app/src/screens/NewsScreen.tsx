@@ -9,6 +9,7 @@ import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
 import { ArrowRightIcon, BottomNav, CheckStrip, HeartIcon, NewsHeader, PlusIcon, useLineClamp, WriteIcon, type PaperTab } from '../components/paper';
 import type { BoardData, Nav, Session } from '../App';
+import { writeToday } from './DiaryScreen';
 import './NewsScreen.css';
 
 /*
@@ -56,7 +57,7 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
 
   const tab = (t: PaperTab) => {
     if (t === 'diary') slideTo('next', () => nav({ name: 'diary' }));
-    if (t === 'write') nav({ name: 'compose' });
+    if (t === 'write') writeToday(nav); // 연필 = 오늘 일기면에 바로 쓰기
   };
   const authorOf = (r: Receipt) => (r.authorId === me ? 'me' : 'partner');
 
@@ -77,7 +78,7 @@ export function NewsScreen({ session, board, nav, onOpen, onRefresh }: {
           <button type="button" className="news__btn" onClick={onRefresh}>다시 불러오기</button>
         </div>
       ) : !cover ? (
-        <HomeSkeleton mode="empty" onWrite={() => nav({ name: 'compose' })} />
+        <HomeSkeleton mode="empty" onWrite={() => writeToday(nav)} />
       ) : (
         <HomeFeed
           cover={cover}
@@ -229,7 +230,7 @@ export function HomeSkeleton({ mode, onWrite }: { mode: 'empty' | 'loading'; onW
             </div>
             {/* 2줄: 기록하러 가기 (지그재그 둘째 줄 자리) */}
             <div className="news-skel__go">
-              <a href={routePath({ name: 'compose' })} className="news-skel__go-link" onClick={(e) => { e.preventDefault(); onWrite?.(); }}>
+              <a href={routePath({ name: 'diaryDay', date: todayIso() })} className="news-skel__go-link" onClick={(e) => { e.preventDefault(); onWrite?.(); }}>
                 <PlusIcon size={20} />기록하러 가기
               </a>
               <p className="news-skel__go-note">둘의 기록이 여기에 차곡차곡 쌓여요</p>
