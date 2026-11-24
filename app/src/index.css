@@ -167,16 +167,11 @@
   }
 }
 
-/* 영수증 위·아래 톱니 (높이 8px, 간격 12px) */
-.tear-top,
+/* 영수증 아래 톱니 (높이 8px, 간격 12px) */
 .tear-bottom {
   height: 8px;
   background-repeat: repeat-x;
   background-size: 12px 8px;
-}
-.tear-top {
-  background-image: linear-gradient(135deg, transparent 50%, var(--color-paper) 50%),
-    linear-gradient(225deg, transparent 50%, var(--color-paper) 50%);
 }
 .tear-bottom {
   background-image: linear-gradient(45deg, transparent 50%, var(--color-paper) 50%),
@@ -214,13 +209,6 @@
     radial-gradient(ellipse 50% 12% at 18% 58%, rgb(31 32 35 / 0.035), transparent 70%),
     radial-gradient(ellipse 40% 10% at 70% 86%, rgb(31 32 35 / 0.03), transparent 70%),
     linear-gradient(160deg, #ffffff 0%, var(--color-board) 45%, #ffffff 55%, var(--color-board) 100%);
-}
-.board-surface {
-  background:
-    radial-gradient(ellipse 60% 20% at 75% 12%, rgb(110 100 150 / 0.05), transparent 70%),
-    radial-gradient(ellipse 50% 14% at 20% 55%, rgb(31 32 35 / 0.035), transparent 70%),
-    linear-gradient(160deg, #ffffff 0%, var(--color-board) 45%, #ffffff 55%, var(--color-board) 100%);
-  box-shadow: inset 0 0 0 1px rgb(31 32 35 / 0.08), inset 0 2px 6px rgb(31 32 35 / 0.08);
 }
 @keyframes drop-in {
   0% { transform: translateY(-60px) rotate(-10deg) scale(1.08); opacity: 0; }
@@ -534,11 +522,6 @@
   & .w-receipt { width: 150px; }
   & .decor--photo { width: 180px; text-align: left; }
   & .w-slot { display: grid; place-items: center; }
-  & .zone__label {
-    display: flex; align-items: center; gap: 6px;
-    margin: 0 0 4px;
-    font-family: var(--font-hand); font-size: 16px; line-height: 1; color: var(--d-ink-soft);
-  }
 
   /* D-day 위젯 */
   & .band { display: flex; align-items: center; gap: 8px; }
@@ -1078,7 +1061,6 @@
 .paper-page .pp-back { position: absolute; left: var(--pad); font-size: 22px; line-height: 1; }
 /* 제목은 손글씨 말고 기본 글꼴 */
 .paper-page .pp-title--plain { font-family: var(--font-body); font-size: 24px; font-weight: 700; text-wrap: balance; }
-.paper-page .pp-lead { margin: -14px 0 0; font-size: 14px; color: var(--d-ink-soft); }
 /* 입력칸 이름표는 원래 글꼴 (발행 화면의 손글씨 이름표 규칙을 되돌림) */
 .paper-page.pp-flow .pp-main label[for] { margin-bottom: 0; font-family: var(--font-body); font-size: 14px; font-weight: 600; line-height: 1.6; }
 
@@ -1575,16 +1557,11 @@
   background: rgb(255 255 255 / 0.14); color: #fff; border: 1.5px solid transparent;
 }
 .tc__chip[aria-pressed="true"] { background: #fff; color: #2a2622; }
-.tc__sep { flex: none; width: 1px; height: 22px; margin: 0 2px; background: rgb(255 255 255 / 0.3); }
 .tc__icon {
   flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
   font-size: 18px; color: #fff; background: rgb(255 255 255 / 0.14);
 }
 .tc__icon[aria-pressed="true"] { background: #fff; color: #2a2622; }
-.tc__seg { flex: none; display: flex; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.14); }
-.tc__seg button { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; }
-.tc__seg button[aria-pressed="true"] { background: #fff; color: #2a2622; }
-.tc__swatches { display: flex; gap: 4px; }
 .tc__swatch { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; }
 .tc__swatch > span { width: 26px; height: 26px; border-radius: 999px; box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55); }
 .tc__swatch[aria-pressed="true"] > span { box-shadow: 0 0 0 2px rgb(0 0 0 / 0.6), 0 0 0 4px #fff; }

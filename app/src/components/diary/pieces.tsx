@@ -71,12 +71,6 @@ export const TEXT_COLORS = [
   { v: '#c93a2b', name: '빨강' },
   { v: '#2f8a57', name: '초록' },
 ] as const;
-/** 글씨 테두리 색: 흰색이 기본, 'none'은 테두리 없음 (2026-11-20 사용자 요청) */
-export const TEXT_STROKES = [
-  { v: '#ffffff', name: '흰색' },
-  ...TEXT_COLORS,
-  { v: 'none', name: '없음' },
-] as const;
 export type TextAlign = 'left' | 'center' | 'right';
 /** 글씨 스티커 꾸밈 (모두 없으면 예전 모양: 가운데·보통·흰 테두리) */
 export type TextLook = { align?: TextAlign; bold?: boolean; italic?: boolean; underline?: boolean; stroke?: string };

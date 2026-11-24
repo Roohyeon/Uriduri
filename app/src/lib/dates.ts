@@ -67,8 +67,6 @@ export function exifToIso(v: Date | string | undefined | null): IsoDate | undefi
   return Number.isNaN(v.getTime()) ? undefined : toIso(v);
 }
 
-/** a가 b보다 나중인가 */
-export const isAfter = (a: IsoDate, b: IsoDate) => utcMs(a) > utcMs(b);
 
 /**
  * 다음 100일 단위 기념일 (홈 '오늘의 책상' 시안).

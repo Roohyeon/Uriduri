@@ -9,13 +9,6 @@
   background: var(--color-paper);
 }
 
-.news__section-title {
-  margin: 20px 0 4px;
-  font-size: var(--text-title);
-  font-weight: 600;
-  line-height: 1.35;
-}
-.news__section-title--small { margin-top: 0; }
 .news__note {
   margin: 8px 0 0;
   font-size: var(--text-label);
@@ -43,35 +36,6 @@
   cursor: pointer;
 }
 
-/* 손글씨 헤드라인 — 긴 글은 3줄에서 접는다 */
-.news-headline {
-  display: block;
-  width: 100%;
-  min-height: var(--touch-min);
-  padding: 0;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.news-headline--me { color: var(--color-ink); }
-.news-headline--partner { color: var(--color-partner); }
-.news-headline__text {
-  display: -webkit-box;
-  overflow: hidden;
-  font-family: var(--font-diary);
-  font-size: var(--text-headline);
-  line-height: 1.05;
-  white-space: pre-line;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--clamp, 3);
-  line-clamp: var(--clamp, 3);
-}
-.news-headline__text--open {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: none;
-}
 .news__more {
   min-height: var(--touch-min);
   padding: 0 4px;
@@ -86,104 +50,7 @@
   cursor: pointer;
 }
 
-/* 1면: 왼쪽 폴라로이드, 오른쪽 기사. 사진이 없으면 기사만 (글 중심) */
-.news-front {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  margin-top: 16px;
-}
-.news-front--text { grid-template-columns: minmax(0, 1fr); }
-.news-front__photo { padding-top: 8px; } /* 테이프가 위로 삐져나오는 만큼 */
-.news-front__article { min-width: 0; }
-.news-front__meta {
-  margin: 0;
-  font-size: var(--text-label);
-  color: var(--color-ink-muted);
-}
-.news-front__body { margin: 6px 0 0; }
-.news-front__more-entry {
-  display: block;
-  width: 100%;
-  min-height: var(--touch-min);
-  margin-top: 6px;
-  padding: 0;
-  font-family: var(--font-diary);
-  font-size: var(--text-diary);
-  line-height: 1.35;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.news-front__more-entry--me { color: var(--color-ink); }
-.news-front__more-entry--partner { color: var(--color-partner); }
-.news-front__byline {
-  margin: 10px 0 0;
-  font-size: var(--text-label);
-  font-weight: 600;
-}
-
-/* 점선 → 이번 주 단신 */
-.news__briefs {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: var(--line-dashed);
-}
-.news__brief-list {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.news__brief-list li + li { border-top: var(--line-dashed); }
-.news-brief {
-  display: block;
-  width: 100%;
-  min-height: var(--touch-min);
-  padding: 10px 0;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.news-brief--me { color: var(--color-ink); }
-.news-brief--partner { color: var(--color-partner); }
-.news-brief__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.news-brief__date {
-  font-family: var(--font-serif);
-  font-size: var(--text-meta);
-  color: var(--color-ink-muted);
-}
-.news-brief__text {
-  display: -webkit-box;
-  margin-top: 4px;
-  overflow: hidden;
-  font-family: var(--font-diary);
-  font-size: var(--text-diary);
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2; /* 단신은 두 줄까지, 전체는 눌러서 영수증에서 */
-  line-clamp: 2;
-}
-
-/* 배지 */
-.news__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: var(--line-solid);
-}
-
-/* ───── 홈 대표 사진안 (2026-11-23) ─────
- * 위의 .news-headline* · .news-front* · .news__briefs · .news__brief-list · .news-brief* · .news__section-title--small · .news__badges 는
- * 예전 1면·단신·배지용 — 지금은 안 쓴다 (지우지 않고 남겨 둠) */
+/* ───── 홈 대표 사진안 (2026-11-23) ───── */
 
 /* 날짜 줄: 대표 사진 바로 위 */
 .news-cover { margin-top: 16px; }

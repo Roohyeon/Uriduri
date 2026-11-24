@@ -13,8 +13,6 @@ export function weekdayOf(iso: IsoDate): Weekday {
   return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
 }
 
-export const isWeekend = (day: Weekday) => day === 'SAT' || day === 'SUN';
-
 /**
  * 오늘 칸에 붙이는 장식 프리셋 — 사용자가 끌어 옮기지 않고 칸의 정해진 자리에 붙는다.
  * 저장: 이번 작업에서는 기기 안(localStorage)에만 → 상대 기기에는 안 보인다.
