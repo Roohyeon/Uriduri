@@ -39,7 +39,7 @@ export type Receipt = {
 // 도장 문구 예시 (D35: 문구는 직접 쓰고, 예시는 토글로 보여 줌)
 export const STAMP_MAX = 6; // [열린 질문 Q22] 도장 문구 최대 글자 수
 export const STAMP_EXAMPLES = ['최고야!', '또 가자!', '웃겨!', '사랑해!', '맛있었어!', '고마워!'];
-// [열린 질문 Q10] 기분 아이콘 — 잉크 선으로 그린 얼굴 7종 (2026-11-17, 이모지에서 변경). 그림은 components/MoodFace.tsx
+// [열린 질문 Q10] 기분 아이콘 — 잉크 선으로 그린 얼굴 7종 (2026-11-17, 이모지에서 변경). 그림은 2026-12-04 정리로 지움
 export type Mood = 'happy' | 'flutter' | 'excited' | 'calm' | 'full' | 'tired' | 'sorry';
 export const MOOD_NAMES: Record<Mood, string> = {
   happy: '행복해',

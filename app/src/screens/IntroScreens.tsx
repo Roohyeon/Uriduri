@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TextButton } from '../components/ui';
 import { Stamp } from '../components/Receipt';
-import { MoodFace } from '../components/MoodFace';
-import { Bubble, Doodle, MiniMonth, PhotoSticker, Sticker, TimeChip } from '../components/Stickers';
+import { NickPill } from '../components/diary/DayArticle';
 import { scrollBehavior } from '../lib/motion';
-import { todayIso } from '../lib/dates';
 import { onboarded, pendingInvite } from '../services';
 import type { Nav } from '../App';
+import './IntroScreens.css';
 
 /*
- * 스플래시·앱 소개 — 스티커 콜라주 v2 (2026-11-19 사용자 요청: 홈 '오늘'처럼 아기자기하게)
- * 모눈 노트 바탕 + 오려 붙인 사진·말풍선·시간 칩·달력·낙서
+ * 랜딩페이지·온보딩 화면 (기획서 6-10, 6-11, 2026-12-03)
+ * - 종이 바탕. 온보딩 그림은 따로 그리지 않고 앱의 실제 모양(기사 글·반응 칸·1면·다이어리 쪽)을 견본으로 작게 보여 준다. 누를 수 없다
  */
 
 /** 랜딩페이지 (기획서 6-10, 2026-12-03): 로그인 전 첫 화면. 우리두리 로고 하나만, 종이 바탕 가운데
@@ -42,102 +41,74 @@ export function LandingScreen({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Slide = { title: ReactNode; label: string; body: string; art: ReactNode };
+type Slide = { title: string; body: string; art: ReactNode };
+
+/** 견본 사진 칸: 파스텔 바탕 + 그림 하나 */
+const Photo = ({ tone, emoji }: { tone: 'sky' | 'blush' | 'butter'; emoji: string }) => (
+  <span className={`ob-photo ob-photo--${tone}`}><span>{emoji}</span></span>
+);
 
 const SLIDES: Slide[] = [
   {
-    label: '사진 한 장, 한 줄이면 끝',
-    title: <>사진 한 장, 한 줄이면<br />기사 글 발행 끝</>,
-    body: '10초 만에 오늘 데이트를 남겨요.',
+    title: '10초면 기사 한 편',
+    body: '사진 한 장과 한 줄이면 오늘 데이트가 신문에 실려요',
     art: (
-      <>
-        <Sticker left="10%" top={40} width="52%" tilt={-5} delay={0}>
-          <PhotoSticker tone="sun" emoji="🍰" caption="망원 케이크 맛집" />
-        </Sticker>
-        <Sticker right="2%" top={8} width="auto" tilt={4} delay={100}>
-          <Bubble>오늘 진짜 맛있었다</Bubble>
-        </Sticker>
-        <Sticker left="44%" top={262} width="auto" tilt={-4} delay={200}>
-          <TimeChip who="현" tone="sky">오후 7:30</TimeChip>
-        </Sticker>
-        <Doodle kind="sparkle" style={{ right: '12%', top: 120 }} />
-        <Doodle kind="arrow" style={{ right: '18%', top: 200 }} />
-      </>
+      <div className="ob-card">
+        <p className="art__byline"><span>No. 12</span><span>D+413</span></p>
+        <p className="art__dateline"><span>WEDNESDAY · DEC 3</span><span>하나</span></p>
+        <p className="art__title">망원동 케이크 맛집을 찾았다</p>
+        <Photo tone="butter" emoji="🍰" />
+        <p className="ob-body">딸기 케이크 한 조각에 둘 다 말이 없어졌다. 다음엔 초코로.</p>
+      </div>
     ),
   },
   {
-    label: '상대는 도장으로 쾅',
-    title: <>상대는<br />도장으로 쾅!</>,
-    body: '기사 글에 빨간 도장을 찍어 반응해요.',
+    title: '상대는 반응만',
+    body: '도장 하나, 답글 한 줄이면 같이 쓰는 거예요',
     art: (
-      <>
-        <Sticker left="6%" top={30} width="50%" tilt={-4} delay={0}>
-          <PhotoSticker tone="blush" emoji="🎡" caption="놀이공원 데이트" />
-        </Sticker>
-        <Sticker left="36%" top={150} width={96} tilt={0} delay={260}>
-          <Stamp mark={{ by: '', shape: 'heart', label: '또 가자!', rot: -12, x: 0, y: 0 }} size={96} />
-        </Sticker>
-        <Sticker right="5%" top={24} width={100} tilt={10} delay={120}>
-          <MoodSticker mood="flutter" />
-          <TimeChip who="지" tone="blush" className="-mt-3 ml-2">오후 10:30</TimeChip>
-        </Sticker>
-        <Doodle kind="heart" style={{ right: '14%', top: 230 }} />
-        <Doodle kind="lines" style={{ left: '2%', top: 10 }} />
-      </>
+      <div className="ob-card">
+        <p className="art__title">망원동 케이크 맛집을 찾았다</p>
+        <p className="ob-body">딸기 케이크 한 조각에 둘 다 말이 없어졌다.</p>
+        <div className="ob-cut" />
+        <p className="art__reply"><NickPill name="도윤" gender="male" /><span className="art__reply-text">다음엔 내가 살게!</span></p>
+        <div className="art__stamp-row">
+          <span className="art__stamp"><Stamp mark={{ by: '', shape: 'heart', label: '또 가자', rot: -10, x: 0, y: 0 }} size={64} ink={false} /></span>
+        </div>
+      </div>
     ),
   },
   {
-    label: '하루하루가 우리 보드에 쌓여요',
-    title: <>하루하루가<br />우리 보드에 쌓여요</>,
-    body: '데이트가 날짜순으로 차곡차곡 붙어요.',
+    title: '매주 새 신문',
+    body: '둘이 고른 기사가 이번 주 1면이 돼요',
     art: (
-      <>
-        <Sticker left="0%" top={20} width="36%" tilt={-8} delay={0}>
-          <PhotoSticker tone="sky" emoji="🌅" />
-        </Sticker>
-        <Sticker left="32%" top={64} width="34%" tilt={5} delay={100}>
-          <PhotoSticker tone="butter" emoji="🍜" />
-        </Sticker>
-        <Sticker right="0%" top={14} width="32%" tilt={9} delay={200}>
-          <PhotoSticker tone="blush" emoji="🎬" />
-        </Sticker>
-        <Sticker left="4%" top={176} width="max(42%, 160px)" tilt={-3} delay={300}>
-          <span className="sticker block rounded-lg bg-frame px-3 pt-2 pb-3"><MiniMonth today={todayIso()} mark="" /></span>
-        </Sticker>
-        <Sticker right="0%" top={262} width="auto" tilt={6} delay={380}>
-          <Ticket top="D+100" main="우리 100일" />
-        </Sticker>
-      </>
+      <div className="ob-card ob-card--front">
+        <p className="ob-mast">The UriDuri Times</p>
+        <div className="ob-rules" />
+        <p className="ob-sub">우리두리 신문 · D+413</p>
+        <p className="art__dateline"><span>둘이 고른 1면 · DEC 3</span><span>도윤</span></p>
+        <Photo tone="sky" emoji="🌅" />
+        <p className="ob-front-title">첫 일출을 같이 봤다</p>
+      </div>
     ),
   },
   {
-    label: '기록은 우리 손에',
-    title: <>기록은<br />언제나 우리 손에</>,
-    body: '이미지로 저장하고, 통째로 백업해요.',
+    title: '기록은 우리 손에',
+    body: '꾸민 쪽은 이미지로, 전부는 백업으로 남겨요',
     art: (
-      <>
-        <Sticker left="8%" top={30} width="50%" tilt={-4} delay={0}>
-          <PhotoSticker tone="sky" emoji="🌊" caption="첫 바다 여행" />
-        </Sticker>
-        <Sticker right="6%" top={60} width="36%" tilt={7} delay={120}>
-          <span className="sticker block rounded-xl bg-clip-butter px-3 py-4 text-center">
-            <span className="block font-receipt text-[24px] font-black">ZIP</span>
-            <span className="mt-1 block text-xs font-bold">전체 백업</span>
-          </span>
-        </Sticker>
-        <Sticker right="8%" top={228} width="auto" tilt={-5} delay={240}>
-          <span className="sticker-flat inline-flex items-center gap-1 rounded-full bg-frame px-3 py-1.5 text-sm font-bold">
-            <span aria-hidden="true">⬇</span> 이미지 저장
-          </span>
-        </Sticker>
-        <Doodle kind="arrow" style={{ left: '52%', top: 190 }} />
-        <Doodle kind="sparkle" style={{ left: '4%', top: 270 }} />
-      </>
+      <div className="ob-card ob-card--note">
+        <span className="ob-tape" />
+        <span className="ob-polaroid ob-polaroid--a"><Photo tone="blush" emoji="🎡" /></span>
+        <span className="ob-polaroid ob-polaroid--b"><Photo tone="sky" emoji="🌊" /></span>
+        <span className="ob-sticker ob-sticker--a">💌</span>
+        <span className="ob-sticker ob-sticker--b">⭐</span>
+        <span className="ob-hand">우리 첫 바다!</span>
+        <span className="ob-chips"><span className="ob-chip">이미지 저장</span><span className="ob-chip">전체 백업</span></span>
+      </div>
     ),
   },
 ];
 
-/** 앱 소개 4장 (2026-11-18 사용자 결정): 옆으로 넘기기 + 번호 표시 + 건너뛰기. 다음은 닉네임 */
+/** 온보딩 화면 4장 (기획서 6-11): 옆으로 밀거나 다음으로 넘기기, 아래 점, 오른쪽 위 건너뛰기(마지막 장에서는 숨김). 다음은 닉네임 */
 export function IntroScreen({ nav }: { nav: Nav }) {
   const [i, setI] = useState(0);
   const track = useRef<HTMLDivElement>(null);
@@ -160,85 +131,46 @@ export function IntroScreen({ nav }: { nav: Nav }) {
   const invited = !!pendingInvite.get();
 
   return (
-    <main className="relative flex min-h-screen flex-col pb-8">
-      <GridBackdrop />
-      <div className="flex h-14 items-center justify-between px-6">
-        <h1 className="sticker-text text-base font-black outline-none">{invited ? '초대받았어요' : '우리두리'}</h1>
-        {!last && <TextButton className="text-fade" onClick={finish}>건너뛰기</TextButton>}
+    <main className="ob paper-page">
+      <div className="ob__top">
+        {invited && i === 0 ? <p className="ob__invited">초대받았어요</p> : <span />}
+        {!last && <TextButton className="ob__skip" onClick={finish}>건너뛰기</TextButton>}
       </div>
-      <div
-        ref={track}
-        onScroll={onScroll}
-        className="flex flex-1 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-roledescription="carousel"
-        aria-label="앱 소개"
-      >
+      <h1 className="sr-only">우리두리 소개</h1>
+      <div ref={track} onScroll={onScroll} className="ob__track" aria-roledescription="carousel" aria-label="앱 소개">
         {SLIDES.map((s, n) => (
           <section
-            key={s.label}
-            className="flex w-full shrink-0 snap-center flex-col items-center justify-end gap-6 px-6"
+            key={s.title}
+            className="ob__slide"
             aria-roledescription="slide"
-            aria-label={`${n + 1} / ${SLIDES.length}: ${s.label}`}
+            aria-label={`${n + 1} / ${SLIDES.length}: ${s.title}`}
             aria-hidden={n !== i}
           >
-            <div aria-hidden="true" className="intro-art relative w-full max-w-[340px]">
-              <div className="intro-art-inner absolute inset-x-0 top-0 h-[330px]">{s.art}</div>
-            </div>
-            <div className="text-center">
-              <h2 className="sticker-text text-[26px] leading-tight font-black text-balance">{s.title}</h2>
-              <p className="mt-2 text-sm text-fade">{s.body}</p>
+            <div className="ob__art" aria-hidden="true">{s.art}</div>
+            <div className="ob__text">
+              <h2 className="ob__title">{s.title}</h2>
+              <p className="ob__body">{s.body}</p>
             </div>
           </section>
         ))}
       </div>
-      <div className="space-y-5 px-6 pt-5">
-        <div className="flex justify-center gap-1">
+      <div className="ob__foot">
+        <div className="ob__dots">
           {SLIDES.map((s, n) => (
             <button
-              key={s.label}
+              key={s.title}
               type="button"
+              className="ob__dot"
               aria-label={`${n + 1}번째 소개 보기`}
-              aria-current={n === i}
+              aria-current={n === i ? 'step' : undefined}
               onClick={() => go(n)}
-              className={`sticker-text grid size-9 place-items-center text-xl font-black transition-colors ${n === i ? 'text-ink' : 'text-rule'}`}
-            >
-              {n + 1}
-            </button>
+            />
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => (last ? finish() : go(i + 1))}
-          className="block min-h-14 w-full rounded-full bg-ink px-4 text-base font-bold text-paper hover:bg-ink/85"
-        >
+        <button type="button" className="news-primary ob__next" onClick={() => (last ? finish() : go(i + 1))}>
           {last ? '시작하기' : '다음'}
         </button>
       </div>
     </main>
-  );
-}
-
-function GridBackdrop() {
-  return <div aria-hidden="true" className="grid-paper pointer-events-none fixed inset-0 -z-10" />;
-}
-
-function MoodSticker({ mood }: { mood: 'happy' | 'flutter' }) {
-  return (
-    <span aria-hidden="true" className={`sticker grid size-[92px] place-items-center rounded-full text-ink ${mood === 'happy' ? 'bg-sun' : 'bg-blush'}`}>
-      <MoodFace mood={mood} size={60} label={false} />
-    </span>
-  );
-}
-
-function Ticket({ top, main }: { top: string; main: string }) {
-  return (
-    <span className="sticker flex items-stretch rounded-md bg-blush">
-      <span className="flex-1 px-3 py-2">
-        <span className="block font-receipt text-[9px] tracking-wider whitespace-nowrap text-ink/70">ADMIT TWO</span>
-        <span className="block text-sm font-black whitespace-nowrap">{main}</span>
-      </span>
-      <span aria-hidden="true" className="my-1.5 border-l-2 border-dashed border-ink/30" />
-      <span className="grid place-items-center px-2 font-receipt text-sm font-bold whitespace-nowrap">{top}</span>
-    </span>
   );
 }
