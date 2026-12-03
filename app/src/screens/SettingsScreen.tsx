@@ -11,6 +11,8 @@ import type { ReceiptRec } from '../services';
 import type { Nav } from '../App';
 import type { WeekStartDay } from '../lib/news';
 import { getWeekStart, setWeekStart, WEEK_START_NAMES } from '../lib/weekStartPref';
+import { getSwipeTarget, setSwipeTarget, SWIPE_TARGETS, type SwipeTarget } from '../lib/prefs';
+import type { Gender } from '../services';
 
 /**
  * 설정 한 줄 [02-7, 03-4.1.2]
@@ -22,7 +24,7 @@ function Row({ label, value, onClick, danger }: { label: string; value?: string;
     <>
       <span>{label}</span>
       <span className="flex items-center gap-2 text-sm text-fade">
-        {value && <span className="font-receipt tabular-nums">{value}</span>}
+        {value && <span className="font-serif tabular-nums">{value}</span>}
         {onClick && <span aria-hidden="true" className="text-base">›</span>}
       </span>
     </>
@@ -73,7 +75,7 @@ export function SettingsScreen({
   };
   const nick = profile.nickname;
   const anniv = room.anniversary;
-  const [edit, setEdit] = useState<'nick' | 'anniv' | 'week'>();
+  const [edit, setEdit] = useState<'nick' | 'anniv' | 'week' | 'swipe' | 'gender'>();
   const [weekStart, setWeekStartState] = useState<WeekStartDay>(getWeekStart);
   const chooseWeekStart = (v: WeekStartDay) => {
     setWeekStart(v);
@@ -81,6 +83,14 @@ export function SettingsScreen({
     setEdit(undefined);
     showToast(`한 주가 ${WEEK_START_NAMES[v]}부터 시작해요`);
   };
+  const [swipe, setSwipeState] = useState<SwipeTarget>(getSwipeTarget);
+  const chooseSwipe = (v: SwipeTarget) => {
+    setSwipeTarget(v);
+    setSwipeState(v);
+    setEdit(undefined);
+  };
+  const swipeName = SWIPE_TARGETS.find((t) => t.id === swipe)?.name ?? '';
+  const GENDER_NAMES: Record<Gender, string> = { female: '여자', male: '남자' };
   const [draftNick, setDraftNick] = useState(nick);
   const [draftAnniv, setDraftAnniv] = useState(anniv);
   const [saving, setSaving] = useState(false);
@@ -144,7 +154,7 @@ export function SettingsScreen({
           </p>
           {backing ? (
             <div role="status" className="space-y-2">
-              <p className="text-sm">백업 파일을 만드는 중이에요… <span className="font-receipt tabular-nums">{progress}%</span></p>
+              <p className="text-sm">백업 파일을 만드는 중이에요… <span className="font-serif tabular-nums">{progress}%</span></p>
               <div className="h-2 w-full bg-counter" role="progressbar" aria-label="백업 진행률" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
                 <div className="h-full bg-ink transition-[width]" style={{ width: `${progress}%` }} />
               </div>
@@ -152,7 +162,7 @@ export function SettingsScreen({
           ) : (
             <Button disabled={zero} onClick={backup}>전체 백업 받기</Button>
           )}
-          {zero && <p className="text-sm text-fade">아직 백업할 영수증이 없어요</p>}
+          {zero && <p className="text-sm text-fade">아직 백업할 기사 글이 없어요</p>}
         </section>
 
         {alone && (
@@ -164,15 +174,17 @@ export function SettingsScreen({
         )}
 
         <section>
-          <h2 className="pb-1 text-base font-bold">다이어리</h2>
+          <h2 className="pb-1 text-base font-bold">보기</h2>
           <Row label="한 주의 시작" value={WEEK_START_NAMES[weekStart]} onClick={() => setEdit('week')} />
-          <p className="pt-2 text-sm text-fade">주간 다이어리의 요일 순서와 신문의 주차가 이 요일부터 세어져요. 이 기기에만 저장돼요.</p>
+          <Row label="밀어서 열 화면" value={swipeName} onClick={() => setEdit('swipe')} />
+          <p className="pt-2 text-sm text-fade">신문 1면에서 왼쪽으로 밀면 이 화면이 열려요.</p>
         </section>
 
         <section>
           <h2 className="pb-1 text-base font-bold">계정</h2>
           {/* [임시 Q7] 닉네임은 설정에서 바꿀 수 있음 */}
           <Row label="닉네임" value={nick} onClick={() => { setDraftNick(nick); setEdit('nick'); }} />
+          <Row label="성별" value={profile.gender ? GENDER_NAMES[profile.gender] : '고르지 않음'} onClick={() => setEdit('gender')} />
           <Row label="사귄 날" value={`${fmtDate(anniv, false)} · D+${dday(anniv, TODAY)}`} onClick={() => { setDraftAnniv(anniv); setEdit('anniv'); }} />
           <Row label="로그인 방식" value={PROVIDER_NAMES[user.provider]} />
           <Row label="로그아웃" onClick={logout} />
@@ -185,7 +197,7 @@ export function SettingsScreen({
 
       {edit === 'nick' && (
         <Sheet title="닉네임 바꾸기" onClose={() => setEdit(undefined)}>
-          <Field id="nick-edit" label="닉네임" hint={<span className="flex justify-end font-receipt tabular-nums">{countChars(draftNick)}/{LIMITS.nickname}</span>}>
+          <Field id="nick-edit" label="닉네임" hint={<span className="flex justify-end font-serif tabular-nums">{countChars(draftNick)}/{LIMITS.nickname}</span>}>
             <input id="nick-edit" name="nickname" autoComplete="nickname" spellCheck={false} className={inputClass} value={draftNick} onChange={(e) => setDraftNick(clip(e.target.value, LIMITS.nickname))} />
           </Field>
           <Button disabled={!isValidText(draftNick, LIMITS.nickname) || saving} aria-busy={saving} onClick={() => save(() => backend.saveNickname(draftNick), '닉네임을 바꿨어요')}>저장하기</Button>
@@ -196,7 +208,7 @@ export function SettingsScreen({
       {edit === 'anniv' && (
         <Sheet title="사귄 날 바꾸기" onClose={() => setEdit(undefined)}>
           <DateWheel value={draftAnniv} onChange={setDraftAnniv} max={TODAY} minYear={1990} />
-          <p aria-live="polite" className="text-right font-receipt text-sm">
+          <p aria-live="polite" className="text-right font-serif tabular-nums text-sm">
             {fmtDate(draftAnniv, false)} · <b>D+{dday(draftAnniv, TODAY)}</b>
           </p>
           <p className="text-xs text-fade">바꾸면 두 사람 화면 모두 바뀌어요.</p>
@@ -220,10 +232,40 @@ export function SettingsScreen({
         </Sheet>
       )}
 
+      {edit === 'swipe' && (
+        <Sheet title="밀어서 열 화면" onClose={() => setEdit(undefined)}>
+          <fieldset className="space-y-1">
+            <legend className="sr-only">신문 1면에서 왼쪽으로 밀면 열 화면</legend>
+            {SWIPE_TARGETS.map((t) => (
+              <label key={t.id} className="flex min-h-13 cursor-pointer items-center gap-3 border-b border-rule text-base">
+                <input type="radio" name="swipe-target" className="size-5 accent-ink" checked={swipe === t.id} onChange={() => chooseSwipe(t.id)} />
+                {t.name}
+              </label>
+            ))}
+          </fieldset>
+          <Button variant="line" onClick={() => setEdit(undefined)}>닫기</Button>
+        </Sheet>
+      )}
+
+      {edit === 'gender' && (
+        <Sheet title="성별" onClose={() => setEdit(undefined)}>
+          <fieldset className="space-y-1">
+            <legend className="sr-only">성별 — 닉네임 알약 색이 바뀌어요</legend>
+            {(['female', 'male'] as const).map((g) => (
+              <label key={g} className="flex min-h-13 cursor-pointer items-center gap-3 border-b border-rule text-base">
+                <input type="radio" name="gender" className="size-5 accent-ink" disabled={saving} checked={profile.gender === g} onChange={() => save(() => backend.saveGender(g), '성별을 바꿨어요')} />
+                {GENDER_NAMES[g]}
+              </label>
+            ))}
+          </fieldset>
+          <Button variant="line" onClick={() => setEdit(undefined)}>닫기</Button>
+        </Sheet>
+      )}
+
       {roomDel && (
         <Sheet title="우리 방을 삭제할까요?" onClose={() => setRoomDel(false)}>
           <p className="text-sm text-fade">
-            두 사람의 영수증, 사진, 스탬프가 모두 삭제되고 되돌릴 수 없어요. 삭제하기 전에 전체 백업을 받아 두세요.
+            두 사람의 기사 글, 사진, 반응이 모두 삭제되고 되돌릴 수 없어요. 삭제하기 전에 전체 백업을 받아 두세요.
           </p>
           <Field id="del-confirm" label="확인을 위해 ‘삭제’라고 입력해 주세요">
             <input id="del-confirm" name="delete-confirm" autoComplete="off" spellCheck={false} className={inputClass} value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />

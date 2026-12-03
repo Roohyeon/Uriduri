@@ -34,3 +34,30 @@ export const coverStore = {
     try { localStorage.setItem(key(roomId, userId), receiptId); } catch { /* 못 남기면 가장 최근 기록이 대표로 보일 뿐 */ }
   },
 };
+
+/**
+ * 이번 주 1면 (기획서 6-4, 2026-12-03)
+ * 1. 두 사람이 모두 "대표화면으로 지정하기"를 누른 기사 글. 여러 편이면 가장 나중에 둘 다 누른 것
+ * 2. 없으면 가장 최근 기사 글
+ * 반응(도장·답글)은 1면을 정하지 않는다. weekItems는 이번 주 기사 글만 넘긴다
+ */
+export function pickFrontPage<T extends Item & { picks: { userId: string; at: number }[] }>(
+  weekItems: T[],
+  memberIds: string[],
+): { item: T; chosen: boolean } | undefined {
+  const both = (x: T) => memberIds.length === 2 && memberIds.every((id) => x.picks.some((p) => p.userId === id));
+  /** 둘 다 누른 시각 = 나중에 누른 사람의 시각 */
+  const doneAt = (x: T) => Math.max(...x.picks.filter((p) => memberIds.includes(p.userId)).map((p) => p.at));
+  const chosen = weekItems.filter(both).sort((a, b) => doneAt(b) - doneAt(a))[0];
+  if (chosen) return { item: chosen, chosen: true };
+  const latest = newestFirst(weekItems)[0];
+  return latest ? { item: latest, chosen: false } : undefined;
+}
+
+/** 대표화면으로 지정하기 단추 상태 (기획서 6-4 표) */
+export type PickState = 'none' | 'mine' | 'theirs' | 'both';
+export function pickState(picks: { userId: string }[], me: string, partner: string | undefined): PickState {
+  const m = picks.some((p) => p.userId === me);
+  const t = !!partner && picks.some((p) => p.userId === partner);
+  return m && t ? 'both' : m ? 'mine' : t ? 'theirs' : 'none';
+}

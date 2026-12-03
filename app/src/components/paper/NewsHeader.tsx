@@ -1,45 +1,44 @@
 import { SettingsIcon } from './icons';
+import { WEEKDAY_KO, weekdayOf } from './types';
+import { todayIso } from '../../lib/dates';
 
 /**
- * 신문 헤더: "제 N호 · 날짜" / "발행인 · 우리 둘" → 이중선 → 영문 제호 → 실선 사이 부제
- * 설정은 오른쪽 위 아이콘 단추 (onSettings를 줄 때만)
+ * 제호 (기획서 6-4 ①, design.md 5장 — 2026-12-03 다듬음)
+ * 호수 줄(제N호 · 발행일 · 발행 두 사람, 오른쪽 끝 설정) → "The UriDuri Times"(Playfair Display)
+ * → 굵은 선 + 보통 선 한 쌍 → 부제 "우리두리 신문". 하트 같은 기호는 쓰지 않는다
+ * 호수 = 사귄 날을 1호로 센 D+ 값
  */
-export function NewsHeader({
-  issueNo,
-  dateText,
-  month,
-  week,
-  publisher = '우리 둘',
-  onSettings,
-  mastheadAs: Masthead = 'h1',
-}: {
-  /** 제 N호 */
-  issueNo: number;
-  /** 보여 줄 날짜 글자 (예: '2026. 11. 23') */
-  dateText: string;
-  /** 부제의 "N월 N주차" */
-  month: number;
-  week: number;
-  publisher?: string;
+export function NewsHeader({ names, dplus, onSettings }: {
+  /** [나, 상대] 닉네임. 상대가 아직 없으면 하나만 */
+  names: string[];
+  dplus: number;
   onSettings?: () => void;
-  /** 제호 태그. 화면 제목(h1)이 따로 있으면 'p' */
-  mastheadAs?: 'h1' | 'p';
 }) {
+  const iso = todayIso();
+  const [y, m, d] = iso.split('-').map(Number);
+  const who = names.filter(Boolean).join('·');
   return (
     <header className="news-head">
       <div className="news-head__meta">
-        <span>제 {issueNo}호 · {dateText}</span>
-        <span className="news-head__publisher">
-          발행인 · {publisher}
-          {onSettings && (
-            <button type="button" className="paper-icon-btn" aria-label="설정" onClick={onSettings}>
-              <SettingsIcon size={20} />
-            </button>
+        <p className="news-head__folio">
+          <span className="news-head__no">제{dplus}호</span>
+          <span aria-hidden="true"> · </span>
+          <span>{y}년 {m}월 {d}일 {WEEKDAY_KO[weekdayOf(iso)]}</span>
+          {who && (
+            <span className="news-head__who">
+              <span aria-hidden="true"> · </span>발행 {who}
+            </span>
           )}
-        </span>
+        </p>
+        {onSettings && (
+          <button type="button" className="paper-icon-btn" aria-label="설정" onClick={onSettings}>
+            <SettingsIcon size={20} />
+          </button>
+        )}
       </div>
-      <Masthead className="news-head__masthead">The UriDuri Times</Masthead>
-      <p className="news-head__sub">우리 둘이 함께 만드는 주간 신문 · {month}월 {week}주차</p>
+      <h1 className="news-head__masthead">The UriDuri Times</h1>
+      <div className="news-head__rules" aria-hidden="true" />
+      <p className="news-head__sub">우리두리 신문</p>
     </header>
   );
 }

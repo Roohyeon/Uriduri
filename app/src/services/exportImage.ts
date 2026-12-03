@@ -59,3 +59,12 @@ export async function shareFile(file: File, title: string): Promise<boolean> {
 
 /** 파일 이름: uriduri-2026-11-08-0003.png */
 export const receiptFileName = (date: string, no: string) => `uriduri-${date}-${no}.png`;
+
+/** 스티커 다이어리 쪽 → PNG (기획서 6-8: 화면에 보이는 모양 그대로, 쪽 바탕까지) */
+export async function renderPagePng(node: HTMLElement, fileName: string): Promise<File> {
+  const filter = (n: HTMLElement) => !(n instanceof HTMLElement && n.dataset.noExport !== undefined);
+  await toBlob(node, { pixelRatio: 1, filter }).catch(() => undefined);
+  const blob = await toBlob(node, { pixelRatio: 2, filter });
+  if (!blob) throw new Error('이미지를 만들지 못했어요');
+  return new File([blob], fileName, { type: 'image/png' });
+}

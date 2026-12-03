@@ -333,7 +333,7 @@ export function LineComposer({ initial, suggestions, memo = false, onDone, onClo
 
         {suggestions.length > 0 && !initial && (
           <div>
-            <p className="text-sm font-semibold" id="line-suggest">최근 영수증의 한 줄에서 가져오기</p>
+            <p className="text-sm font-semibold" id="line-suggest">최근 기사 글 제목에서 가져오기</p>
             <ul className="mt-1 flex flex-wrap gap-2" aria-labelledby="line-suggest">
               {suggestions.map((s) => (
                 <li key={s}>

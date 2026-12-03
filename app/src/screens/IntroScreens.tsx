@@ -63,7 +63,7 @@ type Slide = { title: ReactNode; label: string; body: string; art: ReactNode };
 const SLIDES: Slide[] = [
   {
     label: '사진 한 장, 한 줄이면 끝',
-    title: <>사진 한 장, 한 줄이면<br />영수증 발행 끝</>,
+    title: <>사진 한 장, 한 줄이면<br />기사 글 발행 끝</>,
     body: '10초 만에 오늘 데이트를 남겨요.',
     art: (
       <>
@@ -84,7 +84,7 @@ const SLIDES: Slide[] = [
   {
     label: '상대는 도장으로 쾅',
     title: <>상대는<br />도장으로 쾅!</>,
-    body: '영수증에 빨간 도장을 찍어 반응해요.',
+    body: '기사 글에 빨간 도장을 찍어 반응해요.',
     art: (
       <>
         <Sticker left="6%" top={30} width="50%" tilt={-4} delay={0}>

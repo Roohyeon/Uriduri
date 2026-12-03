@@ -1,5 +1,4 @@
 import { useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { MoodFace } from './MoodFace';
 import { hashId, photoBg, showDate, type Receipt as R, type StampMark, type StampShape } from '../data';
 
 /* ───────── 장식 요소 (레퍼런스 반영) ───────── */
@@ -143,7 +142,6 @@ export function ReceiptBody({ r, size = 'list' }: { r: R; size?: 'list' | 'detai
       <p className={`${size === 'detail' ? 'text-lg' : 'text-base'} leading-snug font-semibold break-words`}>“{r.memo}”</p>
       <dl className="space-y-1">
         {r.place && <Line k="장소" v={r.place} />}
-        {r.mood && <Line k="기분" v={<MoodFace mood={r.mood} size={18} />} />}
         <Line k="발행" v={r.author} />
       </dl>
     </div>

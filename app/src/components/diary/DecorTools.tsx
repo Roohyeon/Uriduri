@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 import type { DecorApi, WidgetDef } from './DecorBoard';
 import { LineComposer, ListComposer, StickerPicker, StylePicker, TextComposer, WidgetPicker, type WidgetKind } from './sheets';
+import { BubbleComposer, CalComposer, PhotoMenu, QuoteComposer, StickerDrawer } from './notebookSheets';
+import type { Receipt } from '../../data';
+import { prepareDecorPhoto } from '../../services/photos';
 import { CameraSheet } from './CameraSheet';
 import { fitPhotos, type ListKind, type Piece } from './pieces';
 import { frameStyleOf, type FrameStyle, type ListStyle, type MemoStyle } from './styles';
@@ -24,11 +27,20 @@ export type Open =
   | { kind: 'list'; list: ListKind; style: ListStyle; editing?: Extract<Piece, { type: 'list' }> }
   /** frameId·cell: 포토프레임의 그 칸부터 빈 칸을 채운다 (count장까지) */
   | { kind: 'camera'; frameId?: string; cell?: number; count?: number; toWidget?: boolean }
+  /** 스티커 다이어리 (2026-12-03) */
+  | { kind: 'photoMenu' }
+  | { kind: 'bubble'; editing?: Extract<Piece, { type: 'bubble' }> }
+  | { kind: 'quote'; tpl?: Extract<Piece, { type: 'quote' }>['tpl']; editing?: Extract<Piece, { type: 'quote' }> }
+  | { kind: 'cal'; editing: Extract<Piece, { type: 'cal' }> }
   | null;
 
-export function useDecorSheets({ roomId, me, today, dplus, suggestions, api, showToast, widgets = [], onReceiptWidget, onPhotosSaved }: {
+export function useDecorSheets({ roomId, me, meName = '', receipts, today, dplus, suggestions, api, showToast, widgets = [], onReceiptWidget, onPhotosSaved }: {
   roomId: string;
   me: string;
+  /** 인용글 출처 줄 기본값 */
+  meName?: string;
+  /** 있으면 스티커 다이어리 서랍(그림·글씨·기사·캘린더·인용 탭) */
+  receipts?: Receipt[];
   today: string;
   dplus: number;
   /** 한 줄 쓰기에서 골라 올 말 */
@@ -50,6 +62,24 @@ export function useDecorSheets({ roomId, me, today, dplus, suggestions, api, sho
     else if (p.type === 'line') setOpen({ kind: 'line', editing: p });
     else if (p.type === 'memo') setOpen({ kind: 'memo', style: p.style, editing: p });
     else if (p.type === 'list') setOpen({ kind: 'list', list: p.kind, style: p.style, editing: p });
+    else if (p.type === 'bubble') setOpen({ kind: 'bubble', editing: p });
+    else if (p.type === 'quote') setOpen({ kind: 'quote', editing: p });
+    else if (p.type === 'cal') setOpen({ kind: 'cal', editing: p });
+  };
+
+  /** 앨범·붙여넣기로 고른 그림: 투명 배경은 그대로(누끼), 쪽 가운데에 조금씩 겹쳐 놓는다 */
+  const addFiles = async (files: Blob[]) => {
+    setOpen(null);
+    let n = 0;
+    for (const f of files.slice(0, 5)) {
+      try {
+        const p = await prepareDecorPhoto(f);
+        const saved = await savePhoto(roomId, p.blob, p.w, p.h, today);
+        api.current?.add({ type: 'photo', photoId: saved.id, date: saved.date, ...(p.cutout ? { cutout: true } : {}) });
+        n++;
+      } catch { /* 열 수 없는 그림은 건너뛴다 */ }
+    }
+    showToast(n ? `사진 ${n}장을 붙였어요.` : '이 그림은 열 수 없어요. 다른 그림을 골라 주세요.');
   };
 
   /** 포토프레임의 빈 칸 → 카메라 (그 칸부터 남은 빈 칸 수만큼 찍을 수 있다) */
@@ -88,9 +118,59 @@ export function useDecorSheets({ roomId, me, today, dplus, suggestions, api, sho
     }
   };
 
+  const quoteSource = () => {
+    const [, m, d] = today.split('-').map(Number);
+    return `${meName}, ${m}.${d}`.replace(/^, /, '');
+  };
+
   const sheets = (
     <>
-      {open?.kind === 'stickers' && (
+      {open?.kind === 'stickers' && receipts && (
+        <StickerDrawer
+          receipts={receipts}
+          onClose={close}
+          onArt={(art) => { api.current?.add({ type: 'art', art }); close(); }}
+          onWrite={() => setOpen({ kind: 'text' })}
+          onLine={() => setOpen({ kind: 'line' })}
+          onArticle={(receiptId, look) => { api.current?.add({ type: 'article', receiptId, look }); close(); }}
+          onCal={(look) => { api.current?.add({ type: 'cal', look, date: today }); close(); }}
+          onQuote={(tpl) => setOpen({ kind: 'quote', tpl })}
+        />
+      )}
+      {open?.kind === 'bubble' && (
+        <BubbleComposer
+          initial={open.editing}
+          onClose={close}
+          onDone={(v) => {
+            if (open.editing) api.current?.update(open.editing.id, v);
+            else api.current?.add({ type: 'bubble', ...v, by: me });
+            close();
+          }}
+        />
+      )}
+      {open?.kind === 'quote' && (
+        <QuoteComposer
+          initial={open.editing ?? (open.tpl ? { tpl: open.tpl, text: '', source: quoteSource() } : undefined)}
+          defaultSource={quoteSource()}
+          onClose={close}
+          onDone={(v) => {
+            if (open.editing) api.current?.update(open.editing.id, v);
+            else api.current?.add({ type: 'quote', ...v, by: me });
+            close();
+          }}
+        />
+      )}
+      {open?.kind === 'cal' && (
+        <CalComposer
+          initial={open.editing}
+          onClose={close}
+          onDone={(v) => { api.current?.update(open.editing.id, v); close(); }}
+        />
+      )}
+      {open?.kind === 'photoMenu' && (
+        <PhotoMenu onClose={close} onCamera={() => setOpen({ kind: 'camera' })} onFiles={(f) => void addFiles(f)} />
+      )}
+      {open?.kind === 'stickers' && !receipts && (
         <StickerPicker
           onClose={close}
           hiddenWidgets={widgets.filter((w) => api.current?.hiddenWidgets().includes(w.id))}
@@ -200,7 +280,7 @@ export function useDecorSheets({ roomId, me, today, dplus, suggestions, api, sho
     </>
   );
 
-  return { open, setOpen, close, editPiece, fillFrame, changeStyle, sheets };
+  return { open, setOpen, close, editPiece, fillFrame, changeStyle, addFiles, sheets };
 }
 
 /** 아래 떠 있는 붙이기 탭: 스티커 · + (사진) · 위젯 */
@@ -321,6 +401,24 @@ function PlusIcon() {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+/** 포토프레임: 네컷 */
+export function FrameIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="2.5" width="12" height="19" rx="1.2" /><path d="M8 5h8v3.5H8zM8 10.2h8v3.5H8zM8 15.4h8v3.2H8z" />
+    </svg>
+  );
+}
+
+/** 말풍선 */
+export function BubbleIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5.5h16v10H10l-4.5 3.5V15.5H4z" /><path d="M8 9.5h8M8 12h5" />
     </svg>
   );
 }

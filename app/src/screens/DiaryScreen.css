@@ -1,4 +1,4 @@
-/* 주간 다이어리 (/diary 편성표, /diary/날짜 일기면) — 홈 신문의 속면처럼. 리뉴얼 토큰만 쓴다 (2026-11-23 시안 J·H) */
+/* 신문 속면 (캘린더 /calendar · 일기면 /diary/날짜 · 찜 목록 /likes · 기사 글 상세 /r/:id) — design.md 토큰만 쓴다 (2026-12-03) */
 .diary {
   display: flex;
   flex-direction: column;
@@ -13,7 +13,7 @@
   background: var(--color-paper);
 }
 /* 이 화면이 만든 단추만 초기화 (하단 메뉴·꾸미기 손잡이 단추는 건드리지 않는다) */
-:is(.dmast__back, .dmast__tool, .dweek__navbtn, .dweek__row, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn) {
+:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn) {
   font: inherit;
   color: inherit;
   background: none;
@@ -21,7 +21,7 @@
   padding: 0;
   cursor: pointer;
 }
-:is(.dmast__back, .dmast__tool, .dweek__navbtn, .dweek__row, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn):focus-visible {
+:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn):focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
@@ -43,21 +43,21 @@
 }
 .dmast__flag {
   display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  padding: 6px 0 4px;
-  border-top: var(--line-double);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px 0 8px;
   border-bottom: var(--line-solid);
 }
+.dmast__kicker { font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.16em; }
 .dmast__title {
   margin: 0;
-  font-family: var(--font-masthead);
-  font-size: 26px;
+  font-family: var(--font-serif);
+  font-size: var(--text-section);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
-.dmast__sub { font-size: var(--text-label); color: var(--color-ink-muted); }
 .dmast__back {
   min-height: var(--touch-min);
   margin-left: -4px;
@@ -76,71 +76,6 @@
 .dmast__tool svg { width: 22px; height: 22px; }
 .dmast__tool:hover { background: rgb(58 38 38 / 0.06); }
 
-/* ── 편성표 (/diary) ── */
-.dweek__nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--text-meta);
-  color: var(--color-ink-muted);
-}
-.dweek__navbtn { min-height: var(--touch-min); padding: 0 2px; font-size: var(--text-label); color: var(--color-ink); }
-.dweek__list {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  border-top: var(--line-solid);
-}
-.dweek__list > li { border-bottom: 1px solid var(--color-photo-border); }
-/* 오늘 줄은 줄 전체 바탕색을 바꾼다 (2026-11-24 대표 요청) */
-.dweek__list > li.is-today { background: color-mix(in srgb, var(--color-pink) 32%, var(--color-paper)); }
-.dweek__list > li.is-today .dweek__row { padding-inline: 6px; }
-.dweek__row {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 48px;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  min-height: 66px;
-  padding: 7px 0;
-  text-align: left;
-}
-.dweek__row:hover .dweek__title { text-decoration: underline; text-underline-offset: 3px; }
-.dweek__day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 52px;
-  border-radius: 4px;
-}
-.dweek__day.is-weekend { color: var(--color-partner); }
-.dweek__day.is-today { background: var(--color-ink); color: var(--color-paper); }
-.dweek__dayname { font-size: 9px; font-weight: 600; letter-spacing: 0.06em; }
-.dweek__daynum { font-family: var(--font-masthead); font-size: 20px; font-weight: 700; line-height: 1; }
-.dweek__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.dweek__title {
-  overflow: hidden;
-  font-family: var(--font-diary);
-  font-size: var(--text-diary);
-  line-height: 1.25;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.dweek__title.is-partner { color: var(--color-partner); }
-.dweek__empty { font-size: var(--text-label); color: var(--color-ink-muted); }
-.dweek__meta { font-size: 10px; color: var(--color-ink-muted); }
-.dweek__thumb {
-  display: block;
-  width: 48px;
-  height: 48px;
-  background: var(--color-pink) center / cover no-repeat;
-}
-.dweek__thumb--empty { background: none; border: 1px dashed var(--color-line-dashed); }
 
 /* ── 일기면 (/diary/날짜) ── */
 .dday__index {
@@ -172,8 +107,14 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  display: flex; /* 기사 칸이 남은 높이를 다 채우게 */
+  flex-direction: column;
 }
-.dday__article { flex: 1; padding: 12px 0 24px; cursor: text; } /* 기사 칸이 화면 아래까지 — 빈 곳 어디를 눌러도 글쓰기 */
+.dday__article { flex: 1; display: flex; flex-direction: column; padding: 12px 0 24px; cursor: text; } /* 기사 칸이 화면 아래까지 — 빈 곳 어디를 눌러도 글쓰기 */
+/* 글이 없는 날 안내: 기사 칸 가로·세로 한가운데 (2026-12-03 사용자 요청) */
+.dday__article > .dday__empty-btn--center { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: auto; text-align: center; text-decoration: none; }
+/* 둘째 줄 '눌러서 쓰기': 흐린 색, 밑줄은 여기만 (2026-12-03 사용자 요청) */
+.dday__empty-hint { color: color-mix(in srgb, var(--color-ink) 65%, var(--color-paper)); /* 흐린 회색, 종이 위 약 5:1 */ text-decoration: underline; text-underline-offset: 3px; }
 .dday__dateline { margin: 0; font-size: var(--text-meta); letter-spacing: 0.08em; color: var(--color-ink-muted); }
 .dday__empty { margin: 12px 0 0; font-size: var(--text-label); color: var(--color-ink-muted); }
 .dday__link { text-align: left; }
@@ -211,126 +152,14 @@
   color: var(--color-ink-muted);
 }
 .dday__footbtn { min-height: var(--touch-min); padding: 0 2px; color: var(--color-ink); }
+.dday__empty-btn { display: block; min-height: var(--touch-min); padding: 0; font: inherit; font-size: var(--text-label); text-align: left; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* 일기면 위 꾸미기 판: 홈 판(.diary)의 화면 크기 규칙을 풀고 기사 높이에 맞춘다 */
-.diary .diary.day-decor {
-  display: flex;
-  flex-direction: column;
-  height: auto;
-  min-height: 100%;
-  padding: 0;
-  overflow: visible;
-  background: transparent;
-}
-.diary .diary.day-decor:not(.is-editing) { touch-action: auto; } /* 세로 스크롤·옆으로 밀기가 되게 */
+/* 옆으로 밀기는 앱이 쓴다 — 브라우저의 '옆으로 밀어 뒤로 가기'가 같이 일어나지 않게 */
+html:has(.dcal, .dday, .dlikes),
+body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 
-/* 꾸미는 중: 그 날만 — 머리 위 줄·요일 색인·쪽번호 줄을 숨긴다 (편집 막대와 겹치지 않게) */
-.dday.is-decor-editing .dmast__meta,
-.dday.is-decor-editing .dday__index,
-.dday.is-decor-editing .dday__foot { visibility: hidden; }
-
-/* 옆으로 밀기는 앱이 쓴다 — 브라우저의 '옆으로 밀어 뒤로 가기'가 같이 일어나지 않게 (2026-11-23) */
-html:has(.dweek, .dday),
-body:has(.dweek, .dday) { overscroll-behavior-x: none; }
-
-/* ── 일기면 기사 = 영수증 한 장 (2026-11-24 시안 A안, components/diary/DayArticle.tsx) ── */
-.dart { position: relative; padding-top: 6px; }
-.dart.is-partner .dart__headline,
-.dart.is-partner .dday__byline { color: var(--color-partner); }
-.dart__kicker {
-  display: flex;
-  justify-content: space-between;
-  margin: 0;
-  font-family: var(--font-receipt);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: var(--color-ink-muted);
-}
-.dart__headline { margin: 2px 0 0; font-size: 21px; font-weight: 600; line-height: 1.3; }
-.dart .dday__byline { margin-bottom: 4px; }
-/* 테이프 붙인 폴라로이드 (영수증 Polaroid에서) */
-.dart__pola {
-  position: relative;
-  width: 88%;
-  margin: 18px auto 4px;
-  padding: 7px 7px 24px;
-  background: var(--color-white);
-  box-shadow: 0 3px 8px -2px rgb(31 32 35 / 0.3);
-}
-.dart__tape { position: absolute; top: -11px; left: 50%; z-index: 1; width: 84px; height: 22px; margin-left: -42px; transform: rotate(-3deg); }
-.dart__pola .dday__photo img,
-.dart__noimg { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--color-pink); }
-.dart__date { position: absolute; right: 9px; bottom: 4px; font-family: var(--font-receipt); font-size: 10px; color: var(--color-ink-muted); }
-.dart__stamp { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, -50%); }
-/* 점선 정보 줄: 장소 ······ 망원시장 (영수증 Line에서) */
-.dart__lines { margin: 8px 0 0; font-family: var(--font-receipt); font-size: 11px; }
-.dart__line { display: flex; align-items: center; gap: 6px; min-height: 26px; }
-.dart__line dt { display: flex; flex: 1; align-items: baseline; gap: 6px; color: var(--color-ink-muted); }
-.dart__line dt::after { content: ''; flex: 1; border-bottom: 1px dotted var(--color-line-dashed); transform: translateY(-3px); }
-.dart__line dd { display: flex; align-items: center; margin: 0; }
-.dart .dday__note { margin-top: 6px; }
-/* 기사 사이 ✂ 절취선 */
-.dart-cut { position: relative; margin: 18px 0 10px; border-top: 1.5px dashed var(--color-line-dashed); }
-.dart-cut::before { content: '✂'; position: absolute; top: -10px; left: -2px; padding-right: 4px; font-size: 12px; line-height: 1; color: var(--color-ink-muted); background: var(--color-paper); }
-
-/* 빈 기사 틀 (쓰는 중) */
-:is(.dart__pick, .dart__mood, .dart__keep, .dart__publish) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-:is(.dart__pick, .dart__mood, .dart__keep, .dart__publish, .dart__title-input, .dart__line-input):focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-.dart__title-input {
-  display: block;
-  width: 100%;
-  margin: 4px 0 0;
-  padding: 2px 0 4px;
-  font: 600 20px/1.3 var(--font-serif);
-  color: var(--color-ink);
-  background: transparent;
-  border: 0;
-  border-bottom: 1.5px solid var(--color-ink);
-  border-radius: 0;
-}
-.dart__title-input::placeholder,
-.dart__line-input::placeholder { font-weight: 400; color: var(--color-ink-muted); }
-.dart__count { margin: 2px 0 0; font-family: var(--font-receipt); font-size: 10px; text-align: right; color: var(--color-ink-muted); }
-.dart__pola--draft { width: 74%; margin-top: 16px; }
-.dart__pick {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  color: var(--color-ink);
-  background: var(--color-paper-highlight);
-  outline: 1.5px dashed var(--color-line-dashed);
-  outline-offset: -1.5px;
-}
-.dart__pick img { display: block; width: 100%; height: 100%; object-fit: cover; place-self: stretch; }
-.dart__pick:has(img) { outline: 0; }
-.dart__pick[aria-busy='true'] { opacity: 0.6; }
-.dart__line-input {
-  width: 9em;
-  padding: 2px 0;
-  font: inherit;
-  text-align: right;
-  color: var(--color-ink);
-  background: transparent;
-  border: 0;
-}
-.dart__moods { display: flex; gap: 2px; }
-.dart__mood { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-full); color: var(--color-ink-muted); }
-.dart__mood[aria-pressed='true'] { color: var(--color-paper); background: var(--color-ink); }
-.dart__err { margin: 8px 0 0; font-size: var(--text-label); color: var(--color-seal-ink); }
-.dart__bar { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--color-photo-border); }
-.dart__keep { min-height: var(--touch-min); padding: 0 4px; font-size: var(--text-label); color: var(--color-ink-muted); }
-.dart__publish {
-  min-width: 88px;
-  min-height: var(--touch-min);
-  padding: 0 20px;
-  border-radius: var(--radius-full);
-  font-weight: 600;
-  color: var(--color-paper);
-  background: var(--color-ink);
-}
-.dart__publish:disabled { opacity: 0.35; cursor: default; }
-.dart--draft { padding-bottom: 8px; }
+/* 기사 사이 절취선: 점선만, 위아래 32px. 가위 기호는 넣지 않는다 (design.md 규칙 11) */
+.dart-cut { margin: 32px 0; border-top: var(--line-dashed); }
 
 /* 발행: 영수증을 열 때와 같은 프린터 (index.css .printer · .paper-roll · .anim-unroll) */
 .dart-print { position: relative; padding-top: 4px; }
@@ -343,11 +172,53 @@ body:has(.dweek, .dday) { overscroll-behavior-x: none; }
 }
 
 /* 기사가 하나인 날: 사진 높이를 남는 높이에 맞춰 화면에 딱 맞춘다 — 높이는 DiaryDayScreen이 재서 --fit-photo-h로 준다.
-   그래도 넘치면(아주 긴 일기) 그때만 스크롤 (2026-11-24 대표 요청) */
-.dday__article.is-fit .dart__pola { width: fit-content; max-width: 88%; margin-top: 14px; padding-bottom: 20px; }
-.dday__article.is-fit { padding-bottom: 6px; }
-.dday__article.is-fit .dart__pola .dday__photo img,
-.dday__article.is-fit .dart__noimg { width: auto; max-width: 100%; height: var(--fit-photo-h, auto); aspect-ratio: 4 / 3; }
 
 /* 쓰는 중에는 하단 메뉴가 숨으니, 메뉴 자리만큼 비워 둔 아래 여백을 없애 쪽번호 줄을 맨 아래로 내린다 (2026-11-24) */
 .dday.is-writing { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+
+/* ── 캘린더 (/calendar) ── */
+.dcal__bar { display: flex; align-items: center; gap: 2px; min-height: 52px; }
+.dcal__month { flex: 1; margin: 0; font-size: 18px; font-weight: 700; text-align: left; font-variant-numeric: tabular-nums; }
+.dcal__count { margin-left: 4px; font-size: var(--text-meta); font-weight: 400; }
+.dcal__tools { display: flex; align-items: center; margin-right: -8px; }
+:is(.dcal__nav, .dcal__today, .dcal__icon, .dcal__cell) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:is(.dcal__nav, .dcal__today, .dcal__icon, .dcal__cell):focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.dcal__nav, .dcal__icon { display: grid; place-items: center; width: var(--touch-min); height: var(--touch-min); font-size: 20px; border-radius: var(--radius-full); }
+.dcal__today { min-height: 32px; padding: 0 12px; font-size: var(--text-label); border: var(--line-solid); border-radius: var(--radius-full); }
+:is(.dcal__nav, .dcal__today):disabled { opacity: 0.3; cursor: default; }
+.dcal__grid { border-top: var(--line-solid); }
+.dcal__heads, .dcal__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dcal__head { padding: 6px 0; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-align: center; border-bottom: var(--line-solid); }
+.dcal__days { row-gap: 2px; padding-top: 4px; }
+.dcal__cell { position: relative; display: block; aspect-ratio: 1; min-height: var(--touch-min); overflow: hidden; }
+.dcal__cell.is-blank { cursor: default; }
+.dcal__num { position: absolute; left: 4px; top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.dcal__cell.has-photo .dcal__num { padding: 0 3px; color: var(--color-paper); background: var(--color-ink); border-radius: var(--radius-cell); }
+.dcal__thumb { position: absolute; inset: 2px; display: block; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: cover; border-radius: var(--radius-cell); }
+.dcal__thumb--empty { background: var(--color-photo-empty); }
+.dcal__cell.is-today { box-shadow: inset 0 0 0 2px var(--color-ink); border-radius: var(--radius-cell); }
+.dcal__cell.is-today .dcal__num { font-weight: 700; }
+.dcal__cell.is-future { opacity: 0.35; }
+.dcal__badge { position: absolute; right: 4px; top: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-paper); background: var(--color-ink); border-radius: var(--radius-cell); }
+.dcal__dot { position: absolute; left: calc(50% - 3px); bottom: 6px; width: 6px; height: 6px; background: var(--color-ink); border-radius: 50%; }
+.dcal__empty { display: flex; justify-content: center; margin-top: 20px; }
+
+/* ── 찜 목록 (/likes) ── */
+.dlikes__scroll, .ddetail__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+.dlikes__list { margin-top: 10px; }
+.dlikes__row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 72px; padding: 8px 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.dlikes__row:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.dlikes__pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.dlikes__empty { display: grid; place-items: center; min-height: 160px; margin-top: 16px; padding: 16px; font-size: var(--text-label); text-align: center; border: var(--line-dashed); }
+
+/* ── 기사 글 상세 (/r/:id) ── */
+.ddetail { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.ddetail .dmast__meta { gap: 8px; }
+.ddetail__scroll { padding: 12px 0 24px; }
+.ddetail__own { display: flex; justify-content: flex-end; gap: 16px; margin-top: 18px; padding-top: 8px; border-top: var(--line-solid); }
+.ddetail__danger { color: var(--color-seal-ink); }
+.ddetail__note { margin: 0 0 14px; font-size: var(--text-label); }
+
+/* 사진은 화면 끝까지(.art__hero 좌우 -16px) — 스크롤 칸도 화면 끝까지 넓혀 옆으로 밀리지 않게 */
+.dday__scroll, .ddetail__scroll { margin-inline: -16px; padding-inline: 16px; overflow-x: hidden; }
+.dday__more { margin-top: 18px; }

@@ -7,8 +7,11 @@ import { useEffect, useRef, type RefObject } from 'react';
  * - 60px 넘게, 세로보다 1.5배 넘게 가로로 움직였을 때만. 입력칸·창(dialog)에서 시작한 밀기는 무시
  * - from: 이 자리에서 시작한 밀기만 받는다. lock: 받은 밀기 동안 화면이 같이 스크롤되지 않게 막는다
  * - 마우스로 끌어 넘긴 직후의 클릭은 막는다 (끌다가 놓은 자리의 버튼이 눌리지 않게)
+ * - 가장자리 밀기 (2026-12-03): 화면 왼쪽·오른쪽 끝 EDGE px 안에서 시작한 밀기는 onEdgeLeft/onEdgeRight로 (하단 메뉴 넘기기).
+ *   그 자리에 가장자리 처리가 없으면 보통 onLeft/onRight로
  */
 const MIN_X = 60;
+const EDGE = 36;
 
 const ignored = (t: EventTarget | null) =>
   t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [data-no-swipe]');
@@ -16,6 +19,10 @@ const ignored = (t: EventTarget | null) =>
 type Opts = {
   onLeft?: () => void;
   onRight?: () => void;
+  /** 오른쪽 끝에서 시작해 왼쪽으로 민 것 */
+  onEdgeLeft?: () => void;
+  /** 왼쪽 끝에서 시작해 오른쪽으로 민 것 */
+  onEdgeRight?: () => void;
   /** 이 자리(화면 좌표)에서 시작한 밀기만. 없으면 어디서든 */
   from?: (target: Element, x: number, y: number) => boolean;
   /** 받은 밀기 동안 화면 스크롤을 막는다 (세로 스크롤이 있는 화면에서는 끈다) */
@@ -29,20 +36,26 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, opts: Opts) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let start: { x: number; y: number; locked: boolean } | null = null;
+    let start: { x: number; y: number; locked: boolean; edge: 'left' | 'right' | null } | null = null;
 
     const begin = (t: EventTarget | null, x: number, y: number) => {
       if (ignored(t)) return null;
       const from = cb.current.from;
       if (from && !(t instanceof Element && from(t, x, y))) return null;
-      return { x, y, locked: !!cb.current.lock };
+      const r = el.getBoundingClientRect();
+      const edge: 'left' | 'right' | null = x - r.left < EDGE ? 'left' : r.right - x < EDGE ? 'right' : null;
+      return { x, y, locked: !!cb.current.lock, edge };
     };
     const finish = (x: number, y: number) => {
       if (!start) return false;
       const dx = x - start.x, dy = y - start.y;
+      const edge = start.edge;
       start = null;
       if (Math.abs(dx) < MIN_X || Math.abs(dx) < Math.abs(dy) * 1.5) return false;
-      const fn = dx < 0 ? cb.current.onLeft : cb.current.onRight;
+      const o = cb.current;
+      const fn = dx < 0
+        ? (edge === 'right' && o.onEdgeLeft) || o.onLeft
+        : (edge === 'left' && o.onEdgeRight) || o.onRight;
       if (!fn) return false;
       fn();
       return true;

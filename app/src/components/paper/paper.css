@@ -31,16 +31,15 @@
   gap: 8px;
   min-height: var(--touch-min);
   font-size: var(--text-meta);
-  border-bottom: var(--line-double);
 }
-.news-head__publisher {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.news-head__folio {
+  flex: 1; min-width: 0; margin: 0;
+  font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .news-head__masthead {
   margin: 0;
-  padding: 10px 0 8px;
+  padding: 6px 0 4px;
   font-family: var(--font-masthead);
   font-size: var(--text-masthead);
   font-weight: 700;
@@ -48,13 +47,14 @@
   text-align: center;
   overflow-wrap: normal;
 }
+/* 굵은 선 + 2px 띄우고 보통 선 한 쌍 (실제 신문 제호 아래 선) */
+.news-head__rules { height: 2px; border-top: var(--line-heavy); border-bottom: var(--line-solid); box-sizing: content-box; }
 .news-head__sub {
   margin: 0;
-  padding: 5px 0;
+  padding: 6px 0 2px;
   font-size: var(--text-label);
+  letter-spacing: 0.2em;
   text-align: center;
-  border-top: var(--line-solid);
-  border-bottom: var(--line-solid);
 }
 
 /* ── 요일 라벨 ── */
@@ -274,6 +274,7 @@
   pointer-events: none; /* 캡슐 양옆 빈 곳은 아래 내용이 눌리게 */
 }
 .paper-nav__list {
+  position: relative; /* 미끄러지는 paper 알약(.paper-nav__thumb)의 기준 */
   display: flex;
   gap: 4px;
   margin: 0;
@@ -294,12 +295,26 @@
   border: 0;
   border-radius: var(--radius-full);
   cursor: pointer;
-  transition: width 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  position: relative; /* 알약 조각 위에 아이콘 */
+  transition: width 0.32s cubic-bezier(0.22, 0.8, 0.24, 1), color 0.32s ease;
 }
-.paper-nav__btn[aria-current='page'] {
+/* 선택된 메뉴: 넓어지고 ink 아이콘. paper 바탕은 아래 조각이 미끄러져 와서 깔아 준다 (2026-12-03) */
+.paper-nav__btn.is-on {
   width: 64px;
   color: var(--color-ink);
+}
+/* 미끄러지는 paper 알약: 단추 하나 = 48px + 간격 4px = 52px씩 옆으로 (선택된 단추 앞은 모두 48px) */
+.paper-nav__thumb {
+  position: absolute;
+  top: var(--nav-pad);
+  left: var(--nav-pad);
+  width: 64px;
+  height: var(--nav-btn-h);
   background: var(--color-paper);
+  border-radius: var(--radius-full);
+  transform: translateX(calc(var(--i) * 52px));
+  transition: transform 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+  pointer-events: none;
 }
 /* 키보드 초점: ink 캡슐 위에서 보이게 paper 테두리 */
 .paper-nav__btn:focus-visible {
@@ -307,5 +322,5 @@
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .paper-nav__btn { transition: none; }
+  .paper-nav__btn, .paper-nav__thumb { transition: none; }
 }

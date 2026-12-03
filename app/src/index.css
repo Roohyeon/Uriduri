@@ -29,7 +29,8 @@
   font-display: swap;
 }
 
-/* 디자인 토큰 — design/uriduri/01-direction.md 와 1:1. 기본 팔레트는 끄고 토큰만 쓴다. */
+/* 디자인 토큰 — 기준 문서 design/uriduri/design.md (2026-12-03). 기본 팔레트는 끄고 토큰만 쓴다.
+   이 블록의 영수증·화이트보드 토큰은 옛 화면용 — 화면 정리 때 같이 지운다 (design.md 9장) */
 @theme {
   --color-*: initial;
   --color-counter: #e6e7e9;
@@ -97,40 +98,48 @@
  *   line-dashed(2.05)·photo-border(1.36)는 장식선 전용. 입력칸처럼 알아봐야 하는 테두리는 ink로 [03-1.4.11]
  */
 @theme static {
-  --color-paper: #f3eee4; /* 배경, 종이색 — 오트 화이트 (2026-11-23 대표 결정) */
-  --color-paper-highlight: #f9f6f0; /* 강조 칸 배경 (주말 칸) — 오트 화이트보다 한 톤 밝게 */
-  --color-ink: #3a2626; /* 기본 글자·선·진한 요소, 내가 쓴 글 */
-  --color-ink-muted: #6b5450; /* 보조 글자, 비활성 메뉴 */
-  --color-pink: #e9b7be; /* 테이프, 배지 배경, 사진 자리 */
-  --color-pink-text-on-pink: #72243e; /* 핑크 배경 위 글자 */
-  --color-partner: #9a3e55; /* 상대가 쓴 글 */
-  --color-line-dashed: #b9a898; /* 점선 칸 테두리 */
-  --color-photo-border: #dccfc0; /* 폴라로이드 테두리 */
-  --color-white: #ffffff; /* 폴라로이드 틀, 입력창 배경 */
+  /* 신문 색 — design.md 3장 (2026-12-03). 종이 #FCFCFA · 잉크 #1F2023. 내 글·상대 글·보조 글자·선 모두 ink */
+  --color-paper: #fcfcfa; /* 화면 전체 바탕, 종이 */
+  --color-paper-highlight: #f9f6f0; /* 강조 칸 바탕 (오늘 줄, 주말 칸) */
+  --color-ink: #1f2023; /* 모든 글자와 선, 진한 단추 */
+  --color-photo-empty: #e6e7e9; /* 사진을 넣지 않았을 때의 연한 회색 칸 */
+  --color-pill-pink: #f6d3dc; /* 닉네임 알약 — 여자 */
+  --color-pill-blue: #cfe0f3; /* 닉네임 알약 — 남자 */
+  /* 옛 이름 — 신문 규칙(보조 글자·선도 ink)에 맞춰 같은 값으로 묶어 둔다. 스티커 다이어리 장식만 pink·white·photo-border를 쓴다 */
+  --color-ink-muted: #1f2023;
+  --color-partner: #1f2023;
+  --color-line-dashed: #1f2023;
+  --color-pink: #f6d3dc;
+  --color-pink-text-on-pink: #1f2023;
+  --color-photo-border: #dccfc0;
+  --color-white: #ffffff;
 
   /* 글꼴 (모두 SIL OFL 1.1, @fontsource로 앱에 포함 — main.tsx) */
-  --font-serif: 'Noto Serif KR', 'Apple SD Gothic Neo', 'Malgun Gothic', serif; /* 본문·제목 400/600 */
+  --font-serif: 'Noto Serif KR', 'Apple SD Gothic Neo', 'Malgun Gothic', serif; /* 본문·제목·숫자(tabular-nums) 400/600/700 */
   --font-diary: 'Gaegu', 'Noto Serif KR', cursive; /* 손글씨: 일기 내용, 강조 문구 */
-  --font-masthead: 'Playfair Display', 'Noto Serif KR', serif; /* 영문 제호 700 */
+  --font-masthead: 'Playfair Display', 'Noto Serif KR', serif; /* 영문 제호 한 곳에만 700 (2026-12-03 대표 결정: 원래 글꼴 유지) */
+  --font-display: 'Playfair Display', 'Noto Serif KR', serif; /* 스티커 다이어리 장식 글자 전용 (신문 지면에는 쓰지 않는다) */
 
   /* 글자 크기 */
   --text-masthead: 34px; /* 제호 */
-  --text-title: 21px; /* 화면 제목 (20~22) */
-  --text-body: 13px; /* 본문 */
-  --text-diary: 18px; /* 손글씨 일기 (17~19) */
+  --text-section: 22px; /* 속면 이름 700 */
+  --text-title: 22px; /* 기사 제목·화면 제목 700 */
+  --text-body: 15px; /* 본문 — 휴대폰 세리프 한글은 15px 아래로 내리지 않는다 */
+  --text-diary: 19px; /* 손글씨 일기 */
   --text-headline: 44px; /* 손글씨 헤드라인 */
   --text-meta: 11px; /* 라벨·메타 정보 (작은 쪽) */
-  --text-label: 12px; /* 라벨·메타 정보 (큰 쪽) */
+  --text-label: 13px; /* 라벨·날짜줄·단추 글자 */
 
   /* 모양 */
-  --radius-cell: 6px; /* 요일 칸 모서리. 알약 라벨은 --radius-full */
+  --radius-cell: 2px; /* 썸네일·캘린더 칸·개수 표시. 신문은 거의 각지다. 알약은 정해진 네 곳만 --radius-full */
 }
 
 /* 선·크기 토큰 (테마 이름 공간 밖이라 :root에 둔다) */
 :root {
-  --line-double: 4px double var(--color-ink); /* 제호 아래 */
+  --line-double: 4px double var(--color-ink); /* (옛 이름) */
+  --line-heavy: 3px solid var(--color-ink); /* 제호 아래 굵은 선(+보통 선 한 쌍), 1면 기사 위 */
   --line-solid: 1px solid var(--color-ink); /* 섹션 구분 */
-  --line-dashed: 1px dashed var(--color-line-dashed); /* 요일 칸 테두리, 기사 사이 구분 */
+  --line-dashed: 1px dashed var(--color-ink); /* 칸 테두리, 기사 글과 반응 칸 사이, 기사 사이 */
   --touch-min: 44px; /* 버튼·터치 영역 최소 높이 [03-2.5.8] */
   /* 떠 있는 하단 메뉴 (BottomNav) */
   --nav-pad: 6px; /* 캡슐 안쪽 여백 */
@@ -145,7 +154,7 @@
   body {
     background: var(--color-paper); /* 화면 전체 바탕도 오트 화이트 — 넓은 화면의 양옆까지 (2026-11-23 대표 결정) */
     color: var(--color-ink);
-    font-family: var(--font-body);
+    font-family: var(--font-serif); /* 신문 글꼴이 기본 (design.md 3장) */
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     word-break: keep-all; /* 한국어를 단어 중간에서 끊지 않는다 [02-10] */
@@ -182,11 +191,8 @@
   border-top: 2px dashed var(--color-rule);
 }
 
-/* 바탕 종이 결 (레퍼런스 1·3·4의 종이 질감) */
-.grain {
-  background-color: var(--color-paper); /* 오트 화이트 (2026-11-23 대표 결정) */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.12 0 0 0 0 0.14 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
+/* 바탕: 깨끗한 종이색만 — 종이 결 같은 이미지 질감은 쓰지 않는다 (design.md 1장, 2026-12-03) */
+.grain { background-color: var(--color-paper); }
 
 /* 프린터 슬롯 (레퍼런스 2) */
 .slot {
@@ -1649,6 +1655,9 @@ textarea.wl__input { display: block; resize: none; overflow: hidden; line-height
 /* ── 화면 넘김 모션 (2026-11-23, lib/motion.ts slideTo) ──
  * 홈 ↔ 다이어리: 지금 장은 옆으로 나가고 새 장이 반대쪽에서 들어온다. 하단 메뉴는 제자리 */
 .paper-nav--fixed { view-transition-name: paper-nav; }
+/* 하단 메뉴는 옛 모습과 새 모습을 겹쳐 흐리지 않는다: 새 메뉴(살아 있는 화면)만 보여서 알약이 미끄러지는 게 그대로 보이게 (2026-12-03) */
+::view-transition-old(paper-nav) { display: none; }
+::view-transition-new(paper-nav) { animation: none; }
 @keyframes slide-out-left { to { transform: translateX(-100%); } }
 @keyframes slide-out-right { to { transform: translateX(100%); } }
 @keyframes slide-in-from-right { from { transform: translateX(100%); } }
@@ -1670,3 +1679,59 @@ html[data-slide="prev"]::view-transition-new(root) { animation-name: slide-in-fr
   html[data-slide]::view-transition-old(root),
   html[data-slide]::view-transition-new(root) { animation: none; }
 }
+
+/* 성별 고르기 (2026-12-03) — 닉네임 알약과 같은 색의 큰 알약 두 개 */
+.pp-gender { display: flex; gap: 12px; justify-content: center; margin-top: 24px; }
+.pp-gender__opt {
+  flex: 1; max-width: 140px; min-height: 56px; font: inherit; font-size: 18px; color: var(--color-ink);
+  border: 1.5px solid transparent; border-radius: var(--radius-full); cursor: pointer;
+}
+.pp-gender__opt--female { background: var(--color-pill-pink); }
+.pp-gender__opt--male { background: var(--color-pill-blue); }
+.pp-gender__opt[aria-checked='true'] { border-color: var(--color-ink); font-weight: 700; box-shadow: 0 0 0 2px var(--color-paper) inset; }
+.pp-gender__opt:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+
+/* ───── 처음 화면들을 신문 기준으로 (design.md 2-1·9장, 2026-12-03 다듬음) ─────
+ * 유리판·그림자·Pretendard 굵은 제목을 걷어 내고, 신문 종이·잉크·세리프·진한 잉크 알약으로.
+ * 위쪽의 옛 규칙(2026-11-20 유리 단추)은 그대로 두고, 같은 선택자를 뒤에서 덮어쓴다 */
+.paper-page {
+  --d-paper: var(--color-paper);
+  --d-ink: var(--color-ink);
+  --d-ink-soft: var(--color-ink);
+  font-family: var(--font-serif);
+}
+.paper-page .pp-head { background: var(--color-paper); }
+.paper-page .pp-title--plain { font-family: var(--font-serif); font-size: var(--text-title); font-weight: 700; letter-spacing: -0.01em; }
+.paper-page.pp-flow .pp-main label[for] { font-family: var(--font-serif); }
+.paper-page .pp-sub { color: var(--color-ink); font-size: var(--text-body); }
+/* 이전 단추: 유리 대신 선 없는 아이콘 단추 */
+.paper-page .pp-close,
+.paper-page .pp-close:hover {
+  background: none; border: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--color-ink);
+}
+.paper-page .pp-close:hover { background: var(--color-paper-highlight); }
+/* 다음·발행 단추 = 주 행동: 진한 잉크 알약 */
+.paper-page .pp-publish,
+.paper-page .pp-publish--glass {
+  min-height: 52px; color: var(--color-paper); background: var(--color-ink);
+  border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font-weight: 600;
+}
+.paper-page .pp-publish:enabled:hover,
+.paper-page .pp-publish--glass:enabled:hover { background: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+.paper-page .pp-publish:disabled,
+.paper-page .pp-publish--glass:disabled { color: var(--color-paper); background: var(--color-ink); opacity: 0.35; box-shadow: none; }
+/* 입력칸·날짜 휠: 유리판 대신 밑줄 하나 */
+.pp-flow :is(.pp-input, .pp-wheel > div, .pp-btn--white) {
+  background: transparent; border: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.paper-page.pp-flow .pp-input { border-bottom: var(--line-solid); border-radius: 0; text-align: center; }
+.paper-page.pp-flow .pp-input:focus { background: transparent; border-bottom-width: 2px; }
+.pp-flow .pp-wheel .border-y-2 { background: none; box-shadow: none; border: 0; border-top: var(--line-solid); border-bottom: var(--line-solid); border-radius: 0; }
+/* 로그인 단추: 반짝임·그림자 없이. 흰 단추는 잉크 테두리 */
+.paper-page .pp-btn { box-shadow: none; font-weight: 600; }
+.paper-page .pp-btn:not(.pp-btn--white) { border: 0; }
+.paper-page .pp-btn--white { background: var(--color-paper); border: var(--line-solid); }
+.paper-page .pp-btn--white:enabled:hover { background: var(--color-paper-highlight); }
+.paper-page .pp-btn:enabled:active { box-shadow: none; }

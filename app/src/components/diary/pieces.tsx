@@ -89,12 +89,61 @@ export const LIST_NAMES: Record<ListKind, string> = { bucket: '버킷리스트',
 /** 쓴 말 다듬기: 최대 글자 수, 3줄 */
 export const clampText = (v: string, max: number, lines = MAX_LINES) => [...v.split('\n').slice(0, lines).join('\n')].slice(0, max).join('');
 
+/* ───── 스티커 다이어리 조각 (기획서 6-6, 2026-12-03) ───── */
+export const BUBBLE_SHAPES = [
+  { id: 'round', name: '둥근 말풍선' },
+  { id: 'box', name: '네모 말상자' },
+  { id: 'cloud', name: '구름 생각풍선' },
+  { id: 'spike', name: '뾰족 외침풍선' },
+  { id: 'heart', name: '하트 말풍선' },
+  { id: 'dotted', name: '점선 속삭임풍선' },
+] as const;
+export type BubbleShape = (typeof BUBBLE_SHAPES)[number]['id'];
+export const BUBBLE_MAX = 40;
+/** 꼬리 방향: 풍선 둘레 8곳 */
+export const TAIL_DIRS = ['bottom-left', 'bottom', 'bottom-right', 'right', 'top-right', 'top', 'top-left', 'left'] as const;
+export type TailDir = (typeof TAIL_DIRS)[number];
+export const TAIL_NAMES: Record<TailDir, string> = { 'bottom-left': '왼쪽 아래', bottom: '아래', 'bottom-right': '오른쪽 아래', right: '오른쪽', 'top-right': '오른쪽 위', top: '위', 'top-left': '왼쪽 위', left: '왼쪽' };
+
+export const QUOTE_TPLS = [
+  { id: 'bar', name: '왼쪽 선' },
+  { id: 'marks', name: '큰따옴표' },
+  { id: 'pull', name: '신문 발췌' },
+  { id: 'type', name: '타자기' },
+  { id: 'hand', name: '손글씨' },
+  { id: 'book', name: '책 한 구절' },
+  { id: 'board', name: '칠판' },
+] as const;
+export type QuoteTpl = (typeof QUOTE_TPLS)[number]['id'];
+export const QUOTE_MAX = 60;
+
+export const ARTICLE_LOOKS = [
+  { id: 'clip', name: '신문 오림' },
+  { id: 'receipt', name: '영수증' },
+  { id: 'photo', name: '사진만' },
+] as const;
+export type ArticleLook = (typeof ARTICLE_LOOKS)[number]['id'];
+
+export const CAL_LOOKS = [
+  { id: 'month', name: '한 달' },
+  { id: 'week', name: '한 주' },
+  { id: 'day', name: '하루 (뜯는 달력)' },
+] as const;
+export type CalLook = (typeof CAL_LOOKS)[number]['id'];
+export type CalMark = { date: IsoDate; shape: 'circle' | 'heart' };
+
 /* ───── 조각 ───── */
 export type Piece =
   | { id: string; type: 'art'; art: ArtId }
   | ({ id: string; type: 'text'; text: string; font: TextFontId; color: string } & TextLook)
   | { id: string; type: 'line'; text: string; by: string }
-  | { id: string; type: 'photo'; photoId: string; date: IsoDate }
+  /** cutout: 배경이 투명한 그림 — 테두리 없이 스티커처럼 */
+  | { id: string; type: 'photo'; photoId: string; date: IsoDate; cutout?: boolean }
+  | { id: string; type: 'bubble'; shape: BubbleShape; text: string; tail: TailDir; by: string }
+  | { id: string; type: 'quote'; tpl: QuoteTpl; text: string; source: string; by: string }
+  /** 기사 스티커: 원래 기사 글을 따라 바뀐다 (지우면 "지워진 기사예요") */
+  | { id: string; type: 'article'; receiptId: string; look: ArticleLook }
+  | { id: string; type: 'cal'; look: CalLook; date: IsoDate; mark?: CalMark }
   | { id: string; type: 'memo'; text: string; style: MemoStyle }
   /** year: 붙인 해 — 화면에 붙은 버킷리스트 제목을 '2026 버킷리스트'로 (2026-11-20) */
   | { id: string; type: 'list'; kind: ListKind; items: ListItem[]; style: ListStyle; year?: number }
@@ -108,7 +157,11 @@ export type PieceInput =
   | Omit<Extract<Piece, { type: 'photo' }>, 'id'>
   | Omit<Extract<Piece, { type: 'memo' }>, 'id'>
   | Omit<Extract<Piece, { type: 'list' }>, 'id'>
-  | Omit<Extract<Piece, { type: 'frame' }>, 'id'>;
+  | Omit<Extract<Piece, { type: 'frame' }>, 'id'>
+  | Omit<Extract<Piece, { type: 'bubble' }>, 'id'>
+  | Omit<Extract<Piece, { type: 'quote' }>, 'id'>
+  | Omit<Extract<Piece, { type: 'article' }>, 'id'>
+  | Omit<Extract<Piece, { type: 'cal' }>, 'id'>;
 
 const piecesKey = (roomId: string) => `uriduri.diary.pieces.v1.${roomId}`;
 const oldTextsKey = (roomId: string) => `uriduri.diary.texts.v1.${roomId}`;
@@ -129,6 +182,10 @@ function isPiece(v: unknown): v is Piece {
         && isOneOf(p.kind === 'bucket' ? BUCKET_STYLES : TODO_STYLES, p.style)
         && p.items.every((i: unknown) => !!i && typeof i === 'object' && isStr((i as ListItem).text) && typeof (i as ListItem).done === 'boolean');
     case 'frame': return isOneOf(FRAME_STYLES, p.style) && Array.isArray(p.photos) && p.photos.every((x: unknown) => x === null || isStr(x));
+    case 'bubble': return isStr(p.text) && isStr(p.by) && BUBBLE_SHAPES.some((b) => b.id === p.shape) && (TAIL_DIRS as readonly unknown[]).includes(p.tail);
+    case 'quote': return isStr(p.text) && isStr(p.source) && isStr(p.by) && QUOTE_TPLS.some((q) => q.id === p.tpl);
+    case 'article': return isStr(p.receiptId) && ARTICLE_LOOKS.some((a) => a.id === p.look);
+    case 'cal': return isStr(p.date) && CAL_LOOKS.some((c) => c.id === p.look);
     default: return false;
   }
 }
@@ -189,5 +246,9 @@ export function pieceLabel(p: Piece): string {
       const n = p.photos.filter(Boolean).length;
       return `포토프레임 ${frameStyleOf(p.style).name} (사진 ${n}/${p.photos.length})`;
     }
+    case 'bubble': return `${BUBBLE_SHAPES.find((b) => b.id === p.shape)?.name ?? '말풍선'} "${p.text}"`;
+    case 'quote': return `인용글 "${p.text}"${p.source ? ` — ${p.source}` : ''}`;
+    case 'article': return `기사 스티커 (${ARTICLE_LOOKS.find((a) => a.id === p.look)?.name}). 두 번 누르면 일기면`;
+    case 'cal': return `캘린더 스티커 ${CAL_LOOKS.find((c) => c.id === p.look)?.name} ${p.date}`;
   }
 }

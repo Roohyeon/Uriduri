@@ -11,12 +11,30 @@ function Svg({ size = 22, stroke = 1.6, children }: { size?: number; stroke?: nu
   );
 }
 
-/** 신문 */
-export const NewsIcon = ({ size, stroke }: IconProps) => (
+/** 홈 (집) — 하단 메뉴 가운데. 신문 아이콘이 '오늘의 기록'과 비슷해 바꿈 (2026-12-03 사용자 요청) */
+export const HomeIcon = ({ size, stroke }: IconProps) => (
   <Svg size={size} stroke={stroke}>
-    <path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Z" />
-    <path d="M17 9h3v8a2 2 0 0 1-2 2h-1" />
-    <path d="M7 8.5h7M7 12h7M7 15.5h4" />
+    <path d="M4 10.5 12 4l8 6.5" />
+    <path d="M6 9v10.5h12V9" />
+    <path d="M10 19.5v-5h4v5" />
+  </Svg>
+);
+
+/** 캘린더 (한 달 달력) */
+export const CalendarIcon = ({ size, stroke }: IconProps) => (
+  <Svg size={size} stroke={stroke}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    <path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 16.8h.01M12 16.8h.01" strokeWidth={2.4} />
+  </Svg>
+);
+
+/** 공책 (스티커 다이어리) — 스프링 달린 공책 */
+export const NotebookIcon = ({ size, stroke }: IconProps) => (
+  <Svg size={size} stroke={stroke}>
+    <rect x="6" y="3.5" width="13" height="17" rx="1.5" />
+    <path d="M4 7.5h3.5M4 12h3.5M4 16.5h3.5" />
+    <path d="M10.5 8h5M10.5 11.5h5" />
   </Svg>
 );
 
@@ -33,6 +51,15 @@ export const WriteIcon = ({ size, stroke }: IconProps) => (
   <Svg size={size} stroke={stroke}>
     <path d="M15.5 4.5 19.5 8.5 9 19H5v-4L15.5 4.5Z" />
     <path d="M13.5 6.5l4 4" />
+  </Svg>
+);
+
+/** 오늘의 기록 (기사 글 한 장 + 오늘 점) */
+export const TodayIcon = ({ size, stroke }: IconProps) => (
+  <Svg size={size} stroke={stroke}>
+    <path d="M6 4h9l3 3v13H6Z" />
+    <path d="M9 11h6M9 14.5h6M9 18h3.5" />
+    <circle cx="10" cy="7.5" r="1.3" fill="currentColor" stroke="none" />
   </Svg>
 );
 
@@ -72,8 +99,8 @@ export const PlusIcon = ({ size = 20 }: { size?: number }) => (
  */
 export const NAV_ICON_SIZE = 22;
 export const NAV_ICON_STROKE = 1.7;
-export const NAV_ICONS: Record<'news' | 'diary' | 'write', (p: IconProps) => ReactNode> = {
-  news: NewsIcon,
-  diary: DiaryIcon,
-  write: WriteIcon,
+export const NAV_ICONS: Record<'calendar' | 'home' | 'today', (p: IconProps) => ReactNode> = {
+  calendar: CalendarIcon,
+  home: HomeIcon,
+  today: TodayIcon,
 };
