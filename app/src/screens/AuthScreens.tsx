@@ -9,6 +9,7 @@ import {
   lastProvider,
   pendingAnniversary,
   pendingInvite,
+  pendingGender,
   pendingNickname,
   rememberProvider,
   suspectProvider,
@@ -65,6 +66,9 @@ export function LoginScreen({ nav, invite = false, onSignedIn }: { nav: Nav; inv
       const nick = pendingNickname.get();
       if (nick && !(await backend.getProfile())) await backend.saveNickname(nick);
       pendingNickname.clear();
+      const g = pendingGender.get();
+      if (g) { const prof = await backend.getProfile(); if (prof && !prof.gender) await backend.saveGender(g); }
+      pendingGender.clear();
       await onSignedIn(); // 다음 화면은 App이 정한다
       if (!invite) nav({ name: 'news' }, { replace: true });
     } catch {
@@ -198,7 +202,7 @@ export function InviteScreen({
     <>
       <AppBar title="초대 수락" />
       <main className="px-6 pt-6">
-        <EmptyState mark="💌" title={`${peek.creatorNickname ?? '상대'}님의 방에 들어가요`} body="들어가면 둘이서 영수증을 쌓을 수 있어요.">
+        <EmptyState title={`${peek.creatorNickname ?? '상대'}님의 방에 들어가요`} body="들어가면 둘이서 신문을 함께 만들 수 있어요.">
           <Button disabled={busy} aria-busy={busy} onClick={accept}>방에 들어가기</Button>
         </EmptyState>
       </main>
@@ -216,17 +220,15 @@ export function NicknameScreen({ nav, loggedIn, onSaved }: { nav: Nav; loggedIn:
     setBusy(true);
     setErr(false);
     try {
-      // 초대받은 사람은 사귄 날을 묻지 않는다 (D39)
-      const token = pendingInvite.get();
       if (!loggedIn) {
         if (!isValidText(nick, LIMITS.nickname)) throw new Error('invalid');
         pendingNickname.set(nick.trim());
-        nav(token ? { name: 'invite', token } : { name: 'anniversary' }); // 초대 화면은 로그인 전이면 로그인을 보여 준다
+        nav({ name: 'gender' }); // 닉네임 다음은 성별 (2026-12-03)
         return;
       }
       await backend.saveNickname(nick);
       await onSaved();
-      nav(token ? { name: 'invite', token } : { name: 'anniversary' }, { replace: true });
+      nav({ name: 'gender' }, { replace: true });
     } catch {
       setErr(true);
     } finally {
@@ -249,11 +251,62 @@ export function NicknameScreen({ nav, loggedIn, onSaved }: { nav: Nav; loggedIn:
         {/* [임시 Q7] 최대 10자, 설정에서 변경 가능. 보이는 이름표는 지우고 읽기용 이름만 남김 (2026-11-20 사용자 요청) */}
         <div className="space-y-1">
           <input id="nick" name="nickname" aria-label="닉네임" aria-describedby="nick-hint" className={`${inputClass} pp-input`} placeholder="닉네임" value={nick} onChange={(e) => setNick(clip(e.target.value, LIMITS.nickname))} onKeyDown={(e) => { if (e.key === 'Enter' && isValidText(nick, LIMITS.nickname)) void next(); }} autoComplete="nickname" spellCheck={false} />
-          <div id="nick-hint" className="flex justify-end text-xs text-fade"><span className="font-receipt tabular-nums">{countChars(nick)}/{LIMITS.nickname}</span></div>
+          <div id="nick-hint" className="flex justify-end text-xs text-fade"><span className="font-serif tabular-nums">{countChars(nick)}/{LIMITS.nickname}</span></div>
         </div>
         </div>
         {err && <Notice tone="error">저장하지 못했어요. 다시 시도해 주세요.</Notice>}
         <Button className="pp-publish pp-publish--glass pp-flow__next" disabled={!isValidText(nick, LIMITS.nickname) || busy} aria-busy={busy} onClick={next}>다음</Button>
+      </main>
+    </div>
+  );
+}
+
+/** 성별 고르기 (2026-12-03, 기획서 4장) — 닉네임 다음, 꼭 골라야 한다.
+ *  쓰는 곳은 닉네임 알약 색 하나(여자 분홍 · 남자 하늘). 설정에서 바꿀 수 있다 */
+export function GenderScreen({ nav, loggedIn, onSaved }: { nav: Nav; loggedIn: boolean; onSaved: () => Promise<unknown> }) {
+  const [gender, setGender] = useState<'female' | 'male' | null>(() => pendingGender.get());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const next = async () => {
+    if (!gender) return;
+    setBusy(true);
+    setErr(false);
+    try {
+      const token = pendingInvite.get();
+      if (!loggedIn) {
+        pendingGender.set(gender);
+        nav(token ? { name: 'invite', token } : { name: 'anniversary' }); // 초대받은 사람은 사귄 날을 묻지 않는다 (D39)
+        return;
+      }
+      await backend.saveGender(gender);
+      await onSaved();
+      nav(token ? { name: 'invite', token } : { name: 'anniversary' }, { replace: true });
+    } catch {
+      setErr(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="paper-page pp-flow">
+      <header className="pp-head pp-head--center">
+        <button type="button" className="pp-close pp-back" aria-label="이전으로 돌아가기" onClick={() => nav({ name: 'nickname' })}>
+          <span aria-hidden="true">‹</span>
+        </button>
+      </header>
+      <main className="pp-main pp-flow__main">
+        <div className="pp-vcenter">
+          <h1 tabIndex={-1} className="pp-title pp-title--plain">성별을 골라 주세요</h1>
+          <div className="pp-gender" role="radiogroup" aria-label="성별">
+            {([['female', '여자'], ['male', '남자']] as const).map(([g, label]) => (
+              <button key={g} type="button" role="radio" aria-checked={gender === g} className={`pp-gender__opt pp-gender__opt--${g}`} onClick={() => setGender(g)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {err && <Notice tone="error">저장하지 못했어요. 다시 시도해 주세요.</Notice>}
+        <Button className="pp-publish pp-publish--glass pp-flow__next" disabled={!gender || busy} aria-busy={busy} onClick={next}>다음</Button>
       </main>
     </div>
   );
@@ -269,7 +322,7 @@ export function AnniversaryScreen({ nav, loggedIn }: { nav: Nav; loggedIn: boole
       <header className="pp-head pp-head--center">
         {/* 이전으로 돌아가기 (2026-11-20 사용자 요청) — 로그인 전이면 닉네임으로 */}
         {/* 이전 단추는 늘 보인다 (2026-11-20 사용자 요청). 로그인 전이면 닉네임으로, 로그인 후면 우리 방 만들기로 */}
-        <button type="button" className="pp-close pp-back" aria-label="이전으로 돌아가기" onClick={() => nav({ name: loggedIn ? 'noroom' : 'nickname' })}>
+        <button type="button" className="pp-close pp-back" aria-label="이전으로 돌아가기" onClick={() => nav({ name: loggedIn ? 'noroom' : 'gender' })}>
           <span aria-hidden="true">‹</span>
         </button>
       </header>
@@ -375,7 +428,7 @@ export function NoRoomScreen({
         )}
         <div className="pp-vcenter">
           <h1 tabIndex={-1} className="pp-title pp-title--plain">아직 우리 방이 없어요</h1>
-          <p className="pp-sub">방을 만들고 초대 링크를 보내면, 둘만의 영수증을 쌓을 수 있어요.</p>
+          <p className="pp-sub">방을 만들고 초대 링크를 보내면, 둘만의 신문을 만들 수 있어요.</p>
         </div>
         <div className="pp-flow__next space-y-3">
           {err && <Notice tone="error">방을 만들지 못했어요. 다시 시도해 주세요.</Notice>}
@@ -447,7 +500,7 @@ export function RoomCreatedScreen({ nav }: { nav: Nav }) {
               <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
             </svg>
           </button>
-          <p className="pp-note">초대 링크는 한 사람만, 24시간 안에 쓸 수 있어요.<br />상대가 연결되면 영수증을 발행할 수 있어요.</p>
+          <p className="pp-note">초대 링크는 한 사람만, 24시간 안에 쓸 수 있어요.<br />상대가 연결되면 기사 글을 발행할 수 있어요.</p>
         </div>
         <div className="pp-flow__next space-y-3">
           <Button variant="line" className="pp-btn pp-btn--white" onClick={() => nav({ name: 'news' })}>우리 방으로 가기</Button>

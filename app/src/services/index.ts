@@ -60,6 +60,17 @@ export const pendingNickname = {
   clear: () => sessionStorage.removeItem(PENDING_NICK),
 };
 
+/** 로그인 전에 고른 성별 (2026-12-03, 기획서 4장) — 닉네임 알약 색에만 쓴다. 로그인 직후 계정에 저장한다 */
+const PENDING_GENDER = 'uriduri.pendingGender';
+export const pendingGender = {
+  get: (): 'female' | 'male' | null => {
+    const v = sessionStorage.getItem(PENDING_GENDER);
+    return v === 'female' || v === 'male' ? v : null;
+  },
+  set: (g: 'female' | 'male') => sessionStorage.setItem(PENDING_GENDER, g),
+  clear: () => sessionStorage.removeItem(PENDING_GENDER),
+};
+
 /** 이 기기에서 앱 소개를 본 적 있는지 — 본 사람은 스플래시 뒤 바로 로그인으로 (2026-11-18 사용자 결정) */
 const onboardedKey = () => (backend.mode === 'local' ? `uriduri.onboarded.${localPerson()}` : 'uriduri.onboarded');
 export const onboarded = {

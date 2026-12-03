@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from 'react';
 import { photoUrl } from '../../services/diaryPhotos';
 import { ArtBody, ITEM_MAX, LIST_ITEMS, artOf, fontOf, loadPieces, newPieceId, pieceLabel, savePieces, type ListItem, type Piece, type PieceInput } from './pieces';
 import { FrameCard, ListCard, MemoCard } from './widgets';
+import { ArticleSticker, BubbleBody, CalSticker, QuoteBody } from './notebookPieces';
 
 /*
  * 홈 다이어리 판: 위젯(D-day·사진·영수증)과 붙인 조각(스티커·글씨·한 줄·사진)을 화면 어디든 놓고 겹쳐 꾸민다
@@ -83,7 +84,11 @@ function pieceItem(p: Piece): Item {
     case 'art': { const a = artOf(p.art); return { ...base, tilt: a.tilt, cls: a.cls }; }
     case 'text': return { ...base, tilt: 0, cls: 'decor--text' };
     case 'line': return { ...base, tilt: 0, cls: 'decor--line' };
-    case 'photo': return { ...base, tilt: 0, cls: 'decor--photo' };
+    case 'photo': return { ...base, tilt: 0, cls: p.cutout ? 'decor--cutout' : 'decor--photo' };
+    case 'bubble': return { ...base, tilt: 0, cls: 'decor--bubble' };
+    case 'quote': return { ...base, tilt: 0, cls: 'decor--quote' };
+    case 'article': return { ...base, tilt: -2, cls: 'decor--article' };
+    case 'cal': return { ...base, tilt: 0, cls: 'decor--cal' };
     case 'memo': return { ...base, tilt: -2, cls: 'decor--card' };
     case 'list': return { ...base, tilt: 0, cls: 'decor--card' };
     case 'frame': return { ...base, tilt: 0, cls: 'decor--card' };
@@ -97,22 +102,34 @@ type Gesture =
   | { kind: 'rotate'; id: string; pid: number; cx: number; cy: number; a0: number; t0: number }
   | { kind: 'pinch'; id: string; d0: number; a0: number; s0: number; t0: number };
 
-export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPiece, onOpenPhoto, onFillFrame, onChangeStyle, children }: {
-  roomId: string; me: string; covered: boolean; ready: boolean; widgets: WidgetDef[];
+export function DecorBoard({ roomId, scope, className = '', onEditingChange, me, covered, ready, widgets, api, onEditPiece, onOpenPhoto, onFillFrame, onChangeStyle, onOpenArticle, boardRef, children }: {
+  roomId: string;
+  /** 같은 방 안에서 따로 꾸미는 판 (예: 주간 다이어리의 날짜 'day.2026-11-23'). 없으면 홈 판 */
+  scope?: string;
+  /** 판 바깥 틀에 더할 class */
+  className?: string;
+  /** 편집 화면에 들어가고 나올 때 */
+  onEditingChange?: (editing: boolean) => void; me: string; covered: boolean; ready: boolean; widgets: WidgetDef[];
   api: MutableRefObject<DecorApi | null>; onEditPiece: (p: Piece) => void; onOpenPhoto: (photoId: string) => void;
   /** 포토프레임의 빈 칸을 눌렀을 때: 사진 찍어 채우기 */
   onFillFrame: (frameId: string, cell: number) => void;
   /** 편집 화면의 '스타일' 단추 (메모장·리스트·포토프레임) */
   onChangeStyle: (p: Piece) => void; children: ReactNode;
+  /** 기사 스티커를 두 번 눌렀을 때: 그 기사 글이 실린 일기면 */
+  onOpenArticle?: (receiptId: string) => void;
+  /** 판 바깥 틀 (스티커 다이어리: 쪽을 이미지로 내보낼 때) */
+  boardRef?: MutableRefObject<HTMLDivElement | null>;
 }) {
-  const rootRef = useRef<HTMLDivElement>(null);
+  const scopeId = scope ? `${roomId}.${scope}` : roomId;
+  const helpId = useId(); // 판이 여러 개(다이어리 날짜마다)여도 설명 id가 겹치지 않게
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
-  const saved = useRef<Saved>(loadJson<Saved>(storeKey(roomId), {}, (v) => !!v && typeof v === 'object'));
+  const saved = useRef<Saved>(loadJson<Saved>(storeKey(scopeId), {}, (v) => !!v && typeof v === 'object'));
   const [doc, setDocState] = useState<Doc>(() => ({
     placed: {},
-    order: loadJson<string[]>(orderKey(roomId), [], Array.isArray),
-    pieces: loadPieces(roomId),
-    hidden: loadJson<string[]>(hiddenKey(roomId), [], Array.isArray),
+    order: loadJson<string[]>(orderKey(scopeId), [], Array.isArray),
+    pieces: loadPieces(scopeId),
+    hidden: loadJson<string[]>(hiddenKey(scopeId), [], Array.isArray),
   }));
   const docRef = useRef(doc);
   const setDoc = (next: Doc) => { docRef.current = next; setDocState(next); };
@@ -147,6 +164,9 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
   readyRef.current = ready;
 
   useEffect(() => { lift.on = editing; return () => { lift.on = false; }; }, [editing]);
+  const editCb = useRef(onEditingChange);
+  editCb.current = onEditingChange;
+  useEffect(() => { editCb.current?.(editing); }, [editing]);
 
   // ── 무엇이 붙어 있나 ──
   const items = useMemo<Item[]>(
@@ -187,7 +207,7 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
             .map((p) => (p.type === 'frame' ? { ...p, photos: p.photos.map((x) => (x && gone.has(x) ? null : x)) } : p)),
         };
         setDoc(next);
-        savePieces(roomId, next.pieces);
+        savePieces(scopeId, next.pieces);
       }
     });
     return () => { alive = false; };
@@ -206,12 +226,12 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
         else if (saved.current[it.id]) out[it.id] = saved.current[it.id];
       }
       saved.current = out;
-      writeJson(storeKey(roomId), out);
+      writeJson(storeKey(scopeId), out);
     }
-    writeJson(orderKey(roomId), d.order);
-    writeJson(hiddenKey(roomId), d.hidden);
-    savePieces(roomId, d.pieces);
-  }, [roomId, widgets]);
+    writeJson(orderKey(scopeId), d.order);
+    writeJson(hiddenKey(scopeId), d.hidden);
+    savePieces(scopeId, d.pieces);
+  }, [scopeId, widgets]);
 
   // ── 크기 재기 + 저장한 자리에 놓기 (편집 중에는 자리를 건드리지 않는다) ──
   const gesture = useRef<Gesture | null>(null);
@@ -538,8 +558,9 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
           if (last && last.id === g.id && now - last.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < SLOP * 3) {
             lastTap.current = null;
             const piece = docRef.current.pieces.find((x) => x.id === g.id);
-            if (piece?.type === 'list') { enterEdit(piece.id); startWriting(piece.id); }
-            else if (piece && ['text', 'line', 'memo'].includes(piece.type)) { enterEdit(piece.id); onEditPiece(piece); }
+            if (piece?.type === 'article') onOpenArticle?.(piece.receiptId);
+            else if (piece?.type === 'list') { enterEdit(piece.id); startWriting(piece.id); }
+            else if (piece && ['text', 'line', 'memo', 'bubble', 'quote', 'cal'].includes(piece.type)) { enterEdit(piece.id); onEditPiece(piece); }
           } else lastTap.current = { id: g.id, t: now, x: e.clientX, y: e.clientY };
           break;
         }
@@ -553,7 +574,7 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
             const piece = docRef.current.pieces.find((x) => x.id === g.id);
             // 리스트는 창을 띄우지 않고 그 자리에서 바로 쓴다 (커서 깜빡)
             if (piece?.type === 'list') startWriting(piece.id);
-            else if (piece && ['text', 'line', 'memo'].includes(piece.type)) onEditPiece(piece);
+            else if (piece && ['text', 'line', 'memo', 'bubble', 'quote', 'cal'].includes(piece.type)) onEditPiece(piece);
           }
           break;
         }
@@ -661,13 +682,14 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
       const CARD_SPOTS = [{ fx: 0.28, fy: 0.6 }, { fx: 0.72, fy: 0.62 }, { fx: 0.3, fy: 0.75 }, { fx: 0.7, fy: 0.76 }];
       const spot = isCard(input.type)
         ? CARD_SPOTS[cards % CARD_SPOTS.length]
-        : input.type === 'photo' ? { fx: 0.4 + (n % 3) * 0.1, fy: 0.71 } : { fx: 0.25 + (n % 5) * 0.125, fy: 0.53 + ((n % 3) - 1) * 0.03 };
+        // 사진은 쪽 가운데에 조금씩 겹쳐서, 나머지는 위쪽에 옆으로 비껴서 (2026-12-03 스티커 다이어리)
+        : input.type === 'photo' ? { fx: 0.42 + (n % 5) * 0.04, fy: 0.42 + (n % 5) * 0.04 } : { fx: 0.25 + (n % 5) * 0.125, fy: 0.36 + ((n % 3) - 1) * 0.06 };
       saved.current = { ...saved.current, [id]: { ...spot, scale: 1, tilt } };
-      writeJson(storeKey(roomId), saved.current);
+      writeJson(storeKey(scopeId), saved.current);
       const next = { ...d, pieces: [...d.pieces, { ...input, id } as Piece] };
       setDoc(next);
       if (editingRef.current) record(next);
-      else savePieces(roomId, next.pieces);
+      else savePieces(scopeId, next.pieces);
       return id;
     },
     update: (id, p) => {
@@ -678,11 +700,11 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
       const d = docRef.current;
       const { [id]: _old, ...rest } = saved.current; // 처음 자리로
       saved.current = rest;
-      writeJson(storeKey(roomId), rest);
+      writeJson(storeKey(scopeId), rest);
       const next = { ...d, hidden: d.hidden.filter((x) => x !== id), order: d.order.filter((x) => x !== id) };
       setDoc(next);
       if (editingRef.current) record(next);
-      else writeJson(hiddenKey(roomId), next.hidden);
+      else writeJson(hiddenKey(scopeId), next.hidden);
     },
     hiddenWidgets: () => docRef.current.hidden,
     getPiece: (id) => docRef.current.pieces.find((x) => x.id === id),
@@ -711,9 +733,15 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
         );
       }
       case 'line': return p.text;
+      case 'bubble': return <BubbleBody shape={p.shape} text={p.text} tail={p.tail} />;
+      case 'quote': return <QuoteBody tpl={p.tpl} text={p.text} source={p.source} />;
+      case 'article': return <ArticleSticker receiptId={p.receiptId} look={p.look} />;
+      case 'cal': return <CalSticker look={p.look} date={p.date} mark={p.mark} />;
       case 'photo': {
         const [, m, dd] = p.date.split('-').map(Number);
         const url = urls[p.photoId];
+        // 누끼(투명 배경): 테두리 없이 그림만
+        if (p.cutout) return url ? <img className="decor-cutout__img" src={url} alt="" draggable={false} /> : <span className="decor-cutout__img" />;
         return (
           <button type="button" className="photo-card" onClick={() => onOpenPhoto(p.photoId)} aria-label={`${m}월 ${dd}일 사진, 사진첩에서 보기`}>
             <span className="photo-card__frame">
@@ -827,7 +855,7 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
   const h = hist.current;
 
   return (
-    <div ref={rootRef} className={`diary ${editing ? 'is-editing' : ''}`} onWheel={onWheel}>
+    <div ref={(el) => { rootRef.current = el; if (boardRef) boardRef.current = el; }} className={`diary ${className} ${editing ? 'is-editing' : ''}`} onWheel={onWheel}>
       {children}
 
       {/* 위젯·조각: 화면 위 한 겹, 어디든. 쌓는 순서 = z-index */}
@@ -857,13 +885,13 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
           // 안에 버튼이 있는 것(위젯·사진·메모장·리스트·액자)은 묶음으로, 나머지는 그 자체가 버튼
           if (d.widget || (d.piece && ['photo', 'memo', 'list', 'frame'].includes(d.piece.type))) {
             return (
-              <div key={d.id} {...common} role="group" tabIndex={0} aria-label={d.widget ? `${d.label} 위젯` : d.label} aria-describedby="decor-help" onKeyDown={onKey(d.id, true)}>
+              <div key={d.id} {...common} role="group" tabIndex={0} aria-label={d.widget ? `${d.label} 위젯` : d.label} aria-describedby={helpId} onKeyDown={onKey(d.id, true)}>
                 {body(d)}
               </div>
             );
           }
           return (
-            <button key={d.id} {...common} type="button" aria-label={d.label} aria-pressed={editing ? selected === d.id : undefined} aria-describedby="decor-help" onKeyDown={onKey(d.id, false)}>
+            <button key={d.id} {...common} type="button" aria-label={d.label} aria-pressed={editing ? selected === d.id : undefined} aria-describedby={helpId} onKeyDown={onKey(d.id, false)}>
               {body(d)}
             </button>
           );
@@ -935,7 +963,7 @@ export function DecorBoard({ roomId, me, covered, ready, widgets, api, onEditPie
           </div>
         )}
       </div>
-      <p id="decor-help" className="sr-only">
+      <p id={helpId} className="sr-only">
         {editing
           ? '끌어서 옮겨요. 방향키로 옮기고, +/− 로 크기, [ ] 로 1°씩 회전(Shift: 15°), Delete 로 지울 수 있어요.'
           : '꾹 누르거나 Enter를 누르면 편집 화면이 열려요.'}

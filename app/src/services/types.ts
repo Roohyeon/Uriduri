@@ -8,8 +8,10 @@ export type Provider = 'kakao' | 'google';
 export const PROVIDER_NAMES: Record<Provider, string> = { kakao: '카카오', google: '구글' };
 
 export type User = { id: string; provider: Provider };
-export type Profile = { id: string; nickname: string; roomDeletedNotice: boolean };
-export type Member = { id: string; nickname: string };
+/** 성별 — 답글·찜 목록 닉네임 알약 색에만 쓴다 (기획서 6-9) */
+export type Gender = 'female' | 'male';
+export type Profile = { id: string; nickname: string; gender?: Gender; roomDeletedNotice: boolean };
+export type Member = { id: string; nickname: string; gender?: Gender };
 export type RoomInfo = {
   id: string;
   createdBy: string;
@@ -21,6 +23,13 @@ export type RoomInfo = {
 export type DateSource = 'exif' | 'today' | 'manual';
 
 export type StampRec = { userId: string; shape: StampShape; label: string; rot: number; x: number; y: number };
+
+/** 육하원칙 6칸 (기획서 6-2). 모두 선택 */
+export type FiveW = { when?: string; where?: string; who?: string; what?: string; how?: string; why?: string };
+/** 반응 칸의 답글 (기획서 6-3): 상대만, 기사 글 하나에 1개, 최대 100자 */
+export type ReplyRec = { userId: string; text: string; at: number };
+/** 대표화면으로 지정하기 (기획서 6-4): 누른 사람과 누른 시각 */
+export type PickRec = { userId: string; at: number };
 
 export type ReceiptRec = {
   id: string;
@@ -38,6 +47,14 @@ export type ReceiptRec = {
   createdAt: number;
   updatedAt: number;
   stamps: StampRec[];
+  /** 내용 칸 (예전 일기 본문을 합침, 2026-12-03) */
+  body?: string;
+  /** 육하원칙 6칸에 쓴 것 — 자유 입력으로 돌아가도 남는다 */
+  fiveW?: FiveW;
+  replies: ReplyRec[];
+  /** 찜한 사람과 시각 (찜 목록은 최근 찜한 순) */
+  likes: PickRec[];
+  picks: PickRec[];
 };
 
 /** 보드 위 자리 (두 사람이 함께 씀 — 임시 Q23) */
@@ -51,9 +68,15 @@ export type ReceiptInput = {
   memo: string;
   place?: string;
   mood?: Mood;
+  body?: string;
+  fiveW?: FiveW;
   /** 새 발행은 필수, 수정은 사진을 바꿀 때만 */
   photo?: PreparedPhoto;
 };
+
+/** 홈 알약: 우리의 할 일 · 버킷리스트 (기획서 6-4 ③) */
+export type HomeListKind = 'todo' | 'bucket';
+export type HomeItem = { id: string; kind: HomeListKind; text: string; done: boolean; doneAt?: number; createdAt: number; by: string };
 
 /** 사용 기록 (R12): 작성 화면 열기 · 발행 완료 · 이미지 저장/공유 버튼 누름 */
 export type EventKind = 'compose_open' | 'publish' | 'image_save' | 'image_share';
@@ -76,6 +99,7 @@ export interface Backend {
   // 사람 (D30)
   getProfile(): Promise<Profile | null>;
   saveNickname(nickname: string): Promise<void>;
+  saveGender(gender: Gender): Promise<void>;
   clearRoomDeletedNotice(): Promise<void>;
 
   // 방·초대 (R2, R3, D25, D31, D37~D39)
@@ -103,6 +127,22 @@ export interface Backend {
   setStamp(receiptId: string, stamp: StampInput): Promise<StampRec>;
   /** 내 도장만 지울 수 있다 */
   removeStamp(receiptId: string): Promise<void>;
+
+  // 내용 칸 (작성자만): 발행 뒤에도 고칠 수 있다
+  saveBody(receiptId: string, body: string, fiveW?: FiveW): Promise<void>;
+
+  // 반응 칸 답글 (기획서 6-3): 상대 기사 글에만. 빈 글이면 지운다
+  setReply(receiptId: string, text: string): Promise<void>;
+
+  // 찜 (각자) · 대표화면으로 지정하기 (각자 눌러 둘 다면 1면)
+  toggleLike(receiptId: string): Promise<boolean>;
+  togglePick(receiptId: string): Promise<boolean>;
+
+  // 홈 알약 (할 일 · 버킷리스트)
+  listHomeItems(): Promise<HomeItem[]>;
+  addHomeItem(kind: HomeListKind, text: string): Promise<HomeItem>;
+  updateHomeItem(id: string, patch: { text?: string; done?: boolean }): Promise<void>;
+  deleteHomeItem(id: string): Promise<void>;
 
   // 사용 기록 (R12) — 실패해도 화면 동작은 막지 않는다
   logEvent(kind: EventKind, extra?: { sessionId?: string; receiptId?: string }): Promise<void>;

@@ -49,3 +49,27 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   );
   return { blob, w, h };
 }
+
+/**
+ * 꾸미기 사진: 배경이 투명한 그림(PNG·WebP·GIF, 예: 아이폰에서 오려 낸 누끼)은 투명한 그대로 PNG로 줄여 저장하고,
+ * 나머지는 기사 사진처럼 JPEG로 (기획서 6-6). cutout: 투명 그대로 저장했는지
+ */
+export async function prepareDecorPhoto(file: Blob): Promise<PreparedPhoto & { cutout: boolean }> {
+  if (!/image\/(png|webp|gif)/i.test(file.type)) {
+    const named = file instanceof File ? file : new File([file], 'photo', { type: file.type });
+    return { ...(await preparePhoto(named)), cutout: false };
+  }
+  const bmp = await decode(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas');
+  ctx.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
+  return { blob, w, h, cutout: true };
+}

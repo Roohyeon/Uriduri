@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TextButton } from '../components/ui';
-import { CoupleMark, Stamp } from '../components/Receipt';
+import { Stamp } from '../components/Receipt';
 import { MoodFace } from '../components/MoodFace';
 import { Bubble, Doodle, MiniMonth, PhotoSticker, Sticker, TimeChip } from '../components/Stickers';
 import { scrollBehavior } from '../lib/motion';
@@ -13,47 +13,31 @@ import type { Nav } from '../App';
  * 모눈 노트 바탕 + 오려 붙인 사진·말풍선·시간 칩·달력·낙서
  */
 
-/** 스플래시 (2026-11-18 사용자 결정): 로그인 전에 앱을 처음 열었을 때 로고를 잠깐 보여 준다.
- *  스티커가 다 붙는 걸 볼 수 있게 1.5초 → 2초 */
-export function SplashScreen({ onDone, ms = 2000 }: { onDone: () => void; ms?: number }) {
+/** 랜딩페이지 (기획서 6-10, 2026-12-03): 로그인 전 첫 화면. 우리두리 로고 하나만, 종이 바탕 가운데
+ *  - 약 1.5초 뒤 로고가 사라지며 다음 화면(온보딩 첫 장, 또는 로그인)으로. 그 전에 누르면 바로 넘어간다
+ *  - 움직임 줄이기 설정이면 사라지는 모션 없이 바로 바뀐다 */
+const LANDING_MS = 1500;
+const LANDING_FADE_MS = 280;
+export function LandingScreen({ onDone }: { onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const done = useRef(false);
+  const finish = () => { if (!done.current) { done.current = true; onDone(); } };
   useEffect(() => {
-    const t = window.setTimeout(onDone, ms);
-    return () => window.clearTimeout(t);
-  }, [onDone, ms]);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const t1 = window.setTimeout(() => (still ? finish() : setLeaving(true)), LANDING_MS);
+    const t2 = still ? 0 : window.setTimeout(finish, LANDING_MS + LANDING_FADE_MS);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
-    <main className="relative min-h-screen overflow-hidden" aria-label="우리두리">
-      <GridBackdrop />
-      <Sticker left="-4%" top={70} width="max(44%, 160px)" tilt={-8} delay={0}>
-        <span className="sticker block rounded-lg bg-frame px-3 pt-2 pb-3"><MiniMonth today={todayIso()} mark="" /></span>
-      </Sticker>
-      <Sticker right="6%" top={96} width="auto" tilt={5} delay={90}>
-        <Bubble>보고 싶어 🥺</Bubble>
-      </Sticker>
-      <Sticker right="8%" top={150} width="34%" tilt={6} delay={150}>
-        <PhotoSticker tone="sky" emoji="🌅" />
-        <TimeChip who="지" tone="blush" className="absolute -right-3 -bottom-4 -rotate-6">오후 7:30</TimeChip>
-      </Sticker>
-      <Sticker left="-5%" top={330} width={110} tilt={-6} delay={220}>
-        <MoodSticker mood="happy" />
-        <TimeChip who="현" tone="sky" className="-mt-3 ml-6">오전 7:30</TimeChip>
-      </Sticker>
-
-      <div className="absolute inset-x-0 top-[44%] z-10 flex -translate-y-1/2 flex-col items-center gap-2">
-        <CoupleMark className="h-12 w-[4.8rem] text-ink" />
-        <span className="sticker-text text-[48px] font-black tracking-tight">우리두리</span>
-        <span className="sticker-flat rounded-full bg-frame px-3 py-0.5 font-receipt text-[11px] tracking-widest text-fade">DATE RECEIPT</span>
-      </div>
-      <Doodle kind="sparkle" style={{ left: '22%', top: '36%' }} />
-      <Doodle kind="lines" style={{ right: '16%', top: '40%' }} />
-      <Doodle kind="heart" style={{ right: '30%', bottom: '24%' }} />
-
-      <Sticker left="6%" top={560} width="38%" tilt={-5} delay={300}>
-        <Bubble className="mb-5">Love 😍</Bubble>
-        <PhotoSticker tone="sun" emoji="🍰" />
-      </Sticker>
-      <Sticker right="3%" top={600} width="auto" tilt={7} delay={380}>
-        <Ticket top="D+100" main="우리 100일" />
-      </Sticker>
+    <main
+      className={`landing paper-page${leaving ? ' is-leaving' : ''}`}
+      aria-label="우리두리"
+      onClick={finish}
+    >
+      <h1 className="landing__logo">
+        <span className="pp-logo sticker-text text-[48px] font-black tracking-tight">우리두리</span>
+      </h1>
     </main>
   );
 }
@@ -63,7 +47,7 @@ type Slide = { title: ReactNode; label: string; body: string; art: ReactNode };
 const SLIDES: Slide[] = [
   {
     label: '사진 한 장, 한 줄이면 끝',
-    title: <>사진 한 장, 한 줄이면<br />영수증 발행 끝</>,
+    title: <>사진 한 장, 한 줄이면<br />기사 글 발행 끝</>,
     body: '10초 만에 오늘 데이트를 남겨요.',
     art: (
       <>
@@ -84,7 +68,7 @@ const SLIDES: Slide[] = [
   {
     label: '상대는 도장으로 쾅',
     title: <>상대는<br />도장으로 쾅!</>,
-    body: '영수증에 빨간 도장을 찍어 반응해요.',
+    body: '기사 글에 빨간 도장을 찍어 반응해요.',
     art: (
       <>
         <Sticker left="6%" top={30} width="50%" tilt={-4} delay={0}>

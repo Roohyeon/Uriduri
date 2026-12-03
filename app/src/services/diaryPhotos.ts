@@ -28,10 +28,10 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 
 const strip = ({ blob: _b, ...meta }: Row): DiaryPhoto => meta;
 
-/** 찍은 사진 저장 (이미 줄인 JPEG) */
-export async function savePhoto(roomId: string, blob: Blob, w: number, h: number): Promise<DiaryPhoto> {
+/** 찍은 사진 저장 (이미 줄인 JPEG). date: 붙인 다이어리 장의 날짜 (없으면 오늘) — 지난 날짜 장에 붙여도 그 날 사진으로 (2026-11-23) */
+export async function savePhoto(roomId: string, blob: Blob, w: number, h: number, date?: string): Promise<DiaryPhoto> {
   const now = new Date();
-  const row: Row = { id: `p-${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, roomId, date: toIso(now), takenAt: now.getTime(), w, h, blob };
+  const row: Row = { id: `p-${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, roomId, date: date ?? toIso(now), takenAt: now.getTime(), w, h, blob };
   await run('readwrite', (s) => s.put(row));
   return strip(row);
 }

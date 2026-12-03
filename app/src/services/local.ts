@@ -22,6 +22,7 @@ import {
   type User,
   type EventRec,
   type StampRec,
+  type HomeItem,
 } from './types';
 
 type InviteRow = { token: string; roomId: string; createdAt: number; usedBy?: string; revokedAt?: number };
@@ -35,17 +36,25 @@ type DB = {
   positions: Record<string, Position>;
   reads: { userId: string; receiptId: string }[];
   events: EventRec[];
+  /** 방별 홈 알약 (할 일·버킷리스트) */
+  homeItems: Record<string, HomeItem[]>;
 };
 
 const DB_KEY = 'uriduri.local.db';
 const SHAPES: StampShape[] = ['circle', 'heart', 'triangle'];
 const PERSON_KEY = 'uriduri.local.person';
-const empty = (): DB => ({ profiles: {}, rooms: {}, members: [], invites: {}, receipts: {}, positions: {}, reads: [], events: [] });
+const empty = (): DB => ({ profiles: {}, rooms: {}, members: [], invites: {}, receipts: {}, positions: {}, reads: [], events: [], homeItems: {} });
+
+/** 예전에 저장한 기사 글에는 답글·찜·대표 칸이 없다 → 빈 값으로 채운다 */
+const normalize = (r: ReceiptRec): ReceiptRec => ({ ...r, replies: r.replies ?? [], likes: r.likes ?? [], picks: r.picks ?? [] });
+const likedBy = (r: ReceiptRec, userId: string) => r.likes.some((l) => l.userId === userId);
 
 function load(): DB {
   try {
     const raw = localStorage.getItem(DB_KEY);
-    return raw ? { ...empty(), ...JSON.parse(raw) } : empty();
+    const db: DB = raw ? { ...empty(), ...JSON.parse(raw) } : empty();
+    for (const id of Object.keys(db.receipts)) db.receipts[id] = normalize(db.receipts[id]);
+    return db;
   } catch {
     return empty();
   }
@@ -99,6 +108,7 @@ async function wipeRoom(db: DB, roomId: string) {
   db.members = db.members.filter((m) => m.roomId !== roomId);
   Object.keys(db.invites).forEach((t) => { if (db.invites[t].roomId === roomId) delete db.invites[t]; });
   delete db.rooms[roomId];
+  delete db.homeItems[roomId];
 }
 
 /** 지금 흉내 내는 사람(A 또는 B)의 계정(카카오·구글 둘 다)을 지운다. 방에 아무도 안 남으면 방도 지운다 */
@@ -192,7 +202,15 @@ export function createLocalBackend(): Backend {
       if (!isValidText(nickname, LIMITS.nickname)) throw new BackendError('invalid', '닉네임');
       const db = load();
       const prev = db.profiles[me()];
-      db.profiles[me()] = { id: me(), nickname: nickname.trim(), roomDeletedNotice: prev?.roomDeletedNotice ?? false };
+      db.profiles[me()] = { id: me(), nickname: nickname.trim(), gender: prev?.gender, roomDeletedNotice: prev?.roomDeletedNotice ?? false };
+      save(db);
+    },
+    async saveGender(gender) {
+      if (gender !== 'female' && gender !== 'male') throw new BackendError('invalid', '성별');
+      const db = load();
+      const prev = db.profiles[me()];
+      if (!prev) throw new BackendError('invalid', '닉네임 먼저');
+      db.profiles[me()] = { ...prev, gender };
       save(db);
     },
     async clearRoomDeletedNotice() {
@@ -212,7 +230,7 @@ export function createLocalBackend(): Backend {
         createdBy: room.createdBy,
         anniversary: room.anniversary,
         joinNoticeSeen: room.joinNoticeSeen,
-        members: membersOf(db, room.id).map((m) => ({ id: m.userId, nickname: db.profiles[m.userId]?.nickname ?? '' })),
+        members: membersOf(db, room.id).map((m) => ({ id: m.userId, nickname: db.profiles[m.userId]?.nickname ?? '', gender: db.profiles[m.userId]?.gender })),
       };
     },
     async createRoom(anniversary) {
@@ -311,12 +329,17 @@ export function createLocalBackend(): Backend {
         memo: input.memo.trim(),
         place: input.place?.trim() || undefined,
         mood: input.mood,
+        body: input.body?.trim() || undefined,
+        fiveW: input.fiveW,
         photoPath,
         photoW: input.photo.w,
         photoH: input.photo.h,
         createdAt: now,
         updatedAt: now,
         stamps: [],
+        replies: [],
+        likes: [],
+        picks: [],
       };
       const fresh = load(); // 사진 저장을 기다리는 동안 바뀌었을 수 있어 다시 읽는다
       fresh.rooms[room.id].nextNo += 1;
@@ -344,6 +367,8 @@ export function createLocalBackend(): Backend {
         memo: input.memo.trim(),
         place: input.place?.trim() || undefined,
         mood: input.mood,
+        ...(input.body !== undefined ? { body: input.body.trim() || undefined } : {}),
+        ...(input.fiveW !== undefined ? { fiveW: input.fiveW } : {}),
         ...(input.photo ? { photoW: input.photo.w, photoH: input.photo.h } : {}),
         updatedAt: Date.now(), // 도장은 그대로 (R7)
       };
@@ -394,6 +419,79 @@ export function createLocalBackend(): Backend {
       rec.stamps = rec.stamps.filter((s) => s.userId !== me()); // 상대 도장은 못 지움 (R6)
       save(db);
     },
+    async saveBody(receiptId, body, fiveW) {
+      failIf('update');
+      if (countChars(body) > LIMITS.body) throw new BackendError('invalid', '내용');
+      const db = load();
+      const rec = db.receipts[receiptId];
+      if (!rec || rec.authorId !== me()) throw new BackendError('forbidden');
+      rec.body = body.trim() || undefined;
+      if (fiveW !== undefined) rec.fiveW = fiveW;
+      rec.updatedAt = Date.now();
+      save(db);
+    },
+    async setReply(receiptId, text) {
+      failIf('stamp');
+      const db = load();
+      const rec = db.receipts[receiptId];
+      if (!rec || rec.roomId !== roomOrThrow(db).id) throw new BackendError('forbidden');
+      if (rec.authorId === me()) throw new BackendError('forbidden', '내 기사 글에는 답글을 달지 않아요');
+      if (countChars(text) > LIMITS.reply) throw new BackendError('invalid', '답글');
+      rec.replies = rec.replies.filter((r) => r.userId !== me());
+      if (text.trim()) rec.replies.push({ userId: me(), text: text.trim(), at: Date.now() });
+      save(db);
+    },
+    async toggleLike(receiptId) {
+      const db = load();
+      const rec = db.receipts[receiptId];
+      if (!rec || rec.roomId !== roomOrThrow(db).id) throw new BackendError('forbidden');
+      const on = !likedBy(rec, me());
+      rec.likes = on ? [...rec.likes, { userId: me(), at: Date.now() }] : rec.likes.filter((l) => l.userId !== me());
+      save(db);
+      return on;
+    },
+    async togglePick(receiptId) {
+      const db = load();
+      const rec = db.receipts[receiptId];
+      if (!rec || rec.roomId !== roomOrThrow(db).id) throw new BackendError('forbidden');
+      const on = !rec.picks.some((p) => p.userId === me());
+      rec.picks = on ? [...rec.picks, { userId: me(), at: Date.now() }] : rec.picks.filter((p) => p.userId !== me());
+      save(db);
+      return on;
+    },
+
+    async listHomeItems() {
+      const db = load();
+      return db.homeItems[roomOrThrow(db).id] ?? [];
+    },
+    async addHomeItem(kind, text) {
+      if (!isValidText(text, LIMITS.homeItem)) throw new BackendError('invalid', '항목');
+      const db = load();
+      const roomId = roomOrThrow(db).id;
+      const item: HomeItem = { id: uid(), kind, text: text.trim(), done: false, createdAt: Date.now(), by: me() };
+      db.homeItems[roomId] = [...(db.homeItems[roomId] ?? []), item];
+      save(db);
+      return item;
+    },
+    async updateHomeItem(id, patch) {
+      if (patch.text !== undefined && !isValidText(patch.text, LIMITS.homeItem)) throw new BackendError('invalid', '항목');
+      const db = load();
+      const roomId = roomOrThrow(db).id;
+      db.homeItems[roomId] = (db.homeItems[roomId] ?? []).map((it) =>
+        it.id !== id ? it : {
+          ...it,
+          ...(patch.text !== undefined ? { text: patch.text.trim() } : {}),
+          ...(patch.done !== undefined ? { done: patch.done, doneAt: patch.done ? Date.now() : undefined } : {}),
+        });
+      save(db);
+    },
+    async deleteHomeItem(id) {
+      const db = load();
+      const roomId = roomOrThrow(db).id;
+      db.homeItems[roomId] = (db.homeItems[roomId] ?? []).filter((it) => it.id !== id);
+      save(db);
+    },
+
     async logEvent(kind, extra) {
       const db = load();
       db.events.push({ kind, userId: me(), at: Date.now(), ...extra });
@@ -423,6 +521,7 @@ export function createLocalBackend(): Backend {
       ids.forEach((id) => { delete fresh.receipts[id]; delete fresh.positions[id]; });
       fresh.reads = fresh.reads.filter((r) => !ids.has(r.receiptId));
       delete fresh.rooms[room.id];
+      delete fresh.homeItems[room.id];
       save(fresh);
     },
 

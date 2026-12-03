@@ -1,5 +1,6 @@
 // 화면에서 쓰는 영수증 모양(뷰 모델)과 상수. 저장 형식은 services/types.ts
-import { dday as ddayOf, fmtDate, isIsoDate, todayIso } from './lib/dates';
+import { fmtDate, isIsoDate } from './lib/dates';
+import type { FiveW, Gender, PickRec } from './services/types';
 
 /** x, y: 영수증 안에서 도장이 찍힌 위치(%) — 화면 크기가 달라도 같은 자리에 남는다 */
 export type StampShape = 'circle' | 'heart' | 'triangle';
@@ -21,6 +22,18 @@ export type Receipt = {
   photo: { from: string; to: string; label: string; emoji: string; src?: string }; // src: 사용자가 고른 실제 사진
   stamps: StampMark[];
   isNew: boolean;
+  /** 쓴 시각 (같은 날 순서, 1면 고르기) */
+  createdAt: number;
+  authorGender?: Gender;
+  /** 내용 칸 (기획서 6-2) */
+  body?: string;
+  fiveW?: FiveW;
+  /** 반응 칸 답글 — 쓴 사람 닉네임·성별(알약 색)까지 */
+  replies: { by: string; byName: string; gender?: Gender; text: string }[];
+  /** 찜한 사람과 시각 */
+  likes: PickRec[];
+  /** 대표화면으로 지정하기를 누른 사람 */
+  picks: PickRec[];
 };
 
 // 도장 문구 예시 (D35: 문구는 직접 쓰고, 예시는 토글로 보여 줌)
@@ -44,13 +57,6 @@ export function photoBg(p: Receipt['photo']): string {
   return p.src ? `center / cover no-repeat url("${p.src}")` : `linear-gradient(135deg, ${p.from}, ${p.to})`;
 }
 
-// 사귄 날 (D37, D38). 사귄 날을 1일로 센다
-/** 오늘(기기 시간 기준) — 앱을 연 날 */
-export const TODAY = todayIso();
-/** 사귄 날을 1일로 센 D+ (D38). 계산은 lib/dates.ts */
-export function dday(start: string, on: string = todayIso()): number {
-  return ddayOf(start, on);
-}
 /** 영수증 날짜 표시: 값('YYYY-MM-DD')이면 '2026.11.15 (일)', 아니면(미리보기 자리 글자) 그대로 */
 export function showDate(v: string, withWeekday = true): string {
   return isIsoDate(v) ? fmtDate(v, withWeekday) : v;

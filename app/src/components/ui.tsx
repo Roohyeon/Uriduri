@@ -224,12 +224,14 @@ export function Sheet({ title, children, onClose, onBack, className = '', grabbe
   );
 }
 
-export function EmptyState({ mark, title, body, children }: { mark: string; title: string; body: string; children?: ReactNode }) {
+export function EmptyState({ mark, title, body, children }: { mark?: string; title: string; body: string; children?: ReactNode }) {
   return (
     <section className="px-2 py-12 text-center">
-      <div aria-hidden="true" className="text-xl">
-        {mark}
-      </div>
+      {mark && (
+        <div aria-hidden="true" className="text-xl">
+          {mark}
+        </div>
+      )}
       <h2 className="mt-3 text-lg font-bold text-balance">{title}</h2>
       <p className="mt-2 text-sm text-fade">{body}</p>
       {children && <div className="mt-6">{children}</div>}

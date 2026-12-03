@@ -47,12 +47,3 @@ export function parseInviteInput(text: string): string | null {
   if (inUrl) return inUrl[1];
   return /^[A-Za-z0-9_-]{43}$/.test(t) ? t : null;
 }
-
-/** 상태 → 로그인 화면의 오류 상태 이름 (디자인 LoginScreen state) */
-export const inviteErrorState: Partial<Record<InviteStatus, string>> = {
-  expired: 'expired',
-  not_found: 'expired',
-  used: 'used',
-  full: 'full',
-  other_room: 'other',
-};
