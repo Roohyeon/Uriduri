@@ -1735,3 +1735,14 @@ html[data-slide="prev"]::view-transition-new(root) { animation-name: slide-in-fr
 .paper-page .pp-btn--white { background: var(--color-paper); border: var(--line-solid); }
 .paper-page .pp-btn--white:enabled:hover { background: var(--color-paper-highlight); }
 .paper-page .pp-btn:enabled:active { box-shadow: none; }
+
+/* 랜딩페이지 (기획서 6-10, 2026-12-03) — 종이 바탕 가운데에 우리두리 로고 하나. 누르면 바로 넘어간다 */
+.landing {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; min-height: 100dvh;
+  background: var(--color-paper); cursor: pointer;
+  transition: opacity 280ms ease;
+}
+.landing.is-leaving { opacity: 0; }
+.landing__logo { margin: 0; font-weight: inherit; }
+@media (prefers-reduced-motion: reduce) { .landing { transition: none; } }

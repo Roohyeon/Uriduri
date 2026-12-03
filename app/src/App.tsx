@@ -25,7 +25,7 @@ import { CalendarScreen } from './screens/CalendarScreen';
 import { LikesScreen } from './screens/LikesScreen';
 import { NotebookScreen } from './screens/NotebookScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
-import { IntroScreen, SplashScreen } from './screens/IntroScreens';
+import { IntroScreen, LandingScreen } from './screens/IntroScreens';
 
 export type Nav = (r: Route, opts?: { replace?: boolean }) => void;
 
@@ -125,7 +125,8 @@ export default function App() {
     return next;
   }, []);
 
-  // 스플래시: 로그인 전 상태로 앱을 처음 열었을 때만 (2026-11-18 사용자 결정). 로그아웃 뒤에는 다시 안 나온다
+  // 랜딩페이지(로고): 로그인 전 상태로 앱을 처음 열었을 때만 (기획서 6-10). 로그아웃 뒤에는 다시 안 나온다
+  // 초대 링크로 들어온 사람은 랜딩 대신 바로 초대 화면으로
   const [splash, setSplash] = useState<'wait' | 'show' | 'done'>('wait');
   const endSplash = useCallback(() => setSplash('done'), []);
 
@@ -135,7 +136,7 @@ export default function App() {
     refreshSession()
       .then((s) => {
         setBootErr(false);
-        setSplash((v) => (v === 'wait' ? (s.user ? 'done' : 'show') : v));
+        setSplash((v) => (v === 'wait' ? (s.user || parseRoute(window.location.pathname).name === 'invite' ? 'done' : 'show') : v));
       })
       .catch(() => setBootErr(true))
       .finally(() => setBoot(false));
@@ -230,7 +231,7 @@ export default function App() {
     );
   }
   if (splash === 'show') {
-    return <div className="grain min-h-screen"><div className="relative z-0 mx-auto max-w-[390px]"><SplashScreen onDone={endSplash} /></div></div>;
+    return <LandingScreen onDone={endSplash} />;
   }
   if (boot || guard(route, sess)) {
     return <div className="grain min-h-screen" aria-busy="true" />;
