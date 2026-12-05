@@ -158,7 +158,8 @@ export function NewsArticle({ r, me, partner, onOpen, printing, canPick, onChang
           <div className="art__photo">{r.photo.src ? <img src={r.photo.src} alt={r.photo.label} /> : <span className="art__noimg" role="img" aria-label={r.photo.label} />}</div>
         )}
         {/* 사진 설명 줄 — 실제 신문의 사진 크레딧처럼 (design.md 5장) */}
-        {r.photo.src && <figcaption className="art__cap">사진 · {r.author}</figcaption>}
+        {/* 신문 사진 설명처럼 ▲ 날짜 · 사진 찍은 사람 (2026-12-05) */}
+        {r.photo.src && <figcaption className="art__cap">▲ {longKo(r.date)} · 사진 {r.author}</figcaption>}
       </figure>
       {r.body && <p className="art__body">{r.body}</p>}
 

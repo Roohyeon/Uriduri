@@ -56,6 +56,10 @@
   letter-spacing: 0.2em;
   text-align: center;
 }
+/* 속면(일기면) 제호: 화면 높이가 고정이라 조금 작게, 호수 줄은 오른쪽 끝 (2026-12-05) */
+.news-head--page .news-head__folio { flex: none; text-align: right; }
+.news-head--page .news-head__masthead { padding: 0 0 4px; font-size: 30px; line-height: 1.05; }
+.news-head--page .news-head__sub { padding: 4px 0 6px; font-size: var(--text-meta); }
 
 /* ── 요일 라벨 ── */
 .day-label {
@@ -273,6 +277,8 @@
   z-index: 20;
   pointer-events: none; /* 캡슐 양옆 빈 곳은 아래 내용이 눌리게 */
 }
+/* 글자를 치는 동안(답글·도장 문구 등)에는 하단 메뉴를 숨긴다 — 키보드 위로 올라와 입력칸을 가리지 않게 (2026-12-05) */
+body:has(:is(input:not([type='radio'], [type='checkbox'], [type='range']), textarea, select):focus) .paper-nav--fixed { visibility: hidden; }
 .paper-nav__list {
   position: relative; /* 미끄러지는 paper 알약(.paper-nav__thumb)의 기준 */
   display: flex;
