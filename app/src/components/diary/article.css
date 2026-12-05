@@ -13,8 +13,9 @@
 .art__byline {
   display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
   width: 100%; margin: 0; padding: 0; min-height: 22px;
-  font-family: var(--font-serif); font-weight: 600; letter-spacing: 0.04em; font-size: var(--text-meta); font-variant-numeric: tabular-nums;
+  font-family: var(--font-serif); font-weight: 600; letter-spacing: 0.04em; font-size: 12px; font-variant-numeric: tabular-nums;
   text-align: left; background: none; border: 0;
+  padding-bottom: 4px; border-bottom: var(--line-solid); /* 신문 기사 머리처럼 한 단계 크게, 밑줄 (2026-12-05) */
 }
 button.art__byline { cursor: pointer; }
 
@@ -64,7 +65,7 @@ div.art__photo { cursor: default; }
 .fivew { margin-top: 10px; animation: fivew-open 200ms ease-out; }
 .fivew__row { display: flex; align-items: center; gap: 10px; min-height: var(--touch-min); }
 .fivew__label { flex: none; width: 3.6em; font-size: var(--text-label); }
-.fivew__input { flex: 1; min-width: 0; padding: 4px 0; font-size: var(--text-body); background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0; }
+.fivew__input { flex: 1; min-width: 0; padding: 4px 0; font-size: 16px; /* 16px 밑이면 아이폰이 확대 */ background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0; }
 .fivew__input::placeholder { color: var(--color-ink); opacity: 0.4; }
 .fivew__make { margin-top: 12px; }
 .fivew__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--text-label); }
@@ -81,7 +82,7 @@ div.art__photo { cursor: default; }
 .art__reply { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--text-body); line-height: 1.6; }
 .art__reply-text { flex: 1; min-width: 0; white-space: pre-wrap; }
 .art__reply-wrap { display: flex; flex-direction: column; align-items: flex-start; }
-.art__reply-input { display: block; width: 100%; padding: 4px 0; resize: none; overflow: hidden; font-size: var(--text-body); background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0; }
+.art__reply-input { display: block; width: 100%; padding: 4px 0; resize: none; overflow: hidden; font-size: 16px; /* 16px 밑이면 아이폰이 확대 */ background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0; }
 .art__reply-input::placeholder { color: var(--color-ink); opacity: 0.55; }
 .art__reply-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .art__reply-bar .art__count { margin-right: auto; }
@@ -113,9 +114,11 @@ span.art__stamp { cursor: default; }
 
 /* 공통 작은 단추 */
 .art__line-pill {
-  min-height: 36px; padding: 0 14px; font-size: var(--text-label); cursor: pointer;
+  position: relative; min-height: 36px; padding: 0 14px; font-size: var(--text-label); cursor: pointer;
   background: none; border: var(--line-solid); border-radius: var(--radius-full);
 }
+/* 보이는 알약은 36px, 누르는 자리는 44px (2026-12-05) */
+.art__line-pill::after { content: ''; position: absolute; inset: -4px 0; }
 .art__line-pill[aria-pressed='true'] { color: var(--color-paper); background: var(--color-ink); }
 .art__line-pill:disabled { opacity: 0.35; cursor: not-allowed; }
 .art__textbtn {
@@ -153,7 +156,7 @@ span.art__stamp { cursor: default; }
 }
 .stamp-sheet__shape[aria-pressed='true'] { border-width: 2px; border-color: var(--color-seal); }
 .stamp-sheet__row { display: flex; align-items: center; gap: 8px; }
-.stamp-sheet__input { flex: 1; min-height: var(--touch-min); padding: 0 10px; font: inherit; background: var(--color-paper); border: var(--line-solid); border-radius: var(--radius-cell); }
+.stamp-sheet__input { flex: 1; min-height: var(--touch-min); padding: 0 10px; font: inherit; font-size: 16px; background: var(--color-paper); border: var(--line-solid); border-radius: var(--radius-cell); }
 .stamp-sheet__ex summary { min-height: var(--touch-min); display: flex; align-items: center; font-size: var(--text-label); cursor: pointer; }
 .stamp-sheet__chips { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; }
 

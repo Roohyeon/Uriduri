@@ -87,7 +87,7 @@ html:has(.nb), body:has(.nb) { overscroll-behavior: none; }
 .nb-preview { display: grid; place-items: center; max-width: 100%; transform: scale(0.62); transform-origin: center; pointer-events: none; }
 .nb-preview--art { transform: scale(0.5); }
 .nb-note { margin: 8px 0; font-size: var(--text-label); }
-.nb-month select { min-height: 36px; padding: 0 10px; font: inherit; font-size: var(--text-label); color: var(--color-ink); background: var(--color-paper); border: var(--line-solid); border-radius: var(--radius-full); }
+.nb-month select { min-height: 36px; padding: 0 10px; font: inherit; font-size: 16px; /* 16px 밑이면 아이폰이 화면을 확대한다 (2026-12-05) */ color: var(--color-ink); background: var(--color-paper); border: var(--line-solid); border-radius: var(--radius-full); }
 .nb-artlist { max-height: 46vh; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
 .nb-artrow {
   display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center;
