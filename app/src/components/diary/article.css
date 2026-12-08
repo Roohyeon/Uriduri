@@ -19,8 +19,18 @@
 }
 button.art__byline { cursor: pointer; }
 
-/* 날짜줄: 13px. 오른쪽 끝 작성자 닉네임 */
-.art__dateline { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 0; font-size: var(--text-label); }
+/* 날짜줄 (2026-12-08): 왼쪽 날짜 · 오른쪽 끝 기울인 와인색 No. 아래 실선 */
+.art__dateline {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  margin: 0; padding-bottom: 6px; font-size: 12px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+  border-bottom: var(--line-solid);
+}
+.art__no { font-family: var(--font-display); font-style: italic; color: var(--color-postmark); }
+
+/* 제목 줄: 사진 아래, 실선으로 닫는다. 오른쪽 끝에 우편 소인 도장 */
+.art__titlerow { position: relative; display: flex; align-items: flex-end; padding: 27px 0 8px; border-bottom: var(--line-solid); }
+.art__titlerow > .art__title { flex: 1; min-width: 0; margin: 0; }
+.art__titlerow:has(.art__postmark) > .art__title { padding-right: 140px; }
 
 .art__title { margin: 8px 0 0; font-size: var(--text-title); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; word-break: keep-all; text-wrap: balance; }
 .art__title-input {
@@ -31,8 +41,8 @@ button.art__byline { cursor: pointer; }
 .art__count { font-family: var(--font-serif); font-size: var(--text-meta); font-variant-numeric: tabular-nums; }
 .art__count--title { margin: 2px 0 0; text-align: right; }
 
-/* 대표 사진: 지면 폭(화면 여백 16px 밖까지), 4:3 */
-.art__hero { margin: 12px -16px 0; }
+/* 대표 사진: 날짜줄 바로 아래, 4:3 (2026-12-08) */
+.art__hero { margin: 14px 0 0; }
 /* 사진 설명 줄: 다시 16px 여백 안으로 */
 .art__cap { margin: 0; padding: 6px 16px 0; font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.04em; }
 .art__photo { display: block; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; }
@@ -47,7 +57,7 @@ div.art__photo { cursor: default; }
 .art__pick-photo[aria-busy='true'] { opacity: 0.6; }
 
 /* 내용: Gaegu 19px 손글씨 */
-.art__body { margin: 12px 0 0; font-family: var(--font-diary); font-size: var(--text-diary); line-height: 1.4; white-space: pre-wrap; }
+.art__body { margin: 14px 0 0; font-family: var(--font-diary); font-size: var(--text-diary); line-height: 1.4; white-space: pre-wrap; }
 .art__body-input { display: block; width: 100%; min-height: 3em; padding: 0; resize: none; overflow: hidden; background: transparent; border: 0; }
 .art__body-input::placeholder { color: var(--color-ink); opacity: 0.6; }
 .art__content-foot { display: flex; justify-content: flex-end; }
@@ -82,10 +92,59 @@ div.art__photo { cursor: default; }
 .art__reply { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--text-body); line-height: 1.6; }
 .art__reply-text { flex: 1; min-width: 0; white-space: pre-wrap; }
 .art__reply-wrap { display: flex; flex-direction: column; align-items: flex-start; }
-.art__reply-input { display: block; width: 100%; padding: 4px 0; resize: none; overflow: hidden; font-size: 16px; /* 16px 밑이면 아이폰이 확대 */ background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0; }
+/* 답글 칸 (2026-12-08): 한 줄에 내 닉네임 알약 · 입력칸 · 도장 · 보내기. 입력칸은 밑줄 없이 커서만, 글이 길면 아래로 늘어난다 */
+.art__reply-row { display: flex; align-items: flex-start; gap: 8px; }
+.art__reply-pill { flex: none; margin-top: 11px; }
+.art__reply-field { position: relative; flex: 1; min-width: 0; }
+.art__reply-input {
+  display: block; width: 100%; min-height: var(--touch-min); padding: 8px 0; resize: none; overflow: hidden;
+  font-size: 16px; /* 16px 밑이면 아이폰이 확대 */ line-height: 1.6;
+  background: transparent; border: 0; border-radius: 0; caret-color: var(--color-ink);
+}
+.art .art__reply-input:focus-visible { outline: none; }
 .art__reply-input::placeholder { color: var(--color-ink); opacity: 0.55; }
-.art__reply-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.art__reply-bar .art__count { margin-right: auto; }
+.art__reply-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.art__reply-bar .art__count { margin-left: auto; }
+.art__send:disabled { opacity: 0.35; cursor: not-allowed; }
+/* 답글을 남기지 못하면: 글 대신 답글 아래 빨간 선 · 오른쪽 끝 ! · 보내기가 두 번 흔들린다 (2026-12-09) */
+.art__reply-form.is-failed .art__reply-input { padding-right: 26px; border-bottom: 1px solid var(--color-seal-ink); }
+.art__reply-warn { position: absolute; top: 13px; right: 0; color: var(--color-seal-ink); pointer-events: none; }
+.art__send.is-shaking { animation: reply-shake 480ms ease-in-out 300ms 2; }
+@keyframes reply-shake {
+  0%, 100% { transform: translateX(0); }
+  15%, 55% { transform: translateX(-3px) rotate(-6deg); }
+  35%, 75% { transform: translateX(3px) rotate(6deg); }
+}
+
+/* 맨 아래 줄: 왼쪽 글쓴이 · 오른쪽 찜 하트(상대 글이면 말풍선도) */
+.art__authorrow { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 4px; border-top: var(--line-solid); }
+.art__author { margin: 0; font-size: var(--text-label); letter-spacing: 0.12em; }
+.art__acts { display: flex; align-items: center; flex: none; margin-right: -11px; }
+.art__icon { display: grid; place-items: center; width: var(--touch-min); height: var(--touch-min); padding: 0; background: none; border: 0; cursor: pointer; }
+.art__icon[aria-pressed='true'] { color: var(--color-postmark); }
+
+/* 꾹 누르기 메뉴가 있는 내 기사 글: 글자 선택과 길게 누르기 기본 메뉴를 막는다 */
+.art--pressable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.art--pressable:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 4px; }
+
+/* 우편 소인 도장 (2026-12-08): 제목 줄 오른쪽 끝, 와인색 잉크. 찍을 때 비스듬히 내려와 눌러 찍힌다 */
+.art__postmark {
+  position: absolute; right: -6px; bottom: -22px; z-index: 2; display: block; width: 136px; height: 82px;
+  padding: 0; color: var(--color-postmark); background: none; border: 0; mix-blend-mode: multiply;
+}
+button.art__postmark { cursor: pointer; }
+span.art__postmark { cursor: default; }
+.postmark { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-7deg); opacity: 0.86; }
+.postmark__type { font-family: var(--font-receipt); font-weight: 600; }
+.postmark__label { font-family: 'Gowun Dodum', var(--font-serif); font-weight: 700; }
+.art__postmark.is-pressing { animation: postmark-press 700ms cubic-bezier(0.3, 0, 0.2, 1) both; }
+@keyframes postmark-press {
+  0% { transform: translate(10px, -46px) scale(1.7) rotate(-14deg); opacity: 0; }
+  40% { opacity: 1; }
+  55% { transform: translate(0, 0) scale(0.9) rotate(0deg); }
+  70% { transform: scale(1.04); }
+  100% { transform: none; }
+}
 .art__stamp-row { display: flex; justify-content: flex-end; align-items: flex-end; min-height: 8px; margin-top: 6px; }
 @keyframes react-open { from { opacity: 0; } }
 
@@ -147,19 +206,49 @@ span.art__stamp { cursor: default; }
 
 /* 도장 고르기 창 */
 .stamp-sheet__label { display: block; margin-bottom: 6px; font-size: var(--text-label); font-weight: 600; }
-.stamp-sheet__shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; border: 0; }
-.stamp-sheet__shapes legend { grid-column: 1 / -1; }
-.stamp-sheet__shape {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0;
-  font: inherit; font-size: var(--text-label); cursor: pointer; background: none;
-  border: var(--line-solid); border-radius: var(--radius-cell);
-}
-.stamp-sheet__shape[aria-pressed='true'] { border-width: 2px; border-color: var(--color-seal); }
 .stamp-sheet__row { display: flex; align-items: center; gap: 8px; }
 .stamp-sheet__input { flex: 1; min-height: var(--touch-min); padding: 0 10px; font: inherit; font-size: 16px; background: var(--color-paper); border: var(--line-solid); border-radius: var(--radius-cell); }
 .stamp-sheet__ex summary { min-height: var(--touch-min); display: flex; align-items: center; font-size: var(--text-label); cursor: pointer; }
 .stamp-sheet__chips { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; }
+/* 도장 찍기 시트는 비치지 않는다: 일기면의 유리 시트 규칙 대신 종이색으로 꽉 채운다 (2026-12-08) */
+.diary [role="dialog"].bg-paper.stamp-sheet { background: var(--color-paper); -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 1px solid #dccfc0; }
+/* 도장 찍기 단추: 시트 폭에 꽉 차게, 글자는 가운데 (2026-12-09) */
+.stamp-sheet__go { display: flex; width: 100%; min-height: 48px; margin-top: 8px; }
+.stamp-sheet__remove { display: block; margin: 4px auto 0; }
+
+/* 꾹 누르기 메뉴: 화면 아래에서 올라오는 판 하나 (2026-12-08) */
+.art-menu { position: fixed; inset: 0; z-index: 50; }
+.art-menu__scrim { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgb(31 32 35 / 0.32); cursor: pointer; }
+.art-menu__panel {
+  position: absolute; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: calc(var(--app-max, 390px) - 24px); margin: 0 auto; overflow: hidden;
+  background: var(--color-paper); border: var(--line-solid); border-radius: 12px;
+  box-shadow: 0 10px 30px -12px rgb(31 32 35 / 0.35);
+  animation: art-menu-up 200ms ease-out;
+}
+.art-menu__item {
+  display: block; width: 100%; min-height: 52px; padding: 0 18px;
+  font-family: var(--font-serif); font-size: 16px; text-align: left; color: var(--color-ink);
+  background: none; border: 0; cursor: pointer;
+}
+.art-menu__item:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -4px; }
+.art-menu__item--danger { color: var(--color-seal-ink); border-top: 1px solid #dccfc0; }
+@keyframes art-menu-up { from { opacity: 0; transform: translateY(12px); } }
+
+/* 지우기 시트: 알약 두 개를 가로로 (그대로 두기 · 빨간 지우기). 실패 안내 자리는 늘 33px 잡아 둔다 */
+.del-sheet__note { margin: 8px 0 14px; font-size: var(--text-label); }
+.del-sheet__slot { height: 33px; }
+.del-sheet__err { margin: 0; font-size: var(--text-label); line-height: 21px; color: var(--color-seal-ink); }
+.del-sheet__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.del-sheet__pill {
+  display: flex; align-items: center; justify-content: center; min-height: var(--touch-min); padding: 0 20px;
+  font-family: var(--font-serif); font-size: 15px; font-weight: 600; cursor: pointer;
+  color: var(--color-paper); background: var(--color-ink); border: 0; border-radius: var(--radius-full);
+}
+.del-sheet__pill--danger { background: var(--color-seal-ink); }
+.del-sheet__pill:disabled { opacity: 0.6; cursor: progress; }
+.del-sheet__pill:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .art__stamp.is-pressing, .fivew, .art__react { animation: none; }
+  .art__stamp.is-pressing, .fivew, .art__react, .art__postmark.is-pressing, .art__send.is-shaking, .art-menu__panel { animation: none; }
 }

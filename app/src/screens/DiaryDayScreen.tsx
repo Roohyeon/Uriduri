@@ -6,7 +6,7 @@ import { clearDraft, loadDraft } from '../lib/drafts';
 import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
 import { backend, BackendError } from '../services';
-import { DraftArticle, NewsArticle, type DraftInput } from '../components/diary/DayArticle';
+import { DeleteSheet, DraftArticle, NewsArticle, type DraftInput } from '../components/diary/DayArticle';
 import { BottomNav, NewsHeader, weekdayOf, type PaperTab } from '../components/paper';
 import { draftRequested, longLabel, useEntriesByDate } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
@@ -19,7 +19,8 @@ import './DiaryScreen.css';
  * - 그날의 기사 글(NewsArticle)이 쓴 순서대로. 기사 사이는 점선 절취선
  * - 빈 곳이나 하단 쓰기를 누르면 그 자리에 빈 기사 글 틀(DraftArticle). 발행하면 프린터에서 밀려 나온다
  * - 일기면은 꾸미지 않는다 (꾸미기는 스티커 다이어리에서만)
- * - ← 밀면 다음 날, → 밀면 전날 (쓰는 중에는 쉰다)
+ * - 내 기사 글을 꾹 누르면 수정하기 · 삭제하기 (2026-12-08). 수정은 그 자리에서 쓰는 틀로, 삭제는 지우기 시트로
+ * - 좌우로 밀면 날짜가 아니라 하단 메뉴 탭으로: → 밀면 홈 (쓰는 중에는 쉰다). 날짜는 ‹ › 단추와 요일 줄로
  */
 
 /** 이 안을 누르면 글쓰기를 열지 않는다 */
@@ -28,11 +29,12 @@ const EN_DAY = { SUN: 'SUNDAY', MON: 'MONDAY', TUE: 'TUESDAY', WED: 'WEDNESDAY',
 const EN_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const PRINT_MS = 2600; // .anim-unroll 2200ms + 잠깐 머무름
 
-export function DiaryDayScreen({ session, board, nav, onOpen, onPublished, date }: {
+export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
   session: Session;
   board: BoardData;
   nav: Nav;
-  onOpen: (r: Receipt) => void;
+  /** 기사 글 상세는 없앴다 (2026-12-08). 예전 연결을 위해 받기만 한다 */
+  onOpen?: (r: Receipt) => void;
   /** 발행·반응 뒤 기사 글 목록을 다시 불러온다 */
   onPublished: () => Promise<void>;
   date: string;
@@ -40,6 +42,7 @@ export function DiaryDayScreen({ session, board, nav, onOpen, onPublished, date 
   const me = session.user!.id;
   const room = session.room!;
   const partner = room.members.find((m) => m.id !== me);
+  const self = room.members.find((m) => m.id === me) ?? { id: me, nickname: session.profile?.nickname ?? '', gender: session.profile?.gender };
   const today = todayIso();
   const iso: IsoDate = isIsoDate(date) ? date : today;
   const [start] = useState(getWeekStart);
@@ -102,10 +105,51 @@ export function DiaryDayScreen({ session, board, nav, onOpen, onPublished, date 
     return () => window.clearTimeout(t);
   }, [printingId]);
 
-  const busyRef = useRef(false);
-  busyRef.current = drafting;
+  // ── 꾹 누르기 메뉴: 수정하기 · 삭제하기 ──
+  const [editId, setEditId] = useState<string>();
+  const [editSending, setEditSending] = useState(false);
+  const [editFailed, setEditFailed] = useState<false | 'error'>(false);
+  const [delId, setDelId] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  const [delFailed, setDelFailed] = useState(false);
+  useEffect(() => { setEditId(undefined); setDelId(undefined); }, [iso]);
+  const saveEdit = async (r: Receipt, input: DraftInput) => {
+    const rec = board.records.find((x) => x.id === r.id);
+    if (!rec) return;
+    setEditSending(true);
+    setEditFailed(false);
+    try {
+      await backend.updateReceipt(r.id, {
+        date: rec.date, dateSource: rec.dateSource, memo: input.memo, place: rec.place, mood: rec.mood,
+        body: input.body, fiveW: input.fiveW ?? rec.fiveW, photo: input.photo,
+      });
+      await onPublished();
+      setEditId(undefined);
+    } catch {
+      setEditFailed('error'); // 고친 내용은 틀 안에 그대로
+    } finally {
+      setEditSending(false);
+    }
+  };
+  const removeArticle = async () => {
+    if (!delId) return;
+    setDeleting(true);
+    setDelFailed(false);
+    try {
+      await backend.deleteReceipt(delId);
+      await onPublished();
+      setDelId(undefined);
+    } catch {
+      setDelFailed(true);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
-  // ── 넘기기: 다음 날 ← / → 전날 ──
+  const busyRef = useRef(false);
+  busyRef.current = drafting || !!editId;
+
+  // ── 넘기기: 다음 날 / 전날 (단추·요일 줄) ──
   const goDay = (n: -1 | 1) => {
     if (busyRef.current) return;
     slideTo(n > 0 ? 'next' : 'prev', () => nav({ name: 'diaryDay', date: addDays(iso, n) }, { replace: true }));
@@ -115,8 +159,8 @@ export function DiaryDayScreen({ session, board, nav, onOpen, onPublished, date 
     slideTo(d > iso ? 'next' : 'prev', () => nav({ name: 'diaryDay', date: d }, { replace: true }));
   };
   const rootRef = useRef<HTMLDivElement>(null);
-  // 가운데서 밀면 전날·다음 날, 왼쪽 끝에서 오른쪽으로 밀면 하단 메뉴 앞 칸(홈) (2026-12-03)
-  useSwipe(rootRef, { onLeft: () => goDay(1), onRight: () => goDay(-1), onEdgeRight: () => slideTo('prev', () => nav({ name: 'news' })) });
+  // 밀면 날짜가 아니라 화면 전체가 하단 메뉴 앞 칸(홈)으로 (2026-12-07). 오늘의 기록이 마지막 칸이라 ← 밀기는 없다
+  useSwipe(rootRef, { onRight: () => { if (!busyRef.current) slideTo('prev', () => nav({ name: 'news' })); } });
 
   const tab = (t: PaperTab) => {
     if (t === 'calendar') slideTo('prev', () => nav({ name: 'calendar' }));
@@ -171,15 +215,32 @@ export function DiaryDayScreen({ session, board, nav, onOpen, onPublished, date 
               {list.map((r, i) => (
                 <div key={r.id} id={`dart-${r.id}`} className="dart-slot">
                   {i > 0 && <div className="dart-cut" aria-hidden="true" />}
-                  <NewsArticle
-                    r={r}
-                    me={me}
-                    partner={partner}
-                    onOpen={() => onOpen(r)}
-                    printing={printingId === r.id}
-                    canPick={thisWeek.has(r.date)}
-                    onChanged={onPublished}
-                  />
+                  {editId === r.id ? (
+                    <DraftArticle
+                      iso={r.date}
+                      roomId={room.id}
+                      me={me}
+                      partnerName={partner?.nickname}
+                      canPublish
+                      sending={editSending}
+                      failed={editFailed}
+                      onPublish={(input) => void saveEdit(r, input)}
+                      onClose={() => { setEditId(undefined); setEditFailed(false); }}
+                      editing={{ no: r.no, memo: r.memo, body: r.body, fiveW: r.fiveW, photoSrc: r.photo.src }}
+                    />
+                  ) : (
+                    <NewsArticle
+                      r={r}
+                      me={me}
+                      self={self}
+                      partner={partner}
+                      printing={printingId === r.id}
+                      canPick={thisWeek.has(r.date)}
+                      onChanged={onPublished}
+                      onEdit={() => { setDrafting(false); setEditFailed(false); setEditId(r.id); }}
+                      onDelete={() => { setDelFailed(false); setDelId(r.id); }}
+                    />
+                  )}
                 </div>
               ))}
 
@@ -225,7 +286,8 @@ export function DiaryDayScreen({ session, board, nav, onOpen, onPublished, date 
       </div>
 
       {/* 일기면은 어느 날이든 '오늘의 기록' 칸이 선택된 채로 — 날짜를 넘겨도 메뉴 선택이 풀리지 않게 (2026-12-03 사용자 요청) */}
-      {!drafting && <BottomNav current="today" onNavigate={tab} />}
+      {!drafting && !editId && <BottomNav current="today" onNavigate={tab} />}
+      {delId && <DeleteSheet deleting={deleting} failed={delFailed} onKeep={() => setDelId(undefined)} onDelete={() => void removeArticle()} />}
     </div>
   );
 }

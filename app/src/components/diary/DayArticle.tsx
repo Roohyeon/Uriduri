@@ -1,20 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
-import { STAMP_EXAMPLES, STAMP_MAX, type Receipt, type StampMark, type StampShape } from '../../data';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { STAMP_EXAMPLES, STAMP_MAX, type Receipt, type StampMark } from '../../data';
 import { LIMITS, clip, countChars, isValidText } from '../../lib/text';
 import { composeArticle, FIVE_W_FIELDS, hasFiveW, prefillFiveW } from '../../lib/fiveW';
 import { loadDraft, saveDraft, type Draft } from '../../lib/drafts';
 import { pickState } from '../../lib/cover';
 import { preparePhoto } from '../../services/photos';
 import { backend, type FiveW, type Gender, type Member, type PreparedPhoto } from '../../services';
-import { SHAPE_NAMES, Stamp } from '../Receipt';
 import { Sheet } from '../ui';
 import { WEEKDAY_KO, weekdayOf } from '../paper/types';
 import './article.css';
 
 /*
  * 기사 글 (기획서 6-1 ~ 6-4, design.md 5장, 2026-12-03)
- * 위에서 아래로: 찜 하트(오른쪽 끝) → 바이라인(No. … D+) → 날짜줄(오른쪽 끝 작성자 닉네임) → 제목 → 대표 사진(4:3)
- *   → 내용 → (발행 뒤) 점선 → 반응 칸(답글·엠보싱 도장) → 대표화면으로 지정하기
+ * 위에서 아래로 (2026-12-08 캔버스): 날짜줄(날짜 … 기울인 와인색 No.) → 대표 사진(4:3) → 제목 줄(오른쪽 끝 우편 소인 도장)
+ *   → 내용 → (발행 뒤) 점선 → 반응 칸(답글) → 맨 아래 줄(글쓴이 … 찜 하트 · 상대 글이면 말풍선) → 대표화면으로 지정하기
+ * - 내 기사 글을 꾹 누르면(0.5초) 수정하기 · 삭제하기 메뉴. 상대 기사 글에는 메뉴가 없다
+ * - 상대 기사 글은 말풍선을 눌러 답글 칸을 연다: 내 닉네임 알약 · 입력칸(커서만) · 도장 아이콘 · 보내기 아이콘
  * - 상자로 감싸지 않는다. 내 글과 상대 글 모두 ink
  * - NewsArticle: 발행한 기사 글 (일기면·기사 글 상세)
  * - DraftArticle: 쓰는 중인 기사 글 (일기면에서 새로 쓰기, 상세에서 고치기). 반응 칸은 없다
@@ -54,34 +56,19 @@ function CameraGlyph() {
   );
 }
 
-/** 바이라인: 왼쪽 끝 No.번호 · 오른쪽 끝 그날 D+ */
-function Byline({ no, dplus, onOpen }: { no: string; dplus: number; onOpen?: () => void }) {
-  const inner = (
-    <>
-      <span>No.{no}</span>
-      <span>D+{dplus}</span>
-    </>
-  );
-  return onOpen ? (
-    <button type="button" className="art__byline" onClick={onOpen} aria-label={`No.${no}, D+${dplus}, 기사 글 크게 보기`}>{inner}</button>
-  ) : (
-    <p className="art__byline">{inner}</p>
-  );
-}
-
-/** 날짜줄: 왼쪽 날짜 · 오른쪽 끝 작성자 닉네임 */
-export function Dateline({ iso, author }: { iso: string; author: string }) {
+/** 날짜줄: 왼쪽 날짜 · 오른쪽 끝 기울인 와인색 No.번호 (2026-12-08, 바이라인의 D+는 뺐다) */
+export function Dateline({ iso, no }: { iso: string; no: string }) {
   return (
     <p className="art__dateline">
       <span>{longKo(iso)}</span>
-      <span><span className="sr-only">글 </span>{author}</span>
+      <span className="art__no">No.{no}</span>
     </p>
   );
 }
 
 /** 글에 맞춰 높이가 늘어나는 글 칸 */
-function AutoText({ value, onChange, label, placeholder, className, maxLength }: {
-  value: string; onChange: (v: string) => void; label: string; placeholder?: string; className: string; maxLength: number;
+function AutoText({ value, onChange, label, placeholder, className, maxLength, describedBy, autoFocus }: {
+  value: string; onChange: (v: string) => void; label: string; placeholder?: string; className: string; maxLength: number; describedBy?: string; autoFocus?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -90,6 +77,8 @@ function AutoText({ value, onChange, label, placeholder, className, maxLength }:
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
+  // 말풍선으로 열면 바로 쓸 수 있게 커서를 넣는다
+  useEffect(() => { if (autoFocus) ref.current?.focus({ preventScroll: true }); }, [autoFocus]);
   return (
     <textarea
       ref={ref}
@@ -97,26 +86,108 @@ function AutoText({ value, onChange, label, placeholder, className, maxLength }:
       value={value}
       rows={1}
       aria-label={label}
+      aria-describedby={describedBy}
       placeholder={placeholder}
       onChange={(e) => onChange(clip(e.target.value, maxLength))}
     />
   );
 }
 
+/* ───────── 아이콘 ───────── */
+
+function BubbleGlyph() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5a1.5 1.5 0 0 1-1.5-1.5V6.5A1.5 1.5 0 0 1 5 5Z" />
+    </svg>
+  );
+}
+function StampGlyph() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M9.5 3.5h5v4.2c0 .9.5 1.7 1.3 2.1l2.7 1.4v3.3h-13v-3.3l2.7-1.4c.8-.4 1.3-1.2 1.3-2.1V3.5Z" />
+      <path d="M5 18.5h14" />
+    </svg>
+  );
+}
+function SendGlyph() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M20.5 3.5 3.5 10.5l7 3 3 7 7-17Z" />
+      <path d="m10.5 13.5 4-4" />
+    </svg>
+  );
+}
+function WarnGlyph() {
+  return (
+    <svg className="art__reply-warn" width="18" height="18" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+      <circle cx="7" cy="7" r="6.5" fill="currentColor" />
+      <path d="M7 3.6v4" stroke="#fcfcfa" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="7" cy="10.2" r="0.9" fill="#fcfcfa" />
+    </svg>
+  );
+}
+
+/* ───────── 우편 소인 도장 (기획서 6-3, 2026-12-08) ───────── */
+
+const EN_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/** 기사 제목 줄 오른쪽 끝에 찍히는 와인색 소인: 바깥 원 · 안쪽 원 · 물결 4줄, 직접 쓴 문구와 그날 날짜 */
+export function Postmark({ label, iso, no }: { label: string; iso: string; no: string }) {
+  const id = `pm${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [y, m, d] = iso.split('-').map(Number);
+  return (
+    <svg className="postmark" viewBox="0 0 150 90" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id={`${id}-ink`} x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves={2} seed={5} result="wob" />
+          <feDisplacementMap in="SourceGraphic" in2="wob" scale={1.6} xChannelSelector="R" yChannelSelector="G" result="moved" />
+          <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves={2} seed={11} result="grain" />
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.55" result="grainA" />
+          <feComposite in="moved" in2="grainA" operator="in" />
+        </filter>
+        <path id={`${id}-top`} d="M15 45 A30 30 0 0 1 75 45" />
+        <path id={`${id}-bottom`} d="M13 45 A32 32 0 0 0 77 45" />
+      </defs>
+      <g filter={`url(#${id}-ink)`} fill="none" stroke="currentColor" strokeLinecap="round">
+        <circle cx="45" cy="45" r="40" strokeWidth="2.4" />
+        <circle cx="45" cy="45" r="25" strokeWidth="1.1" />
+        <path d="M88 27 q 7.5 -5 15 0 t 15 0 t 15 0 t 15 0" strokeWidth="2" />
+        <path d="M86 39 q 7.5 -5 15 0 t 15 0 t 15 0 t 15 0" strokeWidth="2" />
+        <path d="M86 51 q 7.5 -5 15 0 t 15 0 t 15 0 t 15 0" strokeWidth="2" />
+        <path d="M88 63 q 7.5 -5 15 0 t 15 0 t 15 0 t 15 0" strokeWidth="2" />
+        <g className="postmark__type" fill="currentColor" stroke="none">
+          <text fontSize="8.4" letterSpacing="1.6"><textPath href={`#${id}-top`} startOffset="50%" textAnchor="middle">URIDURI POST</textPath></text>
+          <text fontSize="7.6" letterSpacing="1.4" dominantBaseline="hanging"><textPath href={`#${id}-bottom`} startOffset="50%" textAnchor="middle">★ No.{no} ★</textPath></text>
+          <text className="postmark__label" x="45" y="43" fontSize="11" textAnchor="middle">{label}</text>
+          <text x="45" y="55" fontSize="7.6" letterSpacing="0.6" textAnchor="middle">{EN_MON[m - 1]} {d} {y}</text>
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 /* ───────── 발행한 기사 글 ───────── */
 
-export function NewsArticle({ r, me, partner, onOpen, printing, canPick, onChanged, big = false }: {
+const LONG_PRESS_MS = 500;
+/** 이 안에서 시작한 누르기는 꾹 누르기 메뉴를 열지 않는다 */
+const NO_PRESS = 'button, a, input, textarea, select, label';
+
+export function NewsArticle({ r, me, self, partner, printing, canPick, onChanged, onEdit, onDelete, big = false }: {
   r: Receipt;
   me: string;
+  /** 내 닉네임·성별 — 답글 칸 맨 앞 알약 */
+  self?: Member;
   partner?: Member;
-  /** 바이라인 누르기 → 기사 글 상세 */
-  onOpen?: () => void;
   /** 방금 발행: 프린터에서 밀려 나온다 */
   printing?: boolean;
   /** 이번 주 기사 글이면 대표화면으로 지정하기 단추를 보인다 */
   canPick: boolean;
   /** 찜·반응·대표 지정을 저장한 뒤 */
   onChanged: () => void | Promise<void>;
+  /** 내 기사 글을 꾹 누르면 나오는 메뉴: 수정하기 · 삭제하기 (둘 다 없으면 메뉴도 없다) */
+  onEdit?: () => void;
+  onDelete?: () => void;
   /** 상세 화면: 제목을 h1로 */
   big?: boolean;
 }) {
@@ -127,6 +198,14 @@ export function NewsArticle({ r, me, partner, onOpen, printing, canPick, onChang
   const [picks, setPicks] = useState(r.picks);
   useEffect(() => setPicks(r.picks), [r.picks]);
   const [err, setErr] = useState('');
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [stampOpen, setStampOpen] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // 반응을 남길 수 있는 사람 = 작성자가 아닌 사람(상대)
+  const reactor = mine ? partner?.id : me;
+  const stamp = r.stamps.find((s) => s.by === reactor);
 
   const like = async () => {
     setLiked(!liked);
@@ -137,36 +216,115 @@ export function NewsArticle({ r, me, partner, onOpen, printing, canPick, onChang
     setPicks(prev.some((p) => p.userId === me) ? prev.filter((p) => p.userId !== me) : [...prev, { userId: me, at: Date.now() }]);
     try { await backend.togglePick(r.id); await onChanged(); } catch { setPicks(prev); setErr('저장하지 못했어요. 다시 눌러 주세요.'); }
   };
+  // 도장 모양은 우편 소인 하나로 정했다 (2026-12-08). 저장 모양 칸은 예전 자료와 맞추려고 'circle'로 둔다
+  const saveStamp = async (next: { label: string } | null) => {
+    setErr('');
+    try {
+      if (next) {
+        await backend.setStamp(r.id, { shape: 'circle', label: next.label, rot: -7, x: 0, y: 0 });
+        setPressed(true);
+      } else await backend.removeStamp(r.id);
+      setStampOpen(false);
+      await onChanged();
+    } catch {
+      setErr('도장을 찍지 못했어요. 다시 눌러 주세요.');
+    }
+  };
+
+  // ── 꾹 누르기 (내 기사 글만, 0.5초) → 수정하기 · 삭제하기 ──
+  const hasMenu = mine && !!(onEdit || onDelete);
+  const pressTimer = useRef<number>();
+  const pressStart = useRef<{ x: number; y: number }>();
+  const pressEnd = () => window.clearTimeout(pressTimer.current);
+  useEffect(() => pressEnd, []);
+  const pressHandlers = hasMenu
+    ? {
+        tabIndex: 0,
+        'aria-haspopup': 'menu' as const,
+        onPointerDown: (e: ReactPointerEvent) => {
+          if (e.target instanceof Element && e.target.closest(NO_PRESS)) return;
+          pressEnd();
+          pressStart.current = { x: e.clientX, y: e.clientY };
+          pressTimer.current = window.setTimeout(() => setMenuOpen(true), LONG_PRESS_MS);
+        },
+        // 손가락이 움직이면(스크롤·밀기) 꾹 누르기가 아니다
+        onPointerMove: (e: ReactPointerEvent) => {
+          const s = pressStart.current;
+          if (s && Math.abs(e.clientX - s.x) + Math.abs(e.clientY - s.y) > 8) pressEnd();
+        },
+        onPointerUp: pressEnd,
+        onPointerLeave: pressEnd,
+        onPointerCancel: pressEnd,
+        onContextMenu: (e: ReactMouseEvent) => {
+          if (e.target instanceof Element && e.target.closest(NO_PRESS)) return;
+          e.preventDefault();
+          pressEnd();
+          setMenuOpen(true);
+        },
+        // 키보드: 기사 글에 머문 채 Enter · 메뉴 키 · Shift+F10
+        onKeyDown: (e: ReactKeyboardEvent) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); setMenuOpen(true); }
+        },
+      }
+    : {};
 
   const Title = big ? 'h1' : 'h2';
   const body = (
-    <article className="art" aria-label={`${r.author}의 기사 글 No.${r.no}`}>
-      <div className="art__top">
-        <button type="button" className="art__heart" aria-pressed={liked} aria-label="찜하기" onClick={like}>
-          <HeartGlyph filled={liked} />
-        </button>
-      </div>
-      <Byline no={r.no} dplus={r.dplus} onOpen={onOpen} />
-      <Dateline iso={r.date} author={r.author} />
-      <Title className="art__title">{r.memo}</Title>
+    <article className={`art${hasMenu ? ' art--pressable' : ''}`} aria-label={`${r.author}의 기사 글 No.${r.no}`} {...pressHandlers}>
+      <Dateline iso={r.date} no={r.no} />
       <figure className="art__hero">
-        {onOpen ? (
-          <button type="button" className="art__photo" aria-label={`${r.photo.label || '사진'}, 기사 글 크게 보기`} onClick={onOpen}>
-            {r.photo.src ? <img src={r.photo.src} alt="" /> : <span className="art__noimg" aria-hidden="true" />}
-          </button>
-        ) : (
-          <div className="art__photo">{r.photo.src ? <img src={r.photo.src} alt={r.photo.label} /> : <span className="art__noimg" role="img" aria-label={r.photo.label} />}</div>
-        )}
-        {/* 사진 설명 줄 — 실제 신문의 사진 크레딧처럼 (design.md 5장) */}
-        {/* 신문 사진 설명처럼 ▲ 날짜 · 사진 찍은 사람 (2026-12-05) */}
-        {r.photo.src && <figcaption className="art__cap">▲ {longKo(r.date)} · 사진 {r.author}</figcaption>}
+        <div className="art__photo">{r.photo.src ? <img src={r.photo.src} alt={r.photo.label} draggable={false} /> : <span className="art__noimg" role="img" aria-label={r.photo.label} />}</div>
       </figure>
+      <div className="art__titlerow">
+        <Title className="art__title">{r.memo}</Title>
+        {stamp && (
+          mine ? (
+            <span className="art__postmark" role="img" aria-label={`${stamp.byName ?? partner?.nickname ?? '상대'}의 소인 도장: ${stamp.label}, ${longKo(r.date)}`}>
+              <Postmark label={stamp.label} iso={r.date} no={r.no} />
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={`art__postmark${pressed ? ' is-pressing' : ''}`}
+              aria-label={`내 도장: ${stamp.label}, 바꾸기`}
+              onClick={() => setStampOpen(true)}
+              onAnimationEnd={() => setPressed(false)}
+            >
+              <Postmark label={stamp.label} iso={r.date} no={r.no} />
+            </button>
+          )
+        )}
+      </div>
       {r.body && <p className="art__body">{r.body}</p>}
 
-      <Reaction r={r} me={me} mine={mine} partner={partner} onChanged={onChanged} />
+      <Reaction r={r} me={me} mine={mine} self={self} partner={partner} open={replyOpen} setOpen={setReplyOpen} onStamp={() => setStampOpen(true)} onChanged={onChanged} />
+
+      {/* 맨 아래 줄: 왼쪽 글쓴이 · 오른쪽 찜 하트(상대 기사 글이면 말풍선도) */}
+      <div className="art__authorrow">
+        <p className="art__author"><span className="sr-only">글 </span>{r.author}</p>
+        <div className="art__acts">
+          <button type="button" className="art__icon" aria-pressed={liked} aria-label="찜하기" onClick={like}>
+            <HeartGlyph filled={liked} />
+          </button>
+          {!mine && (
+            <button type="button" className="art__icon" aria-label="답글 달기" aria-expanded={replyOpen} onClick={() => setReplyOpen(!replyOpen)}>
+              <BubbleGlyph />
+            </button>
+          )}
+        </div>
+      </div>
 
       {canPick && <PickButton state={pickState(picks, me, partner?.id)} partnerName={partner?.nickname ?? '상대'} onPress={pick} />}
       {err && <p className="art__err" role="alert">{err}</p>}
+      {stampOpen && <StampSheet current={stamp} onClose={() => setStampOpen(false)} onSave={saveStamp} />}
+      {menuOpen && (
+        <ArticleMenu
+          onClose={() => setMenuOpen(false)}
+          onEdit={onEdit && (() => { setMenuOpen(false); onEdit(); })}
+          onDelete={onDelete && (() => { setMenuOpen(false); onDelete(); })}
+        />
+      )}
     </article>
   );
   if (!printing) return body;
@@ -178,6 +336,55 @@ export function NewsArticle({ r, me, partner, onOpen, printing, canPick, onChang
         <div className="anim-unroll dart-print__paper">{body}</div>
       </div>
     </div>
+  );
+}
+
+/** 꾹 누르기 메뉴: 아래에서 올라오는 판 하나에 수정하기 · 삭제하기 (기획서 6-1, 2026-12-08) */
+function ArticleMenu({ onClose, onEdit, onDelete }: { onClose: () => void; onEdit?: () => void; onDelete?: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panel.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); close.current(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Tab') return;
+      const items = [...(panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      items[(i + (back ? -1 : 1) + items.length) % items.length].focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); opener?.focus?.(); };
+  }, []);
+  return createPortal(
+    <div className="art-menu">
+      <button type="button" className="art-menu__scrim" aria-label="메뉴 닫기" tabIndex={-1} onClick={onClose} />
+      <div ref={panel} className="art-menu__panel" role="menu" aria-label="기사 글 메뉴">
+        {onEdit && <button type="button" role="menuitem" className="art-menu__item" onClick={onEdit}>수정하기</button>}
+        {onDelete && <button type="button" role="menuitem" className="art-menu__item art-menu__item--danger" onClick={onDelete}>삭제하기</button>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** 지우기 시트: 알약 두 개(그대로 두기 · 빨간 지우기). 실패 안내 자리를 늘 잡아 두어 시트 높이가 같다 (기획서 6-1) */
+export function DeleteSheet({ deleting, failed, onKeep, onDelete }: { deleting: boolean; failed: boolean; onKeep: () => void; onDelete: () => void }) {
+  return (
+    <Sheet title="이 기사 글을 지울까요?" onClose={onKeep}>
+      <p className="del-sheet__note">사진과 반응도 함께 지워지고 되돌릴 수 없어요.</p>
+      <div className="del-sheet__slot">{failed && <p className="del-sheet__err" role="alert">지우지 못했어요. 다시 시도해 주세요.</p>}</div>
+      <div className="del-sheet__btns">
+        <button type="button" className="del-sheet__pill" onClick={onKeep}>그대로 두기</button>
+        <button type="button" className="del-sheet__pill del-sheet__pill--danger" disabled={deleting} aria-busy={deleting} onClick={onDelete}>
+          {deleting ? '지우는 중…' : '지우기'}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -200,85 +407,104 @@ function PickButton({ state, partnerName, onPress }: { state: ReturnType<typeof 
 
 /* ───────── 반응 칸 (기획서 6-3) ───────── */
 
-function Reaction({ r, me, mine, partner, onChanged }: { r: Receipt; me: string; mine: boolean; partner?: Member; onChanged: () => void | Promise<void> }) {
-  // 반응을 남길 수 있는 사람 = 작성자가 아닌 사람(상대)
+function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChanged }: {
+  r: Receipt; me: string; mine: boolean; self?: Member; partner?: Member;
+  /** 말풍선으로 연 답글 칸 */
+  open: boolean; setOpen: (v: boolean) => void;
+  onStamp: () => void;
+  onChanged: () => void | Promise<void>;
+}) {
   const reactor = mine ? partner?.id : me;
   const reply = r.replies.find((x) => x.by === reactor);
   const stamp = r.stamps.find((s) => s.by === reactor);
   const [draft, setDraft] = useState(reply?.text ?? '');
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [stampOpen, setStampOpen] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [err, setErr] = useState('');
-  useEffect(() => { if (!editing) setDraft(reply?.text ?? ''); }, [reply?.text, editing]);
+  const [failed, setFailed] = useState(false);
+  const errId = useId();
+  useEffect(() => { if (!editing && !open) setDraft(reply?.text ?? ''); }, [reply?.text, editing, open]);
+  // 이미 단 답글이 있으면 말풍선은 고치기를 연다
+  useEffect(() => { if (open && reply) { setEditing(true); setOpen(false); } }, [open, reply, setOpen]);
 
   const saveReply = async (text: string) => {
     setSaving(true);
-    setErr('');
+    setFailed(false);
     try {
       await backend.setReply(r.id, text);
       setEditing(false);
+      setOpen(false);
       await onChanged();
     } catch {
-      setErr('답글을 남기지 못했어요. 다시 눌러 주세요.');
+      setFailed(true); // 적은 답글은 칸에 그대로
     } finally {
       setSaving(false);
     }
   };
-  const saveStamp = async (next: { shape: StampShape; label: string } | null) => {
-    setErr('');
-    try {
-      if (next) {
-        await backend.setStamp(r.id, { shape: next.shape, label: next.label, rot: Math.round(Math.random() * 16 - 8), x: 80, y: 80 });
-        setPressed(true);
-      } else await backend.removeStamp(r.id);
-      setStampOpen(false);
-      await onChanged();
-    } catch {
-      setErr('도장을 찍지 못했어요. 다시 눌러 주세요.');
-    }
-  };
 
-  const empty = !reply && !stamp;
+  if (mine) {
+    // 작성자 화면: 상대가 남긴 것만 보인다 (도장은 제목 줄에)
+    return (
+      <section className="art__react" aria-label="반응">
+        {reply ? <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} /> : !stamp && <p className="art__react-empty">상대방이 아직 글을 안 적었어요</p>}
+      </section>
+    );
+  }
+
+  const showForm = editing || (open && !reply) || failed;
+  if (!showForm && !reply) return null; // 말풍선을 누르기 전에는 반응 칸이 접혀 있다
+  const ok = isValidText(draft, LIMITS.reply) && !saving;
   return (
     <section className="art__react" aria-label="반응">
-      {mine ? (
-        // 작성자 화면: 상대가 남긴 것만 보인다
-        empty ? <p className="art__react-empty">상대방이 아직 글을 안 적었어요</p> : reply && <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} />
-      ) : reply && !editing ? (
-        <div className="art__reply-wrap">
-          <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} />
-          <button type="button" className="art__textbtn" onClick={() => setEditing(true)}>고치기</button>
-        </div>
-      ) : (
-        <div className="art__reply-form">
-          <AutoText className="art__reply-input" value={draft} onChange={setDraft} label="답글" placeholder="한마디 남기기" maxLength={LIMITS.reply} />
+      {showForm ? (
+        <div className={`art__reply-form${failed ? ' is-failed' : ''}`}>
+          <div className="art__reply-row">
+            <span className="art__reply-pill"><NickPill name={self?.nickname ?? '나'} gender={self?.gender} /></span>
+            <div className="art__reply-field">
+              <AutoText
+                className="art__reply-input"
+                value={draft}
+                onChange={(v) => { setDraft(v); }}
+                label={`${self?.nickname ?? '나'}의 답글`}
+                placeholder="한마디 남기기"
+                maxLength={LIMITS.reply}
+                describedBy={failed ? errId : undefined}
+                autoFocus={open || editing}
+              />
+              {failed && (
+                <>
+                  <WarnGlyph />
+                  <p id={errId} className="sr-only" role="alert">답글을 남기지 못했어요. 다시 눌러 주세요.</p>
+                </>
+              )}
+            </div>
+            <div className="art__acts">
+              <button type="button" className="art__icon" aria-label="도장 찍기" onClick={onStamp}><StampGlyph /></button>
+              <button
+                type="button"
+                className={`art__icon art__send${failed && !saving ? ' is-shaking' : ''}`}
+                aria-label={failed ? '다시 남기기' : '남기기'}
+                disabled={!ok}
+                aria-busy={saving}
+                onClick={() => void saveReply(draft)}
+              >
+                <SendGlyph />
+              </button>
+            </div>
+          </div>
           <div className="art__reply-bar">
-            <span className="art__count" aria-hidden="true">{countChars(draft)}/{LIMITS.reply}</span>
             {editing && reply && <button type="button" className="art__textbtn" onClick={() => void saveReply('')} disabled={saving}>지우기</button>}
-            {editing && <button type="button" className="art__textbtn" onClick={() => setEditing(false)}>그대로 두기</button>}
-            <button type="button" className="art__line-pill" disabled={!isValidText(draft, LIMITS.reply) || saving} aria-busy={saving} onClick={() => void saveReply(draft)}>
-              남기기
-            </button>
+            {editing && <button type="button" className="art__textbtn" onClick={() => { setEditing(false); setFailed(false); }}>그대로 두기</button>}
+            <span className="art__count" aria-hidden="true">{countChars(draft)}/{LIMITS.reply}</span>
           </div>
         </div>
+      ) : (
+        reply && (
+          <div className="art__reply-wrap">
+            <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} />
+            <button type="button" className="art__textbtn" onClick={() => setEditing(true)}>고치기</button>
+          </div>
+        )
       )}
-
-      <div className="art__stamp-row">
-        {!mine && !stamp && <button type="button" className="art__line-pill" onClick={() => setStampOpen(true)}>도장 찍기</button>}
-        {stamp && (
-          mine ? (
-            <span className={`art__stamp${pressed ? ' is-pressing' : ''}`}><Stamp mark={stamp} size={64} ink={false} /></span>
-          ) : (
-            <button type="button" className={`art__stamp${pressed ? ' is-pressing' : ''}`} aria-label={`내 도장: ${stamp.label}, 바꾸기`} onClick={() => setStampOpen(true)} onAnimationEnd={() => setPressed(false)}>
-              <Stamp mark={stamp} size={64} ink={false} />
-            </button>
-          )
-        )}
-      </div>
-      {err && <p className="art__err" role="alert">{err}</p>}
-      {stampOpen && <StampSheet current={stamp} onClose={() => setStampOpen(false)} onSave={saveStamp} />}
     </section>
   );
 }
@@ -293,26 +519,16 @@ function ReplyLine({ name, gender, text }: { name: string; gender?: Gender; text
   );
 }
 
-/** 도장 고르기: 모양 3종 + 직접 쓰는 문구(최대 6자), 예시 문구는 접었다 펴는 목록 */
+/** 도장 찍기: 모양은 우편 소인 하나라 고르지 않고 문구(최대 6자)만. 예시 문구는 접었다 펴는 목록 (2026-12-08) */
 export function StampSheet({ current, onClose, onSave }: {
   current?: StampMark;
   onClose: () => void;
-  onSave: (v: { shape: StampShape; label: string } | null) => void;
+  onSave: (v: { label: string } | null) => void;
 }) {
-  const [shape, setShape] = useState<StampShape>(current?.shape ?? 'circle');
   const [label, setLabel] = useState(current?.label ?? '');
   const ok = isValidText(label, STAMP_MAX);
   return (
-    <Sheet title="도장 찍기" onClose={onClose}>
-      <fieldset className="stamp-sheet__shapes">
-        <legend className="stamp-sheet__label">모양</legend>
-        {(Object.keys(SHAPE_NAMES) as StampShape[]).map((k) => (
-          <button key={k} type="button" className="stamp-sheet__shape" aria-pressed={shape === k} onClick={() => setShape(k)}>
-            <Stamp mark={{ by: '', shape: k, label: '', rot: 0, x: 0, y: 0 }} size={44} ink={false} />
-            <span>{SHAPE_NAMES[k]}</span>
-          </button>
-        ))}
-      </fieldset>
+    <Sheet title="도장 찍기" onClose={onClose} className="stamp-sheet">
       <label className="stamp-sheet__label" htmlFor="stamp-label">문구</label>
       <div className="stamp-sheet__row">
         <input
@@ -322,7 +538,7 @@ export function StampSheet({ current, onClose, onSave }: {
           placeholder="예: 또 가자!"
           value={label}
           onChange={(e) => setLabel(clip(e.target.value, STAMP_MAX))}
-          onKeyDown={(e) => { if (e.key === 'Enter' && ok) onSave({ shape, label: label.trim() }); }}
+          onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); /* 시트가 닫히며 답글 칸에 줄바꿈이 들어가지 않게 */ if (ok) onSave({ label: label.trim() }); }}
         />
         <span className="art__count" aria-hidden="true">{countChars(label)}/{STAMP_MAX}</span>
       </div>
@@ -334,10 +550,10 @@ export function StampSheet({ current, onClose, onSave }: {
           ))}
         </div>
       </details>
-      <button type="button" className="news-primary" disabled={!ok} onClick={() => onSave({ shape, label: label.trim() })}>
+      <button type="button" className="news-primary stamp-sheet__go" disabled={!ok} onClick={() => onSave({ label: label.trim() })}>
         {current ? '도장 다시 찍기' : '도장 찍기'}
       </button>
-      {current && <button type="button" className="art__textbtn" onClick={() => onSave(null)}>내 도장 지우기</button>}
+      {current && <button type="button" className="art__textbtn stamp-sheet__remove" onClick={() => onSave(null)}>내 도장 지우기</button>}
     </Sheet>
   );
 }
@@ -346,13 +562,13 @@ export function StampSheet({ current, onClose, onSave }: {
 
 export type DraftInput = { memo: string; body: string; fiveW?: FiveW; photo?: PreparedPhoto };
 
-export function DraftArticle({ iso, roomId, me, author, dplus, partnerName, canPublish, sending, failed, onPublish, onClose, editing }: {
+export function DraftArticle({ iso, roomId, me, partnerName, canPublish, sending, failed, onPublish, onClose, editing }: {
   iso: string;
   roomId: string;
   me: string;
-  /** 날짜줄 오른쪽 끝: 내 닉네임 */
-  author: string;
-  dplus: number;
+  /** (예전 바이라인용, 지금은 쓰지 않는다) */
+  author?: string;
+  dplus?: number;
   /** 육하원칙 '누구랑' 미리 채우기 */
   partnerName?: string;
   /** 오늘 이후 날짜면 false — 써서 저장만 하고 발행은 그날부터 */
@@ -406,9 +622,7 @@ export function DraftArticle({ iso, roomId, me, author, dplus, partnerName, canP
 
   return (
     <article ref={rootRef} className="art art--draft" aria-label={editing ? '기사 글 고치기' : '새 기사 글 쓰기'}>
-      <div className="art__top"><span className="art__heart is-ghost" aria-hidden="true"><HeartGlyph filled={false} /></span></div>
-      <Byline no={editing?.no ?? '—'} dplus={dplus} />
-      <Dateline iso={iso} author={author} />
+      <Dateline iso={iso} no={editing?.no ?? '—'} />
       <label className="sr-only" htmlFor={`draft-memo-${iso}`}>기사 제목 (최대 {LIMITS.memo}자)</label>
       <AutoTitle id={`draft-memo-${iso}`} value={d.memo} onChange={(memo) => set({ memo })} />
       <p className="art__count art__count--title" aria-hidden="true">{countChars(d.memo)}/{LIMITS.memo}</p>

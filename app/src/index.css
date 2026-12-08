@@ -105,6 +105,7 @@
   --color-photo-empty: #e6e7e9; /* 사진을 넣지 않았을 때의 연한 회색 칸 */
   --color-pill-pink: #f6d3dc; /* 닉네임 알약 — 여자 */
   --color-pill-blue: #cfe0f3; /* 닉네임 알약 — 남자 */
+  --color-postmark: #7a2222; /* 우편 소인 도장 · 날짜줄 No. · 찜한 하트 — 와인색 잉크 (2026-12-08) */
   /* 옛 이름 — 신문 규칙(보조 글자·선도 ink)에 맞춰 같은 값으로 묶어 둔다. 스티커 다이어리 장식만 pink·white·photo-border를 쓴다 */
   --color-ink-muted: #1f2023;
   --color-partner: #1f2023;
