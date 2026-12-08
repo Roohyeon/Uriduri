@@ -14,7 +14,7 @@ import './DiaryScreen.css';
  * - 7칸 달력, 요일 시작은 설정의 한 주 시작 요일. 요일은 영어 대문자(화면 읽기는 한국어)
  * - 기사 글이 있는 날: 그날 가장 먼저 발행한 사진 썸네일, 여러 편이면 오른쪽 위 개수. 저장만 한 날은 작은 점
  * - 오늘은 테두리, 오늘 이후는 흐리게. 날짜를 누르면 그날 일기면
- * - ‹ › 또는 좌우로 밀기로 달 넘기기. [오늘]로 이번 달. 사귄 날보다 앞선 달로는 가지 않는다
+ * - ‹ › 단추로 달 넘기기. 좌우로 밀면 달이 아니라 하단 메뉴 탭으로: ← 밀면 홈 (2026-12-07). [오늘]로 이번 달. 사귄 날보다 앞선 달로는 가지 않는다
  * - 공책 아이콘(오늘 옆) → 스티커 다이어리
  */
 
@@ -57,8 +57,8 @@ export function CalendarScreen({ session, board, nav }: { session: Session; boar
     if (t === 'today') openToday(nav);
   };
   const root = useRef<HTMLDivElement>(null);
-  // 가운데서 밀면 달 넘기기, 오른쪽 끝에서 왼쪽으로 밀면 하단 메뉴 다음 칸(홈) (2026-12-03)
-  useSwipe(root, { onLeft: () => go(1), onRight: () => go(-1), onEdgeLeft: () => tab('home') });
+  // 밀면 달이 아니라 화면 전체가 하단 메뉴 다음 칸(홈)으로 (2026-12-07). 캘린더가 첫 칸이라 → 밀기는 없다
+  useSwipe(root, { onLeft: () => tab('home') });
 
   return (
     <div ref={root} className="diary dcal">

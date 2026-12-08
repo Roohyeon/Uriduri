@@ -4,8 +4,7 @@ import { todayIso } from '../lib/dates';
 import { weekDays } from '../lib/news';
 import { getWeekStart } from '../lib/weekStartPref';
 import { backend, type Member, type ReceiptRec } from '../services';
-import { Sheet } from '../components/ui';
-import { DraftArticle, NewsArticle, type DraftInput } from '../components/diary/DayArticle';
+import { DeleteSheet, DraftArticle, NewsArticle, type DraftInput } from '../components/diary/DayArticle';
 import { DiaryMasthead } from './diaryShared';
 import type { Nav } from '../App';
 import './DiaryScreen.css';
@@ -105,16 +104,7 @@ export function DetailScreen({ receipt, rec, me, meName, partner, editing, nav, 
         )}
       </div>
 
-      {confirmDelete && (
-        <Sheet title="이 기사 글을 지울까요?" onClose={() => setConfirmDelete(false)}>
-          <p className="ddetail__note">사진과 반응도 함께 지워지고 되돌릴 수 없어요.</p>
-          <button type="button" className="news-primary" onClick={() => setConfirmDelete(false)}>그대로 두기</button>
-          {deleteErr && <p className="art__err" role="alert">지우지 못했어요. 다시 시도해 주세요.</p>}
-          <button type="button" className="art__textbtn ddetail__danger" disabled={deleting} aria-busy={deleting} onClick={remove}>
-            {deleting ? '지우는 중…' : '지우기'}
-          </button>
-        </Sheet>
-      )}
+      {confirmDelete && <DeleteSheet deleting={deleting} failed={deleteErr} onKeep={() => setConfirmDelete(false)} onDelete={() => void remove()} />}
     </div>
   );
 }
