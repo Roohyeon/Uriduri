@@ -118,6 +118,14 @@ function SendGlyph() {
     </svg>
   );
 }
+function ClearGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+      <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function WarnGlyph() {
   return (
     <svg className="art__reply-warn" width="18" height="18" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
@@ -465,6 +473,24 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
   const errId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const replyPress = useLongPress(!mine && !!reply, () => setMenuOpen(true));
+  const formRef = useRef<HTMLDivElement>(null);
+  // 고치는 중에 답글 칸 바깥 아무 데나 누르면 그대로 둔다 (2026-12-09 사용자 요청, 예전 '그대로 두기' 단추).
+  // 그 누름은 닫기로만 쓰고, 뒤에 생기는 클릭(빈 곳이면 새 기사 글 틀 열기 등)은 막는다
+  useEffect(() => {
+    if (!editing) return;
+    const onDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && formRef.current?.contains(e.target)) return;
+      if (e.target instanceof Element && e.target.closest('.art-menu, [role="dialog"]')) return;
+      setEditing(false);
+      setFailed(false);
+      setDraft(reply?.text ?? '');
+      const swallow = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation(); };
+      document.addEventListener('click', swallow, { capture: true, once: true });
+      window.setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 400);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [editing, reply?.text]);
   useEffect(() => { if (!editing && !open) setDraft(reply?.text ?? ''); }, [reply?.text, editing, open]);
   // 이미 단 답글이 있으면 말풍선은 고치기를 연다
   useEffect(() => { if (open && reply) { setEditing(true); setOpen(false); } }, [open, reply, setOpen]);
@@ -500,7 +526,7 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
   return (
     <section className="art__react" aria-label="반응">
       {showForm ? (
-        <div className={`art__reply-form${failed ? ' is-failed' : ''}`}>
+        <div ref={formRef} className={`art__reply-form${failed ? ' is-failed' : ''}${editing ? ' is-editing' : ''}`}>
           <div className="art__reply-row">
             <span className="art__reply-pill"><NickPill name={self?.nickname ?? '나'} gender={self?.gender} /></span>
             <div className="art__reply-field">
@@ -514,6 +540,16 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
                 describedBy={failed ? errId : undefined}
                 autoFocus={open || editing}
               />
+              {editing && draft && (
+                <button
+                  type="button"
+                  className="art__reply-clear"
+                  aria-label="적은 내용 지우기"
+                  onClick={() => { setDraft(''); formRef.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus(); }}
+                >
+                  <ClearGlyph />
+                </button>
+              )}
               {failed && (
                 <>
                   <WarnGlyph />
@@ -536,8 +572,6 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
             </div>
           </div>
           <div className="art__reply-bar">
-            {editing && reply && <button type="button" className="art__textbtn" onClick={() => void saveReply('')} disabled={saving}>지우기</button>}
-            {editing && <button type="button" className="art__textbtn" onClick={() => { setEditing(false); setFailed(false); }}>그대로 두기</button>}
             <span className="art__count" aria-hidden="true">{countChars(draft)}/{LIMITS.reply}</span>
           </div>
         </div>

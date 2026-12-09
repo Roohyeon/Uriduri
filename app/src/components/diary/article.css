@@ -129,6 +129,15 @@ div.art__photo { cursor: default; }
 /* 답글을 남기지 못하면: 글 대신 답글 아래 빨간 선 · 오른쪽 끝 ! · 보내기가 두 번 흔들린다 (2026-12-09) */
 .art__reply-form.is-failed .art__reply-input { padding-right: 26px; border-bottom: 1px solid var(--color-seal-ink); }
 .art__reply-warn { position: absolute; top: 13px; right: 0; color: var(--color-seal-ink); pointer-events: none; }
+/* 고치는 중: 칸 오른쪽 끝 X로 적은 내용 지우기 (2026-12-09 사용자 요청, 예전 '지우기' 단추). 실패 표시 !는 X 왼쪽으로 */
+.art__reply-form.is-editing .art__reply-input { padding-right: 34px; }
+.art__reply-form.is-editing.is-failed .art__reply-input { padding-right: 56px; }
+.art__reply-form.is-editing .art__reply-warn { right: 34px; }
+.art__reply-clear {
+  position: absolute; top: 0; right: -6px; display: grid; place-items: center;
+  width: var(--touch-min); height: var(--touch-min); color: var(--color-ink); opacity: 0.55; background: none; border: 0; cursor: pointer;
+}
+.art__reply-clear:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -6px; opacity: 1; }
 .art__send.is-shaking { animation: reply-shake 480ms ease-in-out 300ms 2; }
 @keyframes reply-shake {
   0%, 100% { transform: translateX(0); }
