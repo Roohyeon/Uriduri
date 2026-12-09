@@ -242,7 +242,8 @@ span.art__stamp { cursor: default; }
 .art-menu { position: fixed; inset: 0; z-index: 50; }
 .art-menu__scrim { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgb(31 32 35 / 0.32); cursor: pointer; }
 .art-menu__panel {
-  position: absolute; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom));
+  /* 화면 가운데 (2026-12-09 사용자 요청, 예전에는 아래에서 올라왔다) */
+  position: absolute; left: 12px; right: 12px; top: 50%; transform: translateY(-50%);
   max-width: calc(var(--app-max, 390px) - 24px); margin: 0 auto; overflow: hidden;
   background: var(--color-paper); border: var(--line-solid); border-radius: 12px;
   box-shadow: 0 10px 30px -12px rgb(31 32 35 / 0.35);
@@ -255,7 +256,7 @@ span.art__stamp { cursor: default; }
 }
 .art-menu__item:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -4px; }
 .art-menu__item--danger { color: var(--color-seal-ink); border-top: 1px solid #dccfc0; }
-@keyframes art-menu-up { from { opacity: 0; transform: translateY(12px); } }
+@keyframes art-menu-up { from { opacity: 0; transform: translateY(-50%) scale(0.96); } }
 
 /* 지우기 시트: 알약 두 개를 가로로 (그대로 두기 · 빨간 지우기). 실패 안내 자리는 늘 33px 잡아 둔다 */
 .del-sheet__note { margin: 8px 0 14px; font-size: var(--text-label); }

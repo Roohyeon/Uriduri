@@ -256,41 +256,7 @@ export function NewsArticle({ r, me, self, partner, printing, canPick, onChanged
 
   // ── 꾹 누르기 (내 기사 글만, 0.5초) → 수정하기 · 삭제하기 ──
   const hasMenu = mine && !!(onEdit || onDelete);
-  const pressTimer = useRef<number>();
-  const pressStart = useRef<{ x: number; y: number }>();
-  const pressEnd = () => window.clearTimeout(pressTimer.current);
-  useEffect(() => pressEnd, []);
-  const pressHandlers = hasMenu
-    ? {
-        tabIndex: 0,
-        'aria-haspopup': 'menu' as const,
-        onPointerDown: (e: ReactPointerEvent) => {
-          if (e.target instanceof Element && e.target.closest(NO_PRESS)) return;
-          pressEnd();
-          pressStart.current = { x: e.clientX, y: e.clientY };
-          pressTimer.current = window.setTimeout(() => setMenuOpen(true), LONG_PRESS_MS);
-        },
-        // 손가락이 움직이면(스크롤·밀기) 꾹 누르기가 아니다
-        onPointerMove: (e: ReactPointerEvent) => {
-          const s = pressStart.current;
-          if (s && Math.abs(e.clientX - s.x) + Math.abs(e.clientY - s.y) > 8) pressEnd();
-        },
-        onPointerUp: pressEnd,
-        onPointerLeave: pressEnd,
-        onPointerCancel: pressEnd,
-        onContextMenu: (e: ReactMouseEvent) => {
-          if (e.target instanceof Element && e.target.closest(NO_PRESS)) return;
-          e.preventDefault();
-          pressEnd();
-          setMenuOpen(true);
-        },
-        // 키보드: 기사 글에 머문 채 Enter · 메뉴 키 · Shift+F10
-        onKeyDown: (e: ReactKeyboardEvent) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); setMenuOpen(true); }
-        },
-      }
-    : {};
+  const pressHandlers = useLongPress(hasMenu, () => setMenuOpen(true));
 
   const Title = big ? 'h1' : 'h2';
   const body = (
@@ -360,8 +326,46 @@ export function NewsArticle({ r, me, self, partner, printing, canPick, onChanged
   );
 }
 
-/** 꾹 누르기 메뉴: 아래에서 올라오는 판 하나에 수정하기 · 삭제하기 (기획서 6-1, 2026-12-08) */
-function ArticleMenu({ onClose, onEdit, onDelete }: { onClose: () => void; onEdit?: () => void; onDelete?: () => void }) {
+/** 꾹 누르기 (0.5초) · 오른쪽 클릭 · 키보드(Enter·메뉴 키·Shift+F10)로 메뉴 열기. 기사 글과 내 답글에 쓴다 */
+function useLongPress(enabled: boolean, onOpen: () => void) {
+  const pressTimer = useRef<number>();
+  const pressStart = useRef<{ x: number; y: number }>();
+  const pressEnd = () => window.clearTimeout(pressTimer.current);
+  useEffect(() => pressEnd, []);
+  if (!enabled) return {};
+  return {
+    tabIndex: 0,
+    'aria-haspopup': 'menu' as const,
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.target instanceof Element && e.target.closest(NO_PRESS)) return;
+      pressEnd();
+      pressStart.current = { x: e.clientX, y: e.clientY };
+      pressTimer.current = window.setTimeout(onOpen, LONG_PRESS_MS);
+    },
+    // 손가락이 움직이면(스크롤·밀기) 꾹 누르기가 아니다
+    onPointerMove: (e: ReactPointerEvent) => {
+      const st = pressStart.current;
+      if (st && Math.abs(e.clientX - st.x) + Math.abs(e.clientY - st.y) > 8) pressEnd();
+    },
+    onPointerUp: pressEnd,
+    onPointerLeave: pressEnd,
+    onPointerCancel: pressEnd,
+    onContextMenu: (e: ReactMouseEvent) => {
+      if (e.target instanceof Element && e.target.closest(NO_PRESS)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pressEnd();
+      onOpen();
+    },
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); onOpen(); }
+    },
+  };
+}
+
+/** 꾹 누르기 메뉴: 화면 가운데 판 하나에 수정하기 · 삭제하기 (기획서 6-1, 2026-12-09 아래 → 가운데) */
+function ArticleMenu({ onClose, onEdit, onDelete, label = '기사 글 메뉴' }: { onClose: () => void; onEdit?: () => void; onDelete?: () => void; label?: string }) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -384,7 +388,7 @@ function ArticleMenu({ onClose, onEdit, onDelete }: { onClose: () => void; onEdi
   return createPortal(
     <div className="art-menu">
       <button type="button" className="art-menu__scrim" aria-label="메뉴 닫기" tabIndex={-1} onClick={onClose} />
-      <div ref={panel} className="art-menu__panel" role="menu" aria-label="기사 글 메뉴">
+      <div ref={panel} className="art-menu__panel" role="menu" aria-label={label}>
         {onEdit && <button type="button" role="menuitem" className="art-menu__item" onClick={onEdit}>수정하기</button>}
         {onDelete && <button type="button" role="menuitem" className="art-menu__item art-menu__item--danger" onClick={onDelete}>삭제하기</button>}
       </div>
@@ -459,6 +463,8 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const errId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const replyPress = useLongPress(!mine && !!reply, () => setMenuOpen(true));
   useEffect(() => { if (!editing && !open) setDraft(reply?.text ?? ''); }, [reply?.text, editing, open]);
   // 이미 단 답글이 있으면 말풍선은 고치기를 연다
   useEffect(() => { if (open && reply) { setEditing(true); setOpen(false); } }, [open, reply, setOpen]);
@@ -537,11 +543,18 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
         </div>
       ) : (
         reply && (
-          <div className="art__reply-wrap">
+          <div className="art__reply-wrap art--pressable" aria-label="내 답글. 꾹 누르면 수정·삭제" {...replyPress}>
             <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} at={reply.at} />
-            <button type="button" className="art__textbtn" onClick={() => setEditing(true)}>고치기</button>
           </div>
         )
+      )}
+      {menuOpen && (
+        <ArticleMenu
+          label="답글 메뉴"
+          onClose={() => setMenuOpen(false)}
+          onEdit={() => { setMenuOpen(false); setEditing(true); }}
+          onDelete={() => { setMenuOpen(false); void saveReply(''); }}
+        />
       )}
     </section>
   );
