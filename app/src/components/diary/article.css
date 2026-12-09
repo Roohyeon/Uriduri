@@ -40,9 +40,15 @@ button.art__byline { cursor: pointer; }
 .art__title-input::placeholder { font-weight: 400; color: var(--color-ink); opacity: 0.55; }
 .art__count { font-family: var(--font-serif); font-size: var(--text-meta); font-variant-numeric: tabular-nums; }
 .art__count--title { margin: 2px 0 0; text-align: right; }
+/* 쓰는 중 제목 줄: 사진 아래, 실선. 글자 수는 줄 안 오른쪽 끝 */
+.art__titlerow--draft { display: block; }
+.art__titlerow--draft .art__title-input { margin: 0; padding-right: 44px; border-bottom: 0; }
+.art__titlerow--draft .art__count--title { position: absolute; right: 0; bottom: 12px; margin: 0; line-height: 1; pointer-events: none; }
 
 /* 대표 사진: 날짜줄 바로 아래, 4:3 (2026-12-08) */
-.art__hero { margin: 14px 0 0; }
+.art__hero { position: relative; margin: 14px 0 0; padding: 8px; }
+/* 연필 선 테두리: 사진 둘레를 손으로 그은 듯이 */
+.art__pencil { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); overflow: visible; pointer-events: none; }
 /* 사진 설명 줄: 다시 16px 여백 안으로 */
 .art__cap { margin: 0; padding: 6px 16px 0; font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.04em; }
 .art__photo { display: block; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; }
@@ -57,8 +63,14 @@ div.art__photo { cursor: default; }
 .art__pick-photo[aria-busy='true'] { opacity: 0.6; }
 
 /* 내용: Gaegu 19px 손글씨 */
-.art__body { margin: 14px 0 0; font-family: var(--font-diary); font-size: var(--text-diary); line-height: 1.4; white-space: pre-wrap; }
-.art__body-input { display: block; width: 100%; min-height: 3em; padding: 0; resize: none; overflow: hidden; background: transparent; border: 0; }
+/* 내용: 고운돋움 16px (캔버스 2026-12-09, 예전 Gaegu 19px) */
+.art__body { margin: 14px 0 0; font-family: var(--font-note); font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+/* 쓰는 중 내용 칸: 옅은 테두리 상자 안에 20px 여백 */
+.art .art__body-input {
+  display: block; width: 100%; min-height: 160px; padding: 20px; resize: none; overflow: hidden;
+  font-family: var(--font-note); background: transparent; border: 0; outline: 1px solid rgb(20 20 19 / 0.09);
+}
+.art .art__body-input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 .art__body-input::placeholder { color: var(--color-ink); opacity: 0.6; }
 .art__content-foot { display: flex; justify-content: flex-end; }
 .art__fivew-btn {
@@ -83,7 +95,14 @@ div.art__photo { cursor: default; }
 @keyframes fivew-open { from { opacity: 0; transform: translateY(-4px); } }
 
 /* 쓰는 중 아래: 발행(주 행동) 가운데 */
-.art__bar { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 16px; }
+.art__bar { display: flex; gap: 8px; margin-top: 16px; }
+.art__bar-btn { flex: 1; min-width: 0; padding: 0 12px; }
+.art__bar-btn--line {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-min);
+  font-size: 15px; font-weight: 600; cursor: pointer;
+  color: var(--color-ink); background: transparent; border: var(--line-solid); border-radius: var(--radius-full);
+}
+.art__bar-btn--line:disabled { opacity: 0.35; cursor: not-allowed; }
 .art__err { margin: 8px 0 0; font-size: var(--text-label); color: var(--color-seal-ink); }
 
 /* 반응 칸: 기사 글과 점선으로 나눈다 */

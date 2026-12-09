@@ -128,6 +128,29 @@ function WarnGlyph() {
   );
 }
 
+/** 사진 둘레의 연필 선 테두리 (캔버스 2026-12-08) */
+function PencilFrame() {
+  const id = `pf${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <svg className="art__pencil" aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <defs>
+        <filter id={id} x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={3} result="wobble" />
+          <feDisplacementMap in="SourceGraphic" in2="wobble" scale={0.45} xChannelSelector="R" yChannelSelector="G" result="moved" />
+          <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves={1} seed={8} result="grain" />
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.8 1.35" result="grainAlpha" />
+          <feComposite in="moved" in2="grainAlpha" operator="in" />
+        </filter>
+      </defs>
+      <g filter={`url(#${id})`} fill="none" stroke="#3b3c40" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M1.2 2.4 C 22 1.1, 48 2.9, 74 1.6 S 96 2.2, 98.7 1.3 C 98.1 24, 99.2 52, 98.4 76 S 98.9 95, 98.6 98.8 C 76 98.1, 51 99.3, 26 98.4 S 6 98.9, 1.5 98.5 C 2.1 75, 0.8 49, 1.7 24 S 1 6, 1.2 2.4 Z" strokeWidth="1.1" opacity="0.9" vectorEffect="non-scaling-stroke" />
+        <path d="M-0.8 1.9 C 28 3.1, 63 0.6, 100.6 2.6 M 99.4 -0.6 C 98.4 33, 100 67, 98 100.8 M 101 99.2 C 70 98.6, 33 100, -0.6 98.9 M 0.9 101 C 1.6 66, 0.2 34, 2 -0.4" strokeWidth="0.8" opacity="0.5" vectorEffect="non-scaling-stroke" />
+        <path d="M3 3.4 C 36 2.4, 70 3.6, 96.8 2.9 M 97.6 5 C 97.3 40, 98.2 72, 97.4 96.4" strokeWidth="0.6" opacity="0.3" vectorEffect="non-scaling-stroke" />
+      </g>
+    </svg>
+  );
+}
+
 /* ───────── 우편 소인 도장 (기획서 6-3, 2026-12-08) ───────── */
 
 const EN_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -274,6 +297,7 @@ export function NewsArticle({ r, me, self, partner, printing, canPick, onChanged
     <article className={`art${hasMenu ? ' art--pressable' : ''}`} aria-label={`${r.author}의 기사 글 No.${r.no}`} {...pressHandlers}>
       <Dateline iso={r.date} no={r.no} />
       <figure className="art__hero">
+        <PencilFrame />
         <div className="art__photo">{r.photo.src ? <img src={r.photo.src} alt={r.photo.label} draggable={false} /> : <span className="art__noimg" role="img" aria-label={r.photo.label} />}</div>
       </figure>
       <div className="art__titlerow">
@@ -623,12 +647,10 @@ export function DraftArticle({ iso, roomId, me, partnerName, canPublish, sending
   return (
     <article ref={rootRef} className="art art--draft" aria-label={editing ? '기사 글 고치기' : '새 기사 글 쓰기'}>
       <Dateline iso={iso} no={editing?.no ?? '—'} />
-      <label className="sr-only" htmlFor={`draft-memo-${iso}`}>기사 제목 (최대 {LIMITS.memo}자)</label>
-      <AutoTitle id={`draft-memo-${iso}`} value={d.memo} onChange={(memo) => set({ memo })} />
-      <p className="art__count art__count--title" aria-hidden="true">{countChars(d.memo)}/{LIMITS.memo}</p>
 
       <input ref={fileRef} type="file" accept="image/*,.heic,.heif" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPick} />
       <figure className="art__hero">
+        <PencilFrame />
         <button
           type="button"
           className="art__pick-photo"
@@ -642,6 +664,12 @@ export function DraftArticle({ iso, roomId, me, partnerName, canPublish, sending
       </figure>
       {photoErr && <p className="art__err" role="alert">이 사진은 열 수 없어요. 다른 사진을 골라 주세요.</p>}
 
+      <div className="art__titlerow art__titlerow--draft">
+        <label className="sr-only" htmlFor={`draft-memo-${iso}`}>기사 제목 (최대 {LIMITS.memo}자)</label>
+        <AutoTitle id={`draft-memo-${iso}`} value={d.memo} onChange={(memo) => set({ memo })} />
+        <p className="art__count art__count--title" aria-hidden="true">{countChars(d.memo)}/{LIMITS.memo}</p>
+      </div>
+
       <ContentField
         iso={iso}
         partnerName={partnerName}
@@ -654,11 +682,12 @@ export function DraftArticle({ iso, roomId, me, partnerName, canPublish, sending
           {failed === 'alone' ? '상대가 방에 들어오면 발행할 수 있어요. 쓴 내용은 그대로 남아요.' : '발행하지 못했어요. 쓴 내용은 그대로 있어요. 다시 눌러 주세요.'}
         </p>
       )}
+      {/* 발행 · 닫기 알약 두 개를 나란히 (캔버스 2026-12-08) */}
       <div className="art__bar">
-        <button type="button" className="news-primary" disabled={!ready} aria-busy={sending} onClick={publish}>
+        <button type="button" className="news-primary art__bar-btn" disabled={!ready} aria-busy={sending} onClick={publish}>
           {sending ? (editing ? '저장하는 중…' : '발행하는 중…') : editing ? '고친 내용 저장' : canPublish ? '발행' : '발행은 그날부터'}
         </button>
-        <button type="button" className="art__textbtn" onClick={onClose} disabled={sending}>{editing ? '그대로 두기' : '닫기'}</button>
+        <button type="button" className="art__bar-btn art__bar-btn--line" onClick={onClose} disabled={sending}>{editing ? '그대로 두기' : '닫기'}</button>
       </div>
     </article>
   );
@@ -680,7 +709,7 @@ function AutoTitle({ id, value, onChange }: { id: string; value: string; onChang
       rows={1}
       className="art__title art__title-input"
       autoComplete="off"
-      placeholder="기사 제목 한 줄"
+      placeholder="기사 제목"
       value={value}
       onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
       onChange={(e) => onChange(clip(e.target.value.replace(/\n/g, ' '), LIMITS.memo))}

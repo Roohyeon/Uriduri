@@ -78,6 +78,13 @@
 
 
 /* ── 일기면 (/diary/날짜) ── */
+/* 머리: 'Dear Diary' Playfair 34px 500 + 굵은 선(3px)·보통 선(1px) (캔버스 2026-12-09) */
+.dday__head { flex: none; padding-top: 12px; }
+.dday__masthead {
+  margin: 0; padding: 6px 0 4px; font-family: var(--font-display); font-size: 34px; font-weight: 500;
+  line-height: 1.1; letter-spacing: 1.5px; text-align: center;
+}
+.dday__rules { height: 2px; border-top: 3px solid var(--color-ink); border-bottom: 1px solid var(--color-ink); }
 .dday__index {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -91,7 +98,7 @@
   min-height: var(--touch-min);
   color: var(--color-ink-muted);
 }
-.dday__indexbtn + .dday__indexbtn { border-left: 1px solid var(--color-photo-border); }
+.dday__indexbtn + .dday__indexbtn { border-left: 1px solid #dccfc0; }
 .dday__indexbtn[aria-current='page'] {
   font-weight: 700;
   color: var(--color-ink);
@@ -99,8 +106,8 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
-/* 제호 아래 목차 줄처럼 한 단계 작게 (2026-12-05). 누르는 높이는 44px 그대로 */
-.dday__indexname { font-size: 9px; letter-spacing: 0.08em; }
+/* 요일 이름만 12px (캔버스 2026-12-09, 날짜 숫자는 뺐다). 누르는 높이는 44px 그대로 */
+.dday__indexname { font-size: 12px; letter-spacing: 0.08em; line-height: 1.6; }
 .dday__indexnum { font-size: 12px; }
 
 .dday__scroll {

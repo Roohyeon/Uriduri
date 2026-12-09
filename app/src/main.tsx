@@ -9,7 +9,9 @@ import '@fontsource/noto-serif-kr/400.css';
 import '@fontsource/noto-serif-kr/600.css';
 import '@fontsource/noto-serif-kr/700.css';
 import '@fontsource/gaegu/400.css';
+import '@fontsource/playfair-display/500.css'; // 일기면 'Dear Diary' (2026-12-09)
 import '@fontsource/playfair-display/700.css';
+import '@fontsource/gowun-dodum/400.css'; // 기사 글 내용 (2026-12-09)
 import './index.css';
 import App from './App';
 
