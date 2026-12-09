@@ -7,7 +7,7 @@ import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
 import { backend, BackendError } from '../services';
 import { DeleteSheet, DraftArticle, NewsArticle, type DraftInput } from '../components/diary/DayArticle';
-import { BottomNav, NewsHeader, weekdayOf, type PaperTab } from '../components/paper';
+import { BottomNav, weekdayOf, type PaperTab } from '../components/paper';
 import { draftRequested, longLabel, useEntriesByDate } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
 import type { Receipt } from '../data';
@@ -15,7 +15,7 @@ import './DiaryScreen.css';
 
 /*
  * 일기면 — 하루 = 신문 한 면 (기획서 5장·6-1, 2026-12-03), 주소 /diary/2026-12-02
- * - 머리: 신문 제호(The UriDuri Times · 이중선 · 제N호 발행 줄) → 요일 색인(지금 날은 굵은 밑줄) (2026-12-05)
+ * - 머리: 'Dear Diary' + 이중선 → 요일 색인(요일 이름만, 지금 날은 굵은 밑줄) (2026-12-09 캔버스)
  * - 그날의 기사 글(NewsArticle)이 쓴 순서대로. 기사 사이는 점선 절취선
  * - 빈 곳이나 하단 쓰기를 누르면 그 자리에 빈 기사 글 틀(DraftArticle). 발행하면 프린터에서 밀려 나온다
  * - 일기면은 꾸미지 않는다 (꾸미기는 스티커 다이어리에서만)
@@ -25,8 +25,6 @@ import './DiaryScreen.css';
 
 /** 이 안을 누르면 글쓰기를 열지 않는다 */
 const INTERACTIVE = 'button, a, input, textarea, select, label, [role="button"], .art';
-const EN_DAY = { SUN: 'SUNDAY', MON: 'MONDAY', TUE: 'TUESDAY', WED: 'WEDNESDAY', THU: 'THURSDAY', FRI: 'FRIDAY', SAT: 'SATURDAY' } as const;
-const EN_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const PRINT_MS = 2600; // .anim-unroll 2200ms + 잠깐 머무름
 
 export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
@@ -168,7 +166,6 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
     if (t === 'today' && iso !== today) slideTo(iso < today ? 'next' : 'prev', () => nav({ name: 'diaryDay', date: today }, { replace: true }));
   };
 
-  const wd = weekdayOf(iso);
   const [, mm, dd] = iso.split('-').map(Number);
   const loading = board.status === 'loading' && !board.records.length;
 
@@ -180,12 +177,11 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
 
   return (
     <div ref={rootRef} className={`diary dday${drafting ? ' is-writing' : ''}`}>
-      {/* 머리: 신문 제호 (2026-12-05 사용자 요청 — 'Diary / 우리 일기' 면 제목 대신 홈과 같은 제호로 신문임이 바로 보이게) */}
-      <NewsHeader
-        names={[session.profile?.nickname ?? '', ...(partner ? [partner.nickname] : [])]}
-        dplus={dday(room.anniversary, iso)}
-        back={<button type="button" className="dmast__back" onClick={() => slideTo('prev', () => nav({ name: 'calendar' }))}>‹ 캘린더</button>}
-      />
+      {/* 머리: 'Dear Diary' + 굵은 선·보통 선 (캔버스 2026-12-09). 신문 제호는 홈 1면에만 */}
+      <header className="dday__head">
+        <h1 className="dday__masthead">Dear Diary</h1>
+        <div className="dday__rules" aria-hidden="true" />
+      </header>
 
       <nav className="dday__index" aria-label="요일">
         {days.map((d) => (
@@ -198,16 +194,12 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
             onClick={() => pickDay(d)}
           >
             <span className="dday__indexname">{weekdayOf(d)}</span>
-            <span className="dday__indexnum">{Number(d.slice(8))}</span>
           </button>
         ))}
       </nav>
 
       <div className="dday__scroll" onClick={onPageTap}>
         <div className="dday__article" aria-label={longLabel(iso)}>
-          <p className="dday__dateline">
-            {EN_DAY[wd]} · {EN_MON[mm - 1]} {dd}{iso === today ? ' · 오늘' : ''}
-          </p>
           {loading ? (
             <p className="dday__empty" aria-busy="true">일기면을 불러오고 있어요</p>
           ) : (

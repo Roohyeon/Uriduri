@@ -118,6 +118,7 @@
   /* 글꼴 (모두 SIL OFL 1.1, @fontsource로 앱에 포함 — main.tsx) */
   --font-serif: 'Noto Serif KR', 'Apple SD Gothic Neo', 'Malgun Gothic', serif; /* 본문·제목·숫자(tabular-nums) 400/600/700 */
   --font-diary: 'Gaegu', 'Noto Serif KR', cursive; /* 손글씨: 일기 내용, 강조 문구 */
+  --font-note: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; /* 기사 글 내용 16px (2026-12-09 캔버스) */
   --font-masthead: 'Playfair Display', 'Noto Serif KR', serif; /* 영문 제호 한 곳에만 700 (2026-12-03 대표 결정: 원래 글꼴 유지) */
   --font-display: 'Playfair Display', 'Noto Serif KR', serif; /* 스티커 다이어리 장식 글자 전용 (신문 지면에는 쓰지 않는다) */
 
