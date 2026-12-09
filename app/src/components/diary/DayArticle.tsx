@@ -352,13 +352,10 @@ export function NewsArticle({ r, me, self, partner, printing, canPick, onChanged
     </article>
   );
   if (!printing) return body;
-  // 프린터에서 "밀고 → 멈춤"을 되풀이하며 밀려 나온다 (index.css .printer / .anim-unroll)
+  // 발행 직후: 기사 글이 위에서 "밀고 → 멈춤"을 되풀이하며 밀려 내려온다. 프린터 막대·흰 종이는 없다 (캔버스 2026-12-09)
   return (
     <div className="dart-print">
-      <div aria-hidden="true" className="printer dart-print__holder"><div className="paper-roll absolute inset-0" /></div>
-      <div className="dart-print__mouth">
-        <div className="anim-unroll dart-print__paper">{body}</div>
-      </div>
+      <div className="anim-unroll">{body}</div>
     </div>
   );
 }

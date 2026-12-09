@@ -169,20 +169,18 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 /* 기사 사이 절취선: 점선만, 위아래 32px. 가위 기호는 넣지 않는다 (design.md 규칙 11) */
 .dart-cut { margin: 32px 0; border-top: var(--line-dashed); }
 
-/* 발행: 영수증을 열 때와 같은 프린터 (index.css .printer · .paper-roll · .anim-unroll) */
-.dart-print { position: relative; padding-top: 4px; }
-.dart-print__holder { position: relative; z-index: 2; animation: printer-buzz 2200ms linear both, dart-holder-out 400ms ease-in 2200ms forwards; }
-.dart-print__mouth { position: relative; margin: -14px 13px 0; overflow: hidden; }
-.dart-print__paper { padding: 18px 10px 12px; background: var(--color-white); box-shadow: 0 8px 12px -6px rgb(31 32 35 / 0.18); }
-@keyframes dart-holder-out { to { opacity: 0; transform: translateY(-8px); } }
-@media (prefers-reduced-motion: reduce) {
-  .dart-print__holder { animation: none; opacity: 0; }
-}
+/* 발행 직후: 기사 글이 화면 양끝까지 열린 틈에서 밀려 내려온다 (캔버스 2026-12-09 — 프린터 막대·흰 종이 없음) */
+.dart-print { position: relative; margin: 0 -16px; padding: 0 16px; overflow: hidden; }
 
 /* 기사가 하나인 날: 사진 높이를 남는 높이에 맞춰 화면에 딱 맞춘다 — 높이는 DiaryDayScreen이 재서 --fit-photo-h로 준다.
 
 /* 쓰는 중에는 하단 메뉴가 숨으니, 메뉴 자리만큼 비워 둔 아래 여백을 없애 쪽번호 줄을 맨 아래로 내린다 (2026-11-24) */
 .dday.is-writing { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+/* 하단 메뉴는 화면에 고정하지 않는다: 쪽 끝(.dday__tail)에 붙어 글과 함께 스크롤된다 (2026-12-09 사용자 요청) */
+.dday { padding-bottom: 0; }
+.dday__tail { flex: none; }
+.dday__tail .paper-nav { padding: 16px 0 calc(var(--nav-bottom) + env(safe-area-inset-bottom)); }
+.dday.is-writing .dday__tail .dday__foot { margin-bottom: calc(6px + env(safe-area-inset-bottom)); }
 
 /* ── 캘린더 (/calendar) ── */
 .dcal__bar { display: flex; align-items: center; gap: 2px; min-height: 52px; }

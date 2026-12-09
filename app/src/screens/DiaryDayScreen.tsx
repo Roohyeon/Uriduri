@@ -171,7 +171,7 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
 
   const onPageTap = (e: MouseEvent<HTMLDivElement>) => {
     if (loading || drafting) return;
-    if (e.target instanceof Element && e.target.closest(INTERACTIVE)) return;
+    if (e.target instanceof Element && e.target.closest(`${INTERACTIVE}, .dday__tail`)) return;
     openDraft();
   };
 
@@ -269,16 +269,19 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
             </>
           )}
         </div>
+        {/* 쪽 끝: 날짜 넘기기 줄 + 하단 메뉴. 화면에 고정하지 않고 글 끝에 붙어 함께 올라온다 (2026-12-09 사용자 요청) */}
+        <div className="dday__tail">
+          <div className="dday__foot">
+            <button type="button" className="dday__footbtn" onClick={() => goDay(-1)} aria-label={`전날, ${longLabel(addDays(iso, -1))}`}>‹ {Number(addDays(iso, -1).slice(8))}일 {weekdayOf(addDays(iso, -1))}</button>
+            <span className="dday__footmid" aria-hidden="true">{mm}.{String(dd).padStart(2, '0')}</span>
+            <button type="button" className="dday__footbtn" onClick={() => goDay(1)} aria-label={`다음 날, ${longLabel(addDays(iso, 1))}`}>{Number(addDays(iso, 1).slice(8))}일 {weekdayOf(addDays(iso, 1))} ›</button>
+          </div>
+
+          {/* 일기면은 어느 날이든 '오늘의 기록' 칸이 선택된 채로 — 날짜를 넘겨도 메뉴 선택이 풀리지 않게 (2026-12-03 사용자 요청) */}
+          {!drafting && !editId && <BottomNav current="today" onNavigate={tab} fixed={false} />}
+        </div>
       </div>
 
-      <div className="dday__foot">
-        <button type="button" className="dday__footbtn" onClick={() => goDay(-1)} aria-label={`전날, ${longLabel(addDays(iso, -1))}`}>‹ {Number(addDays(iso, -1).slice(8))}일 {weekdayOf(addDays(iso, -1))}</button>
-        <span className="dday__footmid" aria-hidden="true">{mm}.{String(dd).padStart(2, '0')}</span>
-        <button type="button" className="dday__footbtn" onClick={() => goDay(1)} aria-label={`다음 날, ${longLabel(addDays(iso, 1))}`}>{Number(addDays(iso, 1).slice(8))}일 {weekdayOf(addDays(iso, 1))} ›</button>
-      </div>
-
-      {/* 일기면은 어느 날이든 '오늘의 기록' 칸이 선택된 채로 — 날짜를 넘겨도 메뉴 선택이 풀리지 않게 (2026-12-03 사용자 요청) */}
-      {!drafting && !editId && <BottomNav current="today" onNavigate={tab} />}
       {delId && <DeleteSheet deleting={deleting} failed={delFailed} onKeep={() => setDelId(undefined)} onDelete={() => void removeArticle()} />}
     </div>
   );
