@@ -107,7 +107,7 @@
   text-underline-offset: 3px;
 }
 /* 요일 이름만 12px (캔버스 2026-12-09, 날짜 숫자는 뺐다). 누르는 높이는 44px 그대로 */
-.dday__indexname { font-size: 12px; letter-spacing: 0.08em; line-height: 1.6; }
+.dday__indexname { font-size: 14px; /* 2026-12-09 사용자 요청, 예전 12px */ letter-spacing: 0.08em; line-height: 1.6; }
 .dday__indexnum { font-size: 12px; }
 
 .dday__scroll {

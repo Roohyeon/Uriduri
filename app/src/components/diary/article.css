@@ -109,7 +109,7 @@ div.art__photo { cursor: default; }
 .art__react { margin-top: 14px; padding-top: 10px; border-top: var(--line-dashed); animation: react-open 300ms ease-out; }
 .art__react-empty { margin: 0; font-size: var(--text-label); }
 /* 답글 (2026-12-09): 알약 없이 닉네임 글자에 알약 색 + 시간, 다음 줄에 답글 */
-.art__reply { margin: 0; font-size: var(--text-body); line-height: 1.6; }
+.art__reply { margin: 0; font-size: 14px; /* 2026-12-09 사용자 요청 */ line-height: 1.6; }
 .art__reply-head { display: flex; align-items: baseline; gap: 6px; font-size: var(--text-label); }
 .art__reply-name { font-weight: 600; color: var(--color-ink); }
 .art__reply-name--female { color: var(--color-pill-pink); }
@@ -122,7 +122,7 @@ div.art__photo { cursor: default; }
 .art__reply-field { position: relative; flex: 1; min-width: 0; }
 .art__reply-input {
   display: block; width: 100%; min-height: var(--touch-min); padding: 8px 0; resize: none; overflow: hidden;
-  font-size: 16px; /* 16px 밑이면 아이폰이 확대 */ line-height: 1.6;
+  font-size: 14px; /* 2026-12-09 사용자 요청 (16px 밑이면 아이폰이 칸을 누를 때 확대할 수 있다) */ line-height: 1.6;
   background: transparent; border: 0; border-radius: 0; caret-color: var(--color-ink);
 }
 .art .art__reply-input:focus-visible { outline: none; }
