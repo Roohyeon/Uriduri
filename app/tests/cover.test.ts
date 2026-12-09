@@ -49,3 +49,16 @@ test('대표 단추 상태', () => {
   assert.equal(pickState([{ userId: 'B' }], 'A', 'B'), 'theirs');
   assert.equal(pickState([{ userId: 'A' }, { userId: 'B' }], 'A', 'B'), 'both');
 });
+
+import { partnerPickNotice } from '../src/lib/cover.ts';
+
+test('홈 알림 띠: 상대만 고른 것 중 가장 나중 것, 이미 본 것·내가 고른 것은 빼기', () => {
+  const list = [
+    pk('a', '2026-12-01', 1, [['B', 10]]),
+    pk('b', '2026-12-02', 2, [['B', 30]]),
+    pk('c', '2026-12-03', 3, [['B', 40], ['A', 45]]), // 나도 골랐다 → 알리지 않음
+  ];
+  assert.equal(partnerPickNotice(list, 'A', 'B', 0)?.item.id, 'b');
+  assert.equal(partnerPickNotice(list, 'A', 'B', 30), undefined); // 30까지 봤다
+  assert.equal(partnerPickNotice(list, 'A', undefined, 0), undefined); // 상대가 아직 없다
+});

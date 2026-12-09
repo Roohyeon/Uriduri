@@ -86,3 +86,9 @@ button.pill::after { content: ''; position: absolute; inset: -6px 0; }
 @media (prefers-reduced-motion: reduce) {
   .front--skel .front__photo { animation: none; }
 }
+
+/* 상대가 대표로 고른 기사 글 알림 띠 (2026-12-09 사용자 요청): 제호 아래 한 줄, 실선으로 나눈다 */
+.pick-notice { display: flex; align-items: center; gap: 4px; border-bottom: var(--line-solid); }
+.pick-notice__link { flex: 1; min-width: 0; min-height: var(--touch-min); padding: 8px 0; font-size: var(--text-label); text-align: left; word-break: keep-all; }
+.pick-notice__go { margin-left: 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pick-notice__close { display: grid; flex: none; place-items: center; width: var(--touch-min); height: var(--touch-min); }

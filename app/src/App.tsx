@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InkFilterDefs } from './components/Receipt';
-import { Button, Notice } from './components/ui';
+import { Button, Notice, useToast } from './components/ui';
+import { iGa } from './components/diary/DayArticle';
+import { partnerActivity } from './lib/live';
 import { parseRoute, routePath, routeTitle, type Route } from './lib/route';
 import { dday, fmtDate } from './lib/dates';
 import { isNew, sortReceipts } from './lib/board';
@@ -192,6 +194,28 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [sess.room, reloadAll]);
 
+  // 실시간 반영 (2026-12-09 사용자 요청, 로컬 모드): 같은 브라우저의 다른 창(상대)이 저장하면 바로 다시 불러오고,
+  // 상대가 새로 남긴 답글·대표 지정은 아래 안내로 알린다. 서버를 붙이면 실시간 구독으로 바꾼다
+  const [liveToast, showLive] = useToast(5000);
+  const liveRef = useRef({ me: '', partnerId: '', partnerName: '', reloadAll });
+  useEffect(() => {
+    if (backend.mode !== 'local') return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'uriduri.local.db' || !e.newValue) return;
+      const { me, partnerId, partnerName, reloadAll: reload } = liveRef.current;
+      void reload();
+      if (!me || !partnerId) return;
+      try {
+        const before = e.oldValue ? JSON.parse(e.oldValue).receipts ?? {} : {};
+        const after = JSON.parse(e.newValue).receipts ?? {};
+        const msgs = partnerActivity(before, after, partnerId, partnerName, iGa);
+        if (msgs.length) showLive(msgs[msgs.length - 1]);
+      } catch { /* 알림만 건너뛴다 */ }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [showLive]);
+
   // 화면이 바뀌면 탭 제목을 바꾸고, 새 화면의 제목(h1)으로 초점을 옮긴다 [03-2.4.2, 03-2.4.3]
   const screenRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
@@ -215,6 +239,7 @@ export default function App() {
 
   const me = sess.user?.id ?? '';
   const partner = sess.room?.members.find((m) => m.id !== me);
+  liveRef.current = { me, partnerId: partner?.id ?? '', partnerName: partner?.nickname ?? '상대', reloadAll };
   const detailId = route.name === 'detail' || route.name === 'edit' ? route.id : undefined;
   const detail = detailId ? board.receipts.find((r) => r.id === detailId) : undefined;
   const detailRec = detailId ? board.records.find((r) => r.id === detailId) : undefined;
@@ -278,6 +303,7 @@ export default function App() {
           <NotFound onHome={() => navigate({ name: 'news' }, { replace: true })} />
         )}
       </div>
+      {liveToast}
       {/* 입력칸을 가리지 않게 보드·로그인·설정에서만 */}
       {backend.mode === 'local' && ['news', 'login', 'invite', 'settings'].includes(route.name) && <DevPersonSwitch partnerName={partner?.nickname} />}
     </div>

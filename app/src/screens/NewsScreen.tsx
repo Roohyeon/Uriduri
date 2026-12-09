@@ -3,7 +3,7 @@ import type { Receipt } from '../data';
 import { todayIso, type IsoDate } from '../lib/dates';
 import { inWeek } from '../lib/news';
 import { getWeekStart } from '../lib/weekStartPref';
-import { pickFrontPage } from '../lib/cover';
+import { partnerPickNotice, pickFrontPage, pickNoticeSeen } from '../lib/cover';
 import { getHomeBlocks, getSwipeTarget, HOME_BLOCKS, setHomeBlocks, type HomeBlock } from '../lib/prefs';
 import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
@@ -11,6 +11,7 @@ import { BottomNav, NewsHeader, weekdayOf, type PaperTab } from '../components/p
 import { HomePills } from '../components/home/HomePills';
 import { ScheduleBlock } from '../components/home/ScheduleBlock';
 import { Sheet } from '../components/ui';
+import { iGa } from '../components/diary/DayArticle';
 import { openToday, useEntriesByDate, writeToday } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
 import './NewsScreen.css';
@@ -49,6 +50,16 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
     () => pickFrontPage(inWeek(board.receipts, today, getWeekStart()), room.members.map((m) => m.id)),
     [board.receipts, today, room.members],
   );
+
+  // 상대가 대표로 고른 기사 글 알림 띠 (2026-12-09 사용자 요청): 보러 가거나 닫으면 다시 안 나온다
+  const me = session.user?.id ?? '';
+  const partner = room.members.find((m) => m.id !== me);
+  const [seenAt, setSeenAt] = useState(() => pickNoticeSeen.get(room.id, me));
+  const notice = useMemo(
+    () => partnerPickNotice(inWeek(board.receipts, today, getWeekStart()), me, partner?.id, seenAt),
+    [board.receipts, today, me, partner?.id, seenAt],
+  );
+  const seeNotice = (at: number) => { pickNoticeSeen.set(room.id, me, at); setSeenAt(at); };
 
   const [blocks, setBlocksState] = useState<HomeBlock[]>(getHomeBlocks);
   const saveBlocks = (v: HomeBlock[]) => { setHomeBlocks(v); setBlocksState(v); };
@@ -91,6 +102,17 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
   return (
     <div ref={root} className="news">
       <NewsHeader onSettings={() => nav({ name: 'settings' })} />
+
+      {notice && (
+        <div className="pick-notice" role="status">
+          <button type="button" className="pick-notice__link" onClick={() => { seeNotice(notice.at); openDay(notice.item.date); }}>
+            {iGa(partner?.nickname ?? '상대')} 대표로 골랐어요: ‘{notice.item.memo}’ <span className="pick-notice__go">보러 가기</span>
+          </button>
+          <button type="button" className="pick-notice__close" aria-label="알림 닫기" onClick={() => seeNotice(notice.at)}>
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+      )}
 
       {/* ② 1면 기사 */}
       {loading ? (

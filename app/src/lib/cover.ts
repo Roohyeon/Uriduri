@@ -61,3 +61,34 @@ export function pickState(picks: { userId: string }[], me: string, partner: stri
   const t = !!partner && picks.some((p) => p.userId === partner);
   return m && t ? 'both' : m ? 'mine' : t ? 'theirs' : 'none';
 }
+
+/**
+ * 홈 알림 띠 (2026-12-09 사용자 요청): 상대가 대표로 골랐는데 나는 아직 안 고른 이번 주 기사 글 중
+ * 상대가 가장 나중에 고른 것. 이미 본 것(seenAt 이전)은 다시 알리지 않는다. weekItems는 이번 주 기사 글만 넘긴다
+ */
+export function partnerPickNotice<T extends Item & { picks: { userId: string; at: number }[] }>(
+  weekItems: T[],
+  me: string,
+  partner: string | undefined,
+  seenAt: number,
+): { item: T; at: number } | undefined {
+  if (!partner) return undefined;
+  let best: { item: T; at: number } | undefined;
+  for (const x of weekItems) {
+    if (x.picks.some((p) => p.userId === me)) continue;
+    const p = x.picks.find((q) => q.userId === partner);
+    if (p && p.at > seenAt && (!best || p.at > best.at)) best = { item: x, at: p.at };
+  }
+  return best;
+}
+
+const seenKey = (roomId: string, userId: string) => `uriduri.pickNotice.${roomId}.${userId}`;
+/** 알림 띠를 어디까지 봤는지 (상대가 고른 시각). 기기 안에만 남긴다 */
+export const pickNoticeSeen = {
+  get: (roomId: string, userId: string): number => {
+    try { return Number(localStorage.getItem(seenKey(roomId, userId))) || 0; } catch { return 0; }
+  },
+  set: (roomId: string, userId: string, at: number) => {
+    try { localStorage.setItem(seenKey(roomId, userId), String(at)); } catch { /* 못 남기면 다음에 한 번 더 보일 뿐 */ }
+  },
+};

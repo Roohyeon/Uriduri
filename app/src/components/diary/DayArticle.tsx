@@ -339,7 +339,7 @@ export function NewsArticle({ r, me, self, partner, printing, canPick, onChanged
         </div>
       </div>
 
-      {canPick && <PickButton state={pickState(picks, me, partner?.id)} partnerName={partner?.nickname ?? '상대'} onPress={pick} />}
+      {canPick && <PickButton state={pickState(picks, me, partner?.id)} self={self} partner={partner} onPress={pick} />}
       {err && <p className="art__err" role="alert">{err}</p>}
       {stampOpen && <StampSheet current={stamp} onClose={() => setStampOpen(false)} onSave={saveStamp} />}
       {menuOpen && (
@@ -409,20 +409,37 @@ export function DeleteSheet({ deleting, failed, onKeep, onDelete }: { deleting: 
   );
 }
 
-/** 대표화면으로 지정하기 (기획서 6-4 표) — 주 행동이 아니라 테두리 알약 */
-function PickButton({ state, partnerName, onPress }: { state: ReturnType<typeof pickState>; partnerName: string; onPress: () => void }) {
+/** 대표화면으로 지정하기 (기획서 6-4 표) — 주 행동이 아니라 테두리 알약.
+ * 단추 아래 두 사람 닉네임 알약: 누른 사람은 알약 색으로 채우고, 안 누른 사람은 빈 테두리 (2026-12-09 사용자 요청) */
+function PickButton({ state, self, partner, onPress }: { state: ReturnType<typeof pickState>; self?: Member; partner?: Member; onPress: () => void }) {
+  const partnerName = partner?.nickname ?? '상대';
+  const mineOn = state === 'mine' || state === 'both';
+  const theirsOn = state === 'theirs' || state === 'both';
   return (
     <div className="art__pick">
       {state === 'theirs' && <p className="art__pick-note">{iGa(partnerName)} 대표로 고르고 싶어 해요</p>}
       <button
         type="button"
         className="art__pick-btn"
-        aria-pressed={state === 'mine' || state === 'both'}
+        aria-pressed={mineOn}
         onClick={onPress}
       >
         {state === 'both' ? '대표화면 취소하기' : state === 'mine' ? '상대 확인을 기다려요' : '대표화면으로 지정하기'}
       </button>
+      <ul className="art__pick-who" aria-label="대표로 고른 사람">
+        <PickWho name={self?.nickname ?? '나'} gender={self?.gender} on={mineOn} />
+        <PickWho name={partnerName} gender={partner?.gender} on={theirsOn} />
+      </ul>
     </div>
+  );
+}
+
+function PickWho({ name, gender, on }: { name: string; gender?: Gender; on: boolean }) {
+  return (
+    <li className={on ? undefined : 'art__pick-off'}>
+      {on ? <NickPill name={name} gender={gender} /> : <span className="nick-pill">{name}</span>}
+      <span className="sr-only">{on ? ' 골랐어요' : ' 아직 안 골랐어요'}</span>
+    </li>
   );
 }
 
@@ -437,7 +454,6 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
 }) {
   const reactor = mine ? partner?.id : me;
   const reply = r.replies.find((x) => x.by === reactor);
-  const stamp = r.stamps.find((s) => s.by === reactor);
   const [draft, setDraft] = useState(reply?.text ?? '');
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -463,10 +479,11 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
   };
 
   if (mine) {
-    // 작성자 화면: 상대가 남긴 것만 보인다 (도장은 제목 줄에)
+    // 작성자 화면: 상대가 남긴 것만 보인다 (도장은 제목 줄에). 답글이 없으면 반응 칸 자체를 그리지 않는다 (2026-12-09 사용자 요청)
+    if (!reply) return null;
     return (
       <section className="art__react" aria-label="반응">
-        {reply ? <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} at={reply.at} /> : !stamp && <p className="art__react-empty">상대방이 아직 글을 안 적었어요</p>}
+        <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} at={reply.at} />
       </section>
     );
   }
@@ -530,13 +547,13 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
   );
 }
 
-/** 답글 한 줄 (2026-12-09): 닉네임(알약 색 글자) · 남긴 시간, 다음 줄에 답글 */
+/** 답글 한 줄 (2026-12-09): 닉네임 알약 · 남긴 시간, 다음 줄에 답글 */
 function ReplyLine({ name, gender, text, at }: { name: string; gender?: Gender; text: string; at?: number }) {
   const time = at ? new Date(at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
   return (
     <p className="art__reply">
       <span className="art__reply-head">
-        <span className={`art__reply-name${gender ? ` art__reply-name--${gender}` : ''}`}>{name}</span>
+        <NickPill name={name} gender={gender} />
         {time && <time dateTime={new Date(at!).toISOString()}>{time}</time>}
         <span className="sr-only">의 답글: </span>
       </span>

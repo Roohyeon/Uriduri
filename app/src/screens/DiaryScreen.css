@@ -81,7 +81,7 @@
 /* 머리: 'Dear Diary' Playfair 24px 500 + 굵은 선(3px)·보통 선(1px) (캔버스 '발행 직후 · 프린터' 2026-12-09, 예전 34px) */
 .dday__head { flex: none; } /* 제호 위 빈 줄 없음 — 홈 제호와 같은 높이에서 시작 (2026-12-09) */
 .dday__masthead {
-  margin: 0; padding: 6px 0 4px; font-family: var(--font-display); font-size: 24px; font-weight: 500;
+  margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 500;
   line-height: 1.1; letter-spacing: 1.5px; text-align: center; height: 33px; /* 캔버스와 같은 높이 */
 }
 .dday__rules { box-sizing: content-box; height: 2px; border-top: 3px solid var(--color-ink); border-bottom: 1px solid var(--color-ink); } /* content-box: 두 선 사이 2px 틈 (border-box면 한 줄로 붙었다) */
@@ -107,7 +107,7 @@
   text-underline-offset: 3px;
 }
 /* 요일 이름만 12px (캔버스 2026-12-09, 날짜 숫자는 뺐다). 누르는 높이는 44px 그대로 */
-.dday__indexname { font-size: 14px; /* 2026-12-09 사용자 요청, 예전 12px */ letter-spacing: 0.08em; line-height: 1.6; }
+.dday__indexname { font-size: 10px; /* 2026-12-09 사용자 요청 (14px → 10px) */ letter-spacing: 0.08em; line-height: 1.6; }
 .dday__indexnum { font-size: 12px; }
 
 .dday__scroll {

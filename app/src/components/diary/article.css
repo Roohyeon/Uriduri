@@ -107,13 +107,9 @@ div.art__photo { cursor: default; }
 
 /* 반응 칸: 기사 글과 점선으로 나눈다 */
 .art__react { margin-top: 14px; padding-top: 10px; border-top: var(--line-dashed); animation: react-open 300ms ease-out; }
-.art__react-empty { margin: 0; font-size: var(--text-label); }
-/* 답글 (2026-12-09): 알약 없이 닉네임 글자에 알약 색 + 시간, 다음 줄에 답글 */
+/* 답글 (2026-12-09): 닉네임 알약 + 시간, 다음 줄에 답글 */
 .art__reply { margin: 0; font-size: 14px; /* 2026-12-09 사용자 요청 */ line-height: 1.6; }
-.art__reply-head { display: flex; align-items: baseline; gap: 6px; font-size: var(--text-label); }
-.art__reply-name { font-weight: 600; color: var(--color-ink); }
-.art__reply-name--female { color: var(--color-pill-pink); }
-.art__reply-name--male { color: var(--color-pill-blue); }
+.art__reply-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: var(--text-label); }
 .art__reply-text { display: block; white-space: pre-wrap; }
 .art__reply-wrap { display: flex; flex-direction: column; align-items: flex-start; }
 /* 답글 칸 (2026-12-08): 한 줄에 내 닉네임 알약 · 입력칸 · 도장 · 보내기. 입력칸은 밑줄 없이 커서만, 글이 길면 아래로 늘어난다 */
@@ -189,6 +185,9 @@ span.art__stamp { cursor: default; }
 /* 대표화면으로 지정하기: 테두리 알약. 둘 다 골랐으면 '대표화면 취소하기'도 같은 테두리 알약 (캔버스 2026-12-09) */
 .art__pick { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 12px; }
 .art__pick-note { margin: 0; font-size: var(--text-label); }
+/* 누가 골랐는지: 두 사람 닉네임 알약. 고른 사람은 알약 색, 안 고른 사람은 옅은 빈 테두리 (2026-12-09) */
+.art__pick-who { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.art__pick-off .nick-pill { background: none; border-style: dashed; opacity: 0.45; }
 .art__pick-btn {
   min-height: var(--touch-min); padding: 0 16px; font-size: var(--text-label); cursor: pointer;
   background: none; border: var(--line-solid); border-radius: var(--radius-full);
