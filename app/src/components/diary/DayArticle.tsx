@@ -416,11 +416,11 @@ function PickButton({ state, partnerName, onPress }: { state: ReturnType<typeof 
       {state === 'theirs' && <p className="art__pick-note">{iGa(partnerName)} 대표로 고르고 싶어 해요</p>}
       <button
         type="button"
-        className={`art__pick-btn${state === 'both' ? ' is-on' : ''}`}
+        className="art__pick-btn"
         aria-pressed={state === 'mine' || state === 'both'}
         onClick={onPress}
       >
-        {state === 'both' ? '이번 주 1면' : state === 'mine' ? '상대 확인을 기다려요' : '대표화면으로 지정하기'}
+        {state === 'both' ? '대표화면 취소하기' : state === 'mine' ? '상대 확인을 기다려요' : '대표화면으로 지정하기'}
       </button>
     </div>
   );

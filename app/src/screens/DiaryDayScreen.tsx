@@ -26,6 +26,9 @@ import './DiaryScreen.css';
 /** 이 안을 누르면 글쓰기를 열지 않는다 */
 const INTERACTIVE = 'button, a, input, textarea, select, label, [role="button"], .art';
 const PRINT_MS = 2600; // .anim-unroll 2200ms + 잠깐 머무름
+const EN_DAY = { SUN: 'SUNDAY', MON: 'MONDAY', TUE: 'TUESDAY', WED: 'WEDNESDAY', THU: 'THURSDAY', FRI: 'FRIDAY', SAT: 'SATURDAY' } as const;
+const EN_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const LOADING_TEXT = '일기면을 불러오고 있어요...';
 
 export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
   session: Session;
@@ -195,8 +198,21 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
 
       <div className="dday__scroll" onClick={onPageTap}>
         <div className="dday__article" aria-label={longLabel(iso)}>
+          {/* 글이 없는 날·불러오는 중에만 영어 날짜줄 (캔버스 2026-12-09) */}
+          {(loading || (!list.length && !drafting)) && (
+            <p className="dday__dateline">
+              {EN_DAY[weekdayOf(iso)]} · {EN_MON[Number(iso.slice(5, 7)) - 1]} {Number(iso.slice(8))}{iso === today ? ' · 오늘' : ''}
+            </p>
+          )}
           {loading ? (
-            <p className="dday__empty" aria-busy="true">일기면을 불러오고 있어요</p>
+            <div className="dday__loading" role="status" aria-busy="true">
+              <p className="dday__loading-text" aria-hidden="true">
+                {[...LOADING_TEXT].map((ch, i) => (
+                  <span key={i} className="dday__ld-ch" style={{ animationDelay: `${(i * 0.08).toFixed(2)}s` }}>{ch}</span>
+                ))}
+              </p>
+              <span className="sr-only">일기면을 불러오고 있어요</span>
+            </div>
           ) : (
             <>
               {list.map((r, i) => (

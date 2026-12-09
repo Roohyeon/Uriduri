@@ -67,7 +67,7 @@ div.art__photo { cursor: default; }
 .art__body { margin: 14px 0 0; font-family: var(--font-note); font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
 /* 쓰는 중 내용 칸: 옅은 테두리 상자 안에 20px 여백 */
 .art .art__body-input {
-  display: block; width: 100%; min-height: 160px; padding: 20px; resize: none; overflow: hidden;
+  display: block; width: 100%; min-height: 272px; /* 캔버스 2026-12-09 */ padding: 20px; resize: none; overflow: hidden;
   font-family: var(--font-note); background: transparent; border: 0; outline: 1px solid rgb(20 20 19 / 0.09);
 }
 .art .art__body-input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
@@ -181,14 +181,13 @@ span.art__stamp { cursor: default; }
   100% { transform: none; }
 }
 
-/* 대표화면으로 지정하기: 테두리 알약 12px, 둘 다면 채운 알약 */
-.art__pick { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; }
+/* 대표화면으로 지정하기: 테두리 알약. 둘 다 골랐으면 '대표화면 취소하기'도 같은 테두리 알약 (캔버스 2026-12-09) */
+.art__pick { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 12px; }
 .art__pick-note { margin: 0; font-size: var(--text-label); }
 .art__pick-btn {
   min-height: var(--touch-min); padding: 0 16px; font-size: var(--text-label); cursor: pointer;
   background: none; border: var(--line-solid); border-radius: var(--radius-full);
 }
-.art__pick-btn.is-on { color: var(--color-paper); background: var(--color-ink); font-weight: 600; }
 
 /* 공통 작은 단추 */
 .art__line-pill {

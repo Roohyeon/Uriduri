@@ -78,11 +78,11 @@
 
 
 /* ── 일기면 (/diary/날짜) ── */
-/* 머리: 'Dear Diary' Playfair 34px 500 + 굵은 선(3px)·보통 선(1px) (캔버스 2026-12-09) */
+/* 머리: 'Dear Diary' Playfair 24px 500 + 굵은 선(3px)·보통 선(1px) (캔버스 '발행 직후 · 프린터' 2026-12-09, 예전 34px) */
 .dday__head { flex: none; } /* 제호 위 빈 줄 없음 — 홈 제호와 같은 높이에서 시작 (2026-12-09) */
 .dday__masthead {
-  margin: 0; padding: 6px 0 4px; font-family: var(--font-display); font-size: 34px; font-weight: 500;
-  line-height: 1.1; letter-spacing: 1.5px; text-align: center;
+  margin: 0; padding: 6px 0 4px; font-family: var(--font-display); font-size: 24px; font-weight: 500;
+  line-height: 1.1; letter-spacing: 1.5px; text-align: center; height: 33px; /* 캔버스와 같은 높이 */
 }
 .dday__rules { height: 2px; border-top: 3px solid var(--color-ink); border-bottom: 1px solid var(--color-ink); }
 .dday__index {
@@ -123,7 +123,14 @@
 .dday__article > .dday__empty-btn--center { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: auto; text-align: center; text-decoration: none; }
 /* 둘째 줄 '눌러서 쓰기': 흐린 색, 밑줄은 여기만 (2026-12-03 사용자 요청) */
 .dday__empty-hint { color: color-mix(in srgb, var(--color-ink) 65%, var(--color-paper)); /* 흐린 회색, 종이 위 약 5:1 */ text-decoration: underline; text-underline-offset: 3px; }
-.dday__dateline { margin: 0; font-size: var(--text-meta); letter-spacing: 0.08em; color: var(--color-ink-muted); }
+/* 글이 없을 때·불러오는 중에만 기사 칸 맨 위에 영어 날짜줄 (캔버스 2026-12-09) */
+.dday__dateline { margin: 0; font-size: var(--text-meta); letter-spacing: 0.08em; color: var(--color-ink); }
+/* 불러오는 중: 글자가 하나씩 통통 뛴다 (캔버스 2026-12-09) */
+.dday__loading { flex: 1; display: flex; align-items: center; justify-content: center; }
+.dday__loading-text { margin: 0; font-size: var(--text-label); text-align: center; white-space: pre; }
+.dday__ld-ch { display: inline-block; animation: dday-ld-jump 1.4s ease-in-out infinite; }
+@keyframes dday-ld-jump { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .dday__ld-ch { animation: none; } }
 .dday__empty { margin: 12px 0 0; font-size: var(--text-label); color: var(--color-ink-muted); }
 .dday__link { text-align: left; }
 .dday__byline { margin: 0 0 10px; font-size: var(--text-meta); color: var(--color-ink-muted); }
