@@ -14,9 +14,21 @@ import '@fontsource/playfair-display/700.css';
 import '@fontsource/gowun-dodum/400.css'; // 기사 글 내용 (2026-12-09)
 import './index.css';
 import App from './App';
+import { resetAllLocal } from './services/local';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+/** 개발용: 주소에 ?reset=all을 붙이면 이 브라우저의 우리두리 데이터를 전부 지우고 시작한다 (로컬 모드 전용) */
+async function devReset() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('reset') !== 'all') return;
+  await resetAllLocal();
+  url.searchParams.delete('reset');
+  window.history.replaceState(null, '', url);
+}
+
+void devReset().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

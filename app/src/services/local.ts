@@ -64,12 +64,27 @@ function save(db: DB) {
 }
 const uid = () => crypto.randomUUID();
 
-/** 개발용: 지금 흉내 내는 사람 (A 또는 B) */
+// 창마다 다른 사람으로 열기: 주소에 ?as=A 또는 ?as=B를 붙이면 그 창(탭)만 그 사람이 된다 (sessionStorage)
+try {
+  const as = new URLSearchParams(window.location.search).get('as')?.toUpperCase();
+  if (as === 'A' || as === 'B') sessionStorage.setItem(PERSON_KEY, as);
+} catch { /* 저장소를 못 쓰면 기본값 */ }
+
+/** 개발용: 지금 흉내 내는 사람 (A 또는 B). 창에 정해 둔 사람이 먼저, 없으면 브라우저 전체 값 */
 export function localPerson(): 'A' | 'B' {
-  return localStorage.getItem(PERSON_KEY) === 'B' ? 'B' : 'A';
+  const p = sessionStorage.getItem(PERSON_KEY) ?? localStorage.getItem(PERSON_KEY);
+  return p === 'B' ? 'B' : 'A';
 }
 export function switchLocalPerson() {
-  localStorage.setItem(PERSON_KEY, localPerson() === 'A' ? 'B' : 'A');
+  const next = localPerson() === 'A' ? 'B' : 'A';
+  localStorage.setItem(PERSON_KEY, next);
+  sessionStorage.setItem(PERSON_KEY, next);
+}
+/** sessionStorage를 비우되 이 창의 사람은 남긴다 */
+function clearSessionKeepPerson() {
+  const p = sessionStorage.getItem(PERSON_KEY);
+  sessionStorage.clear();
+  if (p) sessionStorage.setItem(PERSON_KEY, p);
 }
 const sessionKey = () => `uriduri.local.session.${localPerson()}`;
 
@@ -125,13 +140,13 @@ export async function resetLocalPerson() {
   db.reads = db.reads.filter((r) => !mine(r.userId));
   save(db);
   localStorage.removeItem(`uriduri.local.session.${person}`);
-  sessionStorage.clear();
+  clearSessionKeepPerson();
 }
 
 /** 이 브라우저의 우리두리 데이터를 전부 지운다 */
 export async function resetAllLocal() {
   Object.keys(localStorage).filter((k) => k.startsWith('uriduri.')).forEach((k) => localStorage.removeItem(k));
-  sessionStorage.clear();
+  clearSessionKeepPerson();
   urlCache.forEach((u) => URL.revokeObjectURL(u));
   urlCache.clear();
   await new Promise<void>((resolve) => {

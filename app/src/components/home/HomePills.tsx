@@ -17,7 +17,9 @@ const LISTS: { kind: HomeListKind; name: string }[] = [
 const HOLD_MS = 450;
 const DONE_SHOWN = 3;
 
-export function HomePills() {
+/** kind를 주면 그 목록 하나만 (홈에 더한 블록 하나 = 목록 하나) */
+export function HomePills({ kind: only }: { kind?: HomeListKind } = {}) {
+  const lists = only ? LISTS.filter((l) => l.kind === only) : LISTS;
   const [items, setItems] = useState<HomeItem[]>([]);
   const [adding, setAdding] = useState<HomeListKind | null>(null);
   const [text, setText] = useState('');
@@ -58,9 +60,9 @@ export function HomePills() {
   };
 
   return (
-    <section className="home-pills" aria-label="우리의 할 일과 버킷리스트">
+    <section className="home-pills" aria-label={lists.map((l) => l.name).join('과 ')}>
       <ul className="home-pills__row">
-        {LISTS.map(({ kind, name }) => {
+        {lists.map(({ kind, name }) => {
           const mine = items.filter((x) => x.kind === kind);
           const todo = mine.filter((x) => !x.done).sort((a, b) => a.createdAt - b.createdAt);
           const done = mine.filter((x) => x.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));

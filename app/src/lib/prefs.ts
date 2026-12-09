@@ -22,10 +22,12 @@ export function setSwipeTarget(v: SwipeTarget) {
   try { localStorage.setItem(SWIPE_KEY, v); } catch { /* 못 남기면 기본값(캘린더) */ }
 }
 
-/** 홈에 더할 수 있는 블록 (기획서 6-4 ④). 지금은 편성표 하나 */
-export type HomeBlock = 'schedule';
-export const HOME_BLOCKS: { id: HomeBlock; name: string; note: string }[] = [
+/** 홈에 더할 수 있는 블록 (기획서 6-4 ④). 처음 홈에는 아무것도 없고, 할 일·버킷리스트도 여기서 더한다 (2026-12-10 사용자 요청) */
+export type HomeBlock = 'schedule' | 'todo' | 'bucket';
+export const HOME_BLOCKS: { id: HomeBlock; name: string; note?: string }[] = [
   { id: 'schedule', name: '편성표', note: '한 주 7일을 하루 한 줄로' },
+  { id: 'todo', name: '우리의 할 일' },
+  { id: 'bucket', name: '버킷리스트' },
 ];
 const BLOCKS_KEY = 'uriduri:homeBlocks';
 export function getHomeBlocks(): HomeBlock[] {

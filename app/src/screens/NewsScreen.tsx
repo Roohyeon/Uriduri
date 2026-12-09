@@ -18,7 +18,7 @@ import './NewsScreen.css';
 
 /*
  * 홈 — 이번 주 1면 (기획서 6-4, design.md 5장, 2026-12-03), 주소 /
- * ① 제호 → ② 1면 기사(두 사람이 지정한 것, 없으면 가장 최근) → ③ 할 일·버킷 알약 → ④ 홈에 더한 블록(편성표) + [홈에 더하기]
+ * ① 제호 → ② 1면 기사(두 사람이 지정한 것, 없으면 가장 최근) → ③ 홈에 더한 블록(편성표·할 일·버킷리스트) + [+] 홈에 더하기
  * - 1면 기사: 날짜줄(작성자) → 지면 폭 대표 사진 → 제목 → (둘이 고른 1면). 바이라인·찜·반응은 넣지 않는다. 누르면 그날 일기면
  * - 왼쪽으로 밀면 설정에서 고른 화면(기본 캘린더)
  */
@@ -154,17 +154,19 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
         </section>
       )}
 
-      {/* ③ 할 일 · 버킷리스트 */}
-      <HomePills />
-
-      {/* ④ 홈에 더한 블록 */}
-      {blocks.map((b) => (
-        <div key={b} className="home-block" onPointerDown={holdDown(b)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel} onClickCapture={swallowClick} onContextMenu={(e) => { e.preventDefault(); holdCancel(); setBlockMenu(b); }}>
-          {b === 'schedule' && <ScheduleBlock byDate={byDate} onOpenDay={openDay} />}
-        </div>
-      ))}
+      {/* ③ 홈에 더한 블록 (편성표 · 우리의 할 일 · 버킷리스트). 처음엔 비어 있다 */}
+      {blocks.map((b) =>
+        b === 'schedule' ? (
+          <div key={b} className="home-block" onPointerDown={holdDown(b)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel} onClickCapture={swallowClick} onContextMenu={(e) => { e.preventDefault(); holdCancel(); setBlockMenu(b); }}>
+            <ScheduleBlock byDate={byDate} onOpenDay={openDay} />
+          </div>
+        ) : (
+          // 알약은 꾹 누르면 항목 고치기라, 블록 꾹 누르기 메뉴는 걸지 않는다. 빼기는 [+] 창에서
+          <HomePills key={b} kind={b} />
+        ),
+      )}
       <div className="home-add">
-        <button type="button" className="art__line-pill" onClick={() => setAdding(true)}>+ 홈에 더하기</button>
+        <button type="button" className="art__line-pill" aria-label="홈에 더하기" onClick={() => setAdding(true)}>+</button>
       </div>
 
       {adding && (
@@ -176,7 +178,7 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
                 <li key={b.id} className="block-list__row">
                   <span>
                     <span className="block-list__name">{b.name}</span>
-                    <span className="block-list__note">{b.note}</span>
+                    {b.note && <span className="block-list__note">{b.note}</span>}
                   </span>
                   <button type="button" className="art__line-pill" aria-pressed={on} onClick={() => { saveBlocks(on ? blocks.filter((x) => x !== b.id) : [...blocks, b.id]); setAdding(false); }}>
                     {on ? '빼기' : '더하기'}
