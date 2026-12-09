@@ -79,7 +79,7 @@
 
 /* ── 일기면 (/diary/날짜) ── */
 /* 머리: 'Dear Diary' Playfair 34px 500 + 굵은 선(3px)·보통 선(1px) (캔버스 2026-12-09) */
-.dday__head { flex: none; padding-top: 12px; }
+.dday__head { flex: none; } /* 제호 위 빈 줄 없음 — 홈 제호와 같은 높이에서 시작 (2026-12-09) */
 .dday__masthead {
   margin: 0; padding: 6px 0 4px; font-family: var(--font-display); font-size: 34px; font-weight: 500;
   line-height: 1.1; letter-spacing: 1.5px; text-align: center;
@@ -166,6 +166,10 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 
 /* 쓰는 중에는 하단 메뉴가 숨으니, 메뉴 자리만큼 비워 둔 아래 여백을 없애 쪽번호 줄을 맨 아래로 내린다 (2026-11-24) */
 .dday.is-writing { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+/* 하단 메뉴 뒤에 바탕 띠를 두지 않는다: 글이 화면 맨 아래까지 이어져 떠 있는 메뉴 뒤로 지나가고,
+   메뉴 높이만큼의 여백은 스크롤 칸 안쪽 끝에 둔다 (2026-12-09 사용자 요청) */
+.diary:is(.dday, .dlikes):not(.is-writing) { padding-bottom: 0; }
+.diary:not(.is-writing) :is(.dday__scroll, .dlikes__scroll) { padding-bottom: var(--nav-clearance); }
 
 
 /* ── 캘린더 (/calendar) ── */
