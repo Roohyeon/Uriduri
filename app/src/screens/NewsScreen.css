@@ -1,5 +1,6 @@
 /* 홈 — 이번 주 1면 (design.md 5장). ink 하나, 선으로 나눈다. 그라데이션·그림자 없음 */
 .news {
+  touch-action: pan-y pinch-zoom; /* 옆으로 밀기는 앱이 받는다 (2026-12-09) */
   min-height: 100vh;
   padding: calc(8px + env(safe-area-inset-top)) 16px var(--nav-clearance); /* 위: 상태 표시줄·노치만큼 더 (2026-12-05) */
   font-family: var(--font-serif);

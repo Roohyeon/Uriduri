@@ -466,7 +466,7 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
     // 작성자 화면: 상대가 남긴 것만 보인다 (도장은 제목 줄에)
     return (
       <section className="art__react" aria-label="반응">
-        {reply ? <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} /> : !stamp && <p className="art__react-empty">상대방이 아직 글을 안 적었어요</p>}
+        {reply ? <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} at={reply.at} /> : !stamp && <p className="art__react-empty">상대방이 아직 글을 안 적었어요</p>}
       </section>
     );
   }
@@ -521,7 +521,7 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
       ) : (
         reply && (
           <div className="art__reply-wrap">
-            <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} />
+            <ReplyLine name={reply.byName} gender={reply.gender} text={reply.text} at={reply.at} />
             <button type="button" className="art__textbtn" onClick={() => setEditing(true)}>고치기</button>
           </div>
         )
@@ -530,11 +530,16 @@ function Reaction({ r, me, mine, self, partner, open, setOpen, onStamp, onChange
   );
 }
 
-function ReplyLine({ name, gender, text }: { name: string; gender?: Gender; text: string }) {
+/** 답글 한 줄 (2026-12-09): 닉네임(알약 색 글자) · 남긴 시간, 다음 줄에 답글 */
+function ReplyLine({ name, gender, text, at }: { name: string; gender?: Gender; text: string; at?: number }) {
+  const time = at ? new Date(at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
   return (
     <p className="art__reply">
-      <NickPill name={name} gender={gender} />
-      <span className="sr-only">의 답글: </span>
+      <span className="art__reply-head">
+        <span className={`art__reply-name${gender ? ` art__reply-name--${gender}` : ''}`}>{name}</span>
+        {time && <time dateTime={new Date(at!).toISOString()}>{time}</time>}
+        <span className="sr-only">의 답글: </span>
+      </span>
       <span className="art__reply-text">{text}</span>
     </p>
   );

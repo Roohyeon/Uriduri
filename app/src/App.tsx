@@ -61,7 +61,7 @@ function toView(rec: ReceiptRec, s: Session, reads: Set<string>, src?: string): 
     authorGender: member(rec.authorId)?.gender,
     body: rec.body,
     fiveW: rec.fiveW,
-    replies: rec.replies.map((r) => ({ by: r.userId, byName: nick(r.userId), gender: member(r.userId)?.gender, text: r.text })),
+    replies: rec.replies.map((r) => ({ by: r.userId, byName: nick(r.userId), gender: member(r.userId)?.gender, text: r.text, at: r.at })),
     likes: rec.likes,
     picks: rec.picks,
   };

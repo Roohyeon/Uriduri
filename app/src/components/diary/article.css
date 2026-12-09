@@ -64,7 +64,7 @@ div.art__photo { cursor: default; }
 
 /* 내용: Gaegu 19px 손글씨 */
 /* 내용: 고운돋움 16px (캔버스 2026-12-09, 예전 Gaegu 19px) */
-.art__body { margin: 14px 0 0; font-family: var(--font-note); font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+.art__body { margin: 14px 0 0; font-family: var(--font-note); font-size: 14px; /* 2026-12-09 사용자 요청, 예전 16px */ line-height: 1.6; white-space: pre-wrap; }
 /* 쓰는 중 내용 칸: 옅은 테두리 상자 안에 20px 여백 */
 .art .art__body-input {
   display: block; width: 100%; min-height: 272px; /* 캔버스 2026-12-09 */ padding: 20px; resize: none; overflow: hidden;
@@ -108,8 +108,13 @@ div.art__photo { cursor: default; }
 /* 반응 칸: 기사 글과 점선으로 나눈다 */
 .art__react { margin-top: 14px; padding-top: 10px; border-top: var(--line-dashed); animation: react-open 300ms ease-out; }
 .art__react-empty { margin: 0; font-size: var(--text-label); }
-.art__reply { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--text-body); line-height: 1.6; }
-.art__reply-text { flex: 1; min-width: 0; white-space: pre-wrap; }
+/* 답글 (2026-12-09): 알약 없이 닉네임 글자에 알약 색 + 시간, 다음 줄에 답글 */
+.art__reply { margin: 0; font-size: var(--text-body); line-height: 1.6; }
+.art__reply-head { display: flex; align-items: baseline; gap: 6px; font-size: var(--text-label); }
+.art__reply-name { font-weight: 600; color: var(--color-ink); }
+.art__reply-name--female { color: var(--color-pill-pink); }
+.art__reply-name--male { color: var(--color-pill-blue); }
+.art__reply-text { display: block; white-space: pre-wrap; }
 .art__reply-wrap { display: flex; flex-direction: column; align-items: flex-start; }
 /* 답글 칸 (2026-12-08): 한 줄에 내 닉네임 알약 · 입력칸 · 도장 · 보내기. 입력칸은 밑줄 없이 커서만, 글이 길면 아래로 늘어난다 */
 .art__reply-row { display: flex; align-items: flex-start; gap: 8px; }

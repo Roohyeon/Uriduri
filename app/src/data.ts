@@ -29,7 +29,7 @@ export type Receipt = {
   body?: string;
   fiveW?: FiveW;
   /** 반응 칸 답글 — 쓴 사람 닉네임·성별(알약 색)까지 */
-  replies: { by: string; byName: string; gender?: Gender; text: string }[];
+  replies: { by: string; byName: string; gender?: Gender; text: string; at?: number }[];
   /** 찜한 사람과 시각 */
   likes: PickRec[];
   /** 대표화면으로 지정하기를 누른 사람 */

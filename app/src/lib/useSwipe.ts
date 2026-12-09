@@ -10,7 +10,7 @@ import { useEffect, useRef, type RefObject } from 'react';
  * - 가장자리 밀기 (2026-12-03): 화면 왼쪽·오른쪽 끝 EDGE px 안에서 시작한 밀기는 onEdgeLeft/onEdgeRight로 (하단 메뉴 넘기기).
  *   그 자리에 가장자리 처리가 없으면 보통 onLeft/onRight로
  */
-const MIN_X = 60;
+const MIN_X = 40; // 60px이면 짧게 민 것이 안 넘어갔다 (2026-12-09)
 const EDGE = 36;
 
 const ignored = (t: EventTarget | null) =>
@@ -37,6 +37,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, opts: Opts) {
     const el = ref.current;
     if (!el) return;
     let start: { x: number; y: number; locked: boolean; edge: 'left' | 'right' | null } | null = null;
+    let last: { x: number; y: number } | null = null; // 브라우저가 터치를 중간에 가져가도(touchcancel) 마지막 자리로 판단
 
     const begin = (t: EventTarget | null, x: number, y: number) => {
       if (ignored(t)) return null;
@@ -51,7 +52,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, opts: Opts) {
       const dx = x - start.x, dy = y - start.y;
       const edge = start.edge;
       start = null;
-      if (Math.abs(dx) < MIN_X || Math.abs(dx) < Math.abs(dy) * 1.5) return false;
+      if (Math.abs(dx) < MIN_X || Math.abs(dx) < Math.abs(dy) * 1.2) return false; // 조금 비스듬해도 넘긴다 (예전 1.5배)
       const o = cb.current;
       const fn = dx < 0
         ? (edge === 'right' && o.onEdgeLeft) || o.onLeft
@@ -63,14 +64,19 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, opts: Opts) {
 
     const tStart = (e: TouchEvent) => {
       start = e.touches.length === 1 ? begin(e.target, e.touches[0].clientX, e.touches[0].clientY) : null;
+      last = null;
     };
     // 시작 자리를 정한 밀기: 그 사이 날짜 장이 같이 넘어가지 않게
-    const tMove = (e: TouchEvent) => { if (start?.locked && e.cancelable) e.preventDefault(); };
+    const tMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) last = { x: t.clientX, y: t.clientY };
+      if (start?.locked && e.cancelable) e.preventDefault();
+    };
     const tEnd = (e: TouchEvent) => {
       const t = e.changedTouches[0];
       if (t) finish(t.clientX, t.clientY);
     };
-    const tCancel = () => { start = null; };
+    const tCancel = () => { if (last) finish(last.x, last.y); start = null; last = null; };
 
     const pDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.button !== 0) return;

@@ -266,11 +266,7 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
                 </>
               )}
 
-              {list.length > 0 && !drafting && (
-                <button type="button" className="dday__empty dday__empty-btn dday__more" onClick={openDraft}>
-                  + 기사 글 더 쓰기
-                </button>
-              )}
+              {/* '+ 기사 글 더 쓰기'는 뺐다 (2026-12-09 사용자 요청). 빈 곳을 누르면 새 기사 글 틀이 열린다 */}
               {!list.length && !drafting && (
                 <button type="button" className="dday__empty dday__empty-btn dday__empty-btn--center" onClick={openDraft}>
                   <span>아직 기사 글이 없는 날이에요</span>
