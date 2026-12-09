@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { Receipt } from '../data';
-import { dday, todayIso, type IsoDate } from '../lib/dates';
+import { todayIso, type IsoDate } from '../lib/dates';
 import { inWeek } from '../lib/news';
 import { getWeekStart } from '../lib/weekStartPref';
 import { pickFrontPage } from '../lib/cover';
@@ -42,9 +42,7 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
   onRefresh: () => void;
 }) {
   const room = session.room!;
-  const me = session.user!.id;
   const today = todayIso();
-  const partner = room.members.find((m) => m.id !== me);
   const byDate = useEntriesByDate(board);
 
   const front = useMemo(
@@ -92,11 +90,7 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
 
   return (
     <div ref={root} className="news">
-      <NewsHeader
-        names={[session.profile?.nickname ?? '', ...(partner ? [partner.nickname] : [])]}
-        dplus={dday(room.anniversary, today)}
-        onSettings={() => nav({ name: 'settings' })}
-      />
+      <NewsHeader onSettings={() => nav({ name: 'settings' })} />
 
       {/* ② 1면 기사 */}
       {loading ? (

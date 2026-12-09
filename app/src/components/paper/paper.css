@@ -21,9 +21,12 @@
 
 /* ── 신문 헤더 ── */
 .news-head {
+  position: relative; /* 설정 톱니의 기준 */
   font-family: var(--font-serif);
   color: var(--color-ink);
 }
+/* 설정 톱니: 제호 줄 오른쪽 끝에 겹쳐 둔다 (위에 따로 줄을 두지 않는다) */
+.news-head__settings { position: absolute; top: 0; right: -12px; }
 .news-head__meta {
   display: flex;
   align-items: center;
