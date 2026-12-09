@@ -13,7 +13,7 @@
   background: var(--color-paper);
 }
 /* 이 화면이 만든 단추만 초기화 (하단 메뉴·꾸미기 손잡이 단추는 건드리지 않는다) */
-:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn) {
+:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo) {
   font: inherit;
   color: inherit;
   background: none;
@@ -21,7 +21,7 @@
   padding: 0;
   cursor: pointer;
 }
-:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn):focus-visible {
+:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo):focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
@@ -150,16 +150,6 @@
 .dday__notetext::placeholder { color: var(--color-ink-muted); }
 .dday__notetext:focus-visible { box-shadow: 0 1px 0 var(--color-ink); }
 
-/* 아래 쪽번호 줄: ‹ 전날 · 날짜 · 다음 날 › */
-.dday__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: var(--line-solid);
-  font-size: var(--text-meta);
-  color: var(--color-ink-muted);
-}
-.dday__footbtn { min-height: var(--touch-min); padding: 0 2px; color: var(--color-ink); }
 .dday__empty-btn { display: block; min-height: var(--touch-min); padding: 0; font: inherit; font-size: var(--text-label); text-align: left; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* 옆으로 밀기는 앱이 쓴다 — 브라우저의 '옆으로 밀어 뒤로 가기'가 같이 일어나지 않게 */
@@ -169,20 +159,14 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 /* 기사 사이 절취선: 점선만, 위아래 32px. 가위 기호는 넣지 않는다 (design.md 규칙 11) */
 .dart-cut { margin: 32px 0; border-top: var(--line-dashed); }
 
-/* 발행: 영수증을 열 때와 같은 프린터 (index.css .printer · .paper-roll · .anim-unroll) */
-.dart-print { position: relative; padding-top: 4px; }
-.dart-print__holder { position: relative; z-index: 2; animation: printer-buzz 2200ms linear both, dart-holder-out 400ms ease-in 2200ms forwards; }
-.dart-print__mouth { position: relative; margin: -14px 13px 0; overflow: hidden; }
-.dart-print__paper { padding: 18px 10px 12px; background: var(--color-white); box-shadow: 0 8px 12px -6px rgb(31 32 35 / 0.18); }
-@keyframes dart-holder-out { to { opacity: 0; transform: translateY(-8px); } }
-@media (prefers-reduced-motion: reduce) {
-  .dart-print__holder { animation: none; opacity: 0; }
-}
+/* 발행 직후: 기사 글이 화면 양끝까지 열린 틈에서 밀려 내려온다 (캔버스 2026-12-09 — 프린터 막대·흰 종이 없음) */
+.dart-print { position: relative; margin: 0 -16px; padding: 0 16px; overflow: hidden; }
 
 /* 기사가 하나인 날: 사진 높이를 남는 높이에 맞춰 화면에 딱 맞춘다 — 높이는 DiaryDayScreen이 재서 --fit-photo-h로 준다.
 
 /* 쓰는 중에는 하단 메뉴가 숨으니, 메뉴 자리만큼 비워 둔 아래 여백을 없애 쪽번호 줄을 맨 아래로 내린다 (2026-11-24) */
 .dday.is-writing { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+
 
 /* ── 캘린더 (/calendar) ── */
 .dcal__bar { display: flex; align-items: center; gap: 2px; min-height: 52px; }
