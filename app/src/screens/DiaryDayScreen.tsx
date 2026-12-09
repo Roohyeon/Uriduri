@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { addDays, dday, isIsoDate, todayIso, type IsoDate } from '../lib/dates';
+import { dday, isIsoDate, todayIso, type IsoDate } from '../lib/dates';
 import { weekDays } from '../lib/news';
 import { getWeekStart } from '../lib/weekStartPref';
 import { clearDraft, loadDraft } from '../lib/drafts';
@@ -147,11 +147,7 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
   const busyRef = useRef(false);
   busyRef.current = drafting || !!editId;
 
-  // ── 넘기기: 다음 날 / 전날 (단추·요일 줄) ──
-  const goDay = (n: -1 | 1) => {
-    if (busyRef.current) return;
-    slideTo(n > 0 ? 'next' : 'prev', () => nav({ name: 'diaryDay', date: addDays(iso, n) }, { replace: true }));
-  };
+  // ── 넘기기: 요일 줄 ──
   const pickDay = (d: IsoDate) => {
     if (d === iso) return;
     slideTo(d > iso ? 'next' : 'prev', () => nav({ name: 'diaryDay', date: d }, { replace: true }));
@@ -166,12 +162,11 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
     if (t === 'today' && iso !== today) slideTo(iso < today ? 'next' : 'prev', () => nav({ name: 'diaryDay', date: today }, { replace: true }));
   };
 
-  const [, mm, dd] = iso.split('-').map(Number);
   const loading = board.status === 'loading' && !board.records.length;
 
   const onPageTap = (e: MouseEvent<HTMLDivElement>) => {
     if (loading || drafting) return;
-    if (e.target instanceof Element && e.target.closest(`${INTERACTIVE}, .dday__tail`)) return;
+    if (e.target instanceof Element && e.target.closest(INTERACTIVE)) return;
     openDraft();
   };
 
@@ -269,19 +264,10 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
             </>
           )}
         </div>
-        {/* 쪽 끝: 날짜 넘기기 줄 + 하단 메뉴. 화면에 고정하지 않고 글 끝에 붙어 함께 올라온다 (2026-12-09 사용자 요청) */}
-        <div className="dday__tail">
-          <div className="dday__foot">
-            <button type="button" className="dday__footbtn" onClick={() => goDay(-1)} aria-label={`전날, ${longLabel(addDays(iso, -1))}`}>‹ {Number(addDays(iso, -1).slice(8))}일 {weekdayOf(addDays(iso, -1))}</button>
-            <span className="dday__footmid" aria-hidden="true">{mm}.{String(dd).padStart(2, '0')}</span>
-            <button type="button" className="dday__footbtn" onClick={() => goDay(1)} aria-label={`다음 날, ${longLabel(addDays(iso, 1))}`}>{Number(addDays(iso, 1).slice(8))}일 {weekdayOf(addDays(iso, 1))} ›</button>
-          </div>
-
-          {/* 일기면은 어느 날이든 '오늘의 기록' 칸이 선택된 채로 — 날짜를 넘겨도 메뉴 선택이 풀리지 않게 (2026-12-03 사용자 요청) */}
-          {!drafting && !editId && <BottomNav current="today" onNavigate={tab} fixed={false} />}
-        </div>
       </div>
 
+      {/* 하단 메뉴는 화면 위에 떠 있다. 날짜 넘기기 줄은 없앴다 — 날짜는 요일 줄로 고른다 (2026-12-09 사용자 요청) */}
+      {!drafting && !editId && <BottomNav current="today" onNavigate={tab} />}
       {delId && <DeleteSheet deleting={deleting} failed={delFailed} onKeep={() => setDelId(undefined)} onDelete={() => void removeArticle()} />}
     </div>
   );

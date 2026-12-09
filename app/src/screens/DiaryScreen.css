@@ -13,7 +13,7 @@
   background: var(--color-paper);
 }
 /* 이 화면이 만든 단추만 초기화 (하단 메뉴·꾸미기 손잡이 단추는 건드리지 않는다) */
-:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn) {
+:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo) {
   font: inherit;
   color: inherit;
   background: none;
@@ -21,7 +21,7 @@
   padding: 0;
   cursor: pointer;
 }
-:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo, .dday__footbtn):focus-visible {
+:is(.dmast__back, .dmast__tool, .dday__indexbtn, .dday__link, .dday__photo):focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
@@ -150,16 +150,6 @@
 .dday__notetext::placeholder { color: var(--color-ink-muted); }
 .dday__notetext:focus-visible { box-shadow: 0 1px 0 var(--color-ink); }
 
-/* 아래 쪽번호 줄: ‹ 전날 · 날짜 · 다음 날 › */
-.dday__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: var(--line-solid);
-  font-size: var(--text-meta);
-  color: var(--color-ink-muted);
-}
-.dday__footbtn { min-height: var(--touch-min); padding: 0 2px; color: var(--color-ink); }
 .dday__empty-btn { display: block; min-height: var(--touch-min); padding: 0; font: inherit; font-size: var(--text-label); text-align: left; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* 옆으로 밀기는 앱이 쓴다 — 브라우저의 '옆으로 밀어 뒤로 가기'가 같이 일어나지 않게 */
@@ -176,11 +166,7 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 
 /* 쓰는 중에는 하단 메뉴가 숨으니, 메뉴 자리만큼 비워 둔 아래 여백을 없애 쪽번호 줄을 맨 아래로 내린다 (2026-11-24) */
 .dday.is-writing { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
-/* 하단 메뉴는 화면에 고정하지 않는다: 쪽 끝(.dday__tail)에 붙어 글과 함께 스크롤된다 (2026-12-09 사용자 요청) */
-.dday { padding-bottom: 0; }
-.dday__tail { flex: none; }
-.dday__tail .paper-nav { padding: 16px 0 calc(var(--nav-bottom) + env(safe-area-inset-bottom)); }
-.dday.is-writing .dday__tail .dday__foot { margin-bottom: calc(6px + env(safe-area-inset-bottom)); }
+
 
 /* ── 캘린더 (/calendar) ── */
 .dcal__bar { display: flex; align-items: center; gap: 2px; min-height: 52px; }
