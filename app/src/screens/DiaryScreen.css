@@ -107,7 +107,7 @@
   text-underline-offset: 3px;
 }
 /* 요일 이름만 12px (캔버스 2026-12-09, 날짜 숫자는 뺐다). 누르는 높이는 44px 그대로 */
-.dday__indexname { font-size: var(--text-meta); letter-spacing: 0.08em; line-height: 1.6; }
+.dday__indexname { font-size: 10px; /* 2026-12-09 사용자 요청 (14px → 10px) */ letter-spacing: 0.08em; line-height: 1.6; }
 .dday__indexnum { font-size: 12px; }
 
 .dday__scroll {
@@ -195,7 +195,7 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 :is(.dcal__nav, .dcal__today):disabled { opacity: 0.3; cursor: default; }
 .dcal__grid { border-top: var(--line-solid); }
 .dcal__heads, .dcal__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.dcal__head { padding: 6px 0; font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.08em; text-align: center; border-bottom: var(--line-solid); }
+.dcal__head { padding: 6px 0; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-align: center; border-bottom: var(--line-solid); }
 .dcal__days { row-gap: 2px; padding-top: 4px; }
 .dcal__cell { position: relative; display: block; aspect-ratio: 1; min-height: var(--touch-min); overflow: hidden; }
 .dcal__cell.is-blank { cursor: default; }
@@ -206,7 +206,7 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 .dcal__cell.is-today { box-shadow: inset 0 0 0 2px var(--color-ink); border-radius: var(--radius-cell); }
 .dcal__cell.is-today .dcal__num { font-weight: 700; }
 .dcal__cell.is-future { opacity: 0.35; }
-.dcal__badge { position: absolute; right: 4px; top: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: var(--text-meta); line-height: 16px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-paper); background: var(--color-ink); border-radius: var(--radius-cell); }
+.dcal__badge { position: absolute; right: 4px; top: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-paper); background: var(--color-ink); border-radius: var(--radius-cell); }
 .dcal__dot { position: absolute; left: calc(50% - 3px); bottom: 6px; width: 6px; height: 6px; background: var(--color-ink); border-radius: 50%; }
 .dcal__empty { display: flex; justify-content: center; margin-top: 20px; }
 
