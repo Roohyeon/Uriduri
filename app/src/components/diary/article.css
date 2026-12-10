@@ -75,13 +75,14 @@ div.art__photo { cursor: default; }
 .art__content-foot { display: flex; justify-content: flex-end; }
 .art__fivew-btn {
   display: inline-flex; align-items: center; height: 24px; margin: 10px 0; padding: 0 10px;
-  font-size: var(--text-meta); cursor: pointer; background: none;
+  font-size: 12px; /* 2026-12-10 사용자 요청, 예전 11px */ cursor: pointer; background: none;
   border: var(--line-solid); border-radius: var(--radius-full);
 }
 /* 작은 알약이라 누르는 자리만 44px로 넓힌다 */
 .art__fivew-btn { position: relative; }
 .art__fivew-btn::after { content: ''; position: absolute; inset: -10px -4px; }
 .art__fivew-btn.is-on { color: var(--color-paper); background: var(--color-ink); }
+.art__fivew-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* 육하원칙 6칸: 왼쪽 12px 라벨 + 밑줄 입력 */
 .fivew { margin-top: 10px; animation: fivew-open 200ms ease-out; }
@@ -89,7 +90,6 @@ div.art__photo { cursor: default; }
 .fivew__label { flex: none; width: 3.6em; font-size: var(--text-label); }
 .fivew__input { flex: 1; min-width: 0; padding: 4px 0; font-size: 16px; /* 16px 밑이면 아이폰이 확대 */ background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0; }
 .fivew__input::placeholder { color: var(--color-ink); opacity: 0.4; }
-.fivew__make { margin-top: 12px; }
 .fivew__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--text-label); }
 .fivew__ask p { flex-basis: 100%; margin: 0; }
 @keyframes fivew-open { from { opacity: 0; transform: translateY(-4px); } }

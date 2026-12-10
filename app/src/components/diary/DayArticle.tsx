@@ -783,7 +783,7 @@ function AutoTitle({ id, value, onChange }: { id: string; value: string; onChang
   );
 }
 
-/** 내용 칸: 자유 입력 ↔ 육하원칙 6칸 (기획서 6-2) */
+/** 내용 칸: 자유 입력 ↔ 기사 틀(육하원칙) 6칸 (기획서 6-2). 단추 이름은 '기사 틀', 열리면 '만들기' (2026-12-10) */
 function ContentField({ iso, partnerName, draft, onChange }: {
   iso: string;
   partnerName?: string;
@@ -792,15 +792,16 @@ function ContentField({ iso, partnerName, draft, onChange }: {
 }) {
   const fiveW = draft.mode === 'fiveW';
   const [ask, setAsk] = useState<string | null>(null); // 덮어쓰기 전에 묻기
-  const toggle = () => {
-    if (fiveW) { onChange({ mode: 'free' }); return; }
+  const open = () => {
     // 처음 열 때 언제·누구랑을 미리 채운다 (이미 쓴 칸은 그대로)
     const pre = prefillFiveW(iso, new Date().getHours(), partnerName);
     onChange({ mode: 'fiveW', fiveW: { ...pre, ...Object.fromEntries(Object.entries(draft.fiveW).filter(([, v]) => v?.trim())) } });
   };
+  // 6칸이 열리면 같은 자리 단추가 '만들기'가 된다 (2026-12-10 사용자 요청, 예전 아래 '기사로 만들기' 단추).
+  // 채운 칸이 없으면 초안 없이 자유 입력으로 돌아간다
   const make = () => {
     const text = composeArticle(draft.fiveW, Date.now() % 3);
-    if (!text) return;
+    if (!text) { onChange({ mode: 'free' }); return; }
     if (draft.body.trim()) { setAsk(text); return; }
     onChange({ body: clip(text, LIMITS.body), mode: 'free' });
   };
@@ -820,23 +821,23 @@ function ContentField({ iso, partnerName, draft, onChange }: {
               />
             </label>
           ))}
-          {ask ? (
+          {ask && (
             <div className="fivew__ask" role="group" aria-label="이미 쓴 내용을 바꿀까요?">
               <p>이미 쓴 내용을 이 초안으로 바꿀까요?</p>
               <button type="button" className="art__line-pill" onClick={() => { onChange({ body: clip(ask, LIMITS.body), mode: 'free' }); setAsk(null); }}>바꾸기</button>
               <button type="button" className="art__textbtn" onClick={() => setAsk(null)}>그대로 두기</button>
             </div>
-          ) : (
-            <button type="button" className="art__line-pill fivew__make" disabled={!hasFiveW(draft.fiveW)} onClick={make}>기사로 만들기</button>
           )}
         </div>
       ) : (
         <AutoText className="art__body art__body-input" value={draft.body} onChange={(body) => onChange({ body })} label="내용" placeholder="기록할 내용을 적어주세요" maxLength={LIMITS.body} />
       )}
       <div className="art__content-foot">
-        <button type="button" className={`art__fivew-btn${fiveW ? ' is-on' : ''}`} aria-expanded={fiveW} aria-controls={fiveW ? `fivew-${iso}` : undefined} onClick={toggle}>
-          육하원칙
-        </button>
+        {fiveW ? (
+          <button type="button" className="art__fivew-btn is-on" disabled={!!ask} onClick={make}>만들기</button>
+        ) : (
+          <button type="button" className="art__fivew-btn" onClick={open}>기사 틀</button>
+        )}
       </div>
     </div>
   );
