@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { SettingsIcon } from './icons';
 
 /**
- * 제호 (기획서 6-4 ①): "The UriDuri Times"(Playfair Display) → 굵은 선 + 보통 선 한 쌍 → 부제 "우리두리 신문".
+ * 제호 (기획서 6-4 ①): "The UriDuri Times"(Playfair Display) → 굵은 선 + 보통 선 한 쌍. 부제 "우리두리 신문"은 없앴다 (2026-12-10 사용자 요청).
  * 제호 위에는 줄을 두지 않는다 — 일기면 'Dear Diary'와 같은 자리에서 시작 (2026-12-09).
  * 설정 톱니는 제호 줄 오른쪽 끝에 겹쳐 둔다.
  */
@@ -21,7 +21,6 @@ export function NewsHeader({ onSettings, back }: {
       )}
       <h1 className="news-head__masthead">The UriDuri Times</h1>
       <div className="news-head__rules" aria-hidden="true" />
-      <p className="news-head__sub">우리두리 신문</p>
     </header>
   );
 }

@@ -20,7 +20,8 @@
 .front__photo--empty { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--color-photo-empty); }
 .front__photo.front__photo--empty { width: auto; }
 .front__cap { display: block; padding-top: 6px; font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.04em; }
-.front__title { display: block; margin: 10px 0 0; font-size: 26px; font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; word-break: keep-all; text-wrap: balance; }
+.front__title { display: block; margin: 10px 0 0; font-size: 18px; /* 2026-12-10 사용자 요청, 예전 26px */ font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; word-break: keep-all; text-wrap: balance; }
+.front__body { margin: 6px 0 0; font-family: var(--font-note); font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; } /* 1면 내용: 일기면 내용과 같은 글꼴·크기, 네 줄까지 */
 .front__chosen { font-weight: 700; }
 .front__cta { display: flex; margin: 14px auto 0; }
 /* 빈 사진 칸 = 오늘 글 쓰기 버튼: 칸 한가운데에 단추 모양 (2026-12-03) */
@@ -52,6 +53,10 @@ button.pill::after { content: ''; position: absolute; inset: -6px 0; }
 /* ④ 홈에 더한 블록 */
 .home-block { padding: 14px 0; border-bottom: var(--line-solid); -webkit-touch-callout: none; }
 .home-add { display: flex; justify-content: center; padding: 18px 0 4px; }
+/* 스티커 다이어리 줄 (홈에 더하기, 2026-12-10) */
+.home-link { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--touch-min); padding: 0; font: inherit; font-size: var(--text-label); font-weight: 600; letter-spacing: 0.08em; text-align: left; color: var(--color-ink); background: none; border: 0; cursor: pointer; }
+.home-link__name { flex: 1; }
+.home-link:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 .block-list { margin: 0; padding: 0; list-style: none; }
 .block-list__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: var(--line-solid); }
 .block-list__name { display: block; font-weight: 600; }

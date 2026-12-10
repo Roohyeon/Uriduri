@@ -7,7 +7,7 @@ import { partnerPickNotice, pickFrontPage, pickNoticeSeen } from '../lib/cover';
 import { getHomeBlocks, getSwipeTarget, HOME_BLOCKS, setHomeBlocks, type HomeBlock } from '../lib/prefs';
 import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
-import { BottomNav, NewsHeader, weekdayOf, type PaperTab } from '../components/paper';
+import { BottomNav, NewsHeader, NotebookIcon, weekdayOf, type PaperTab } from '../components/paper';
 import { HomePills } from '../components/home/HomePills';
 import { ScheduleBlock } from '../components/home/ScheduleBlock';
 import { Sheet } from '../components/ui';
@@ -147,8 +147,9 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
             <span className="front__photo">
               {f.photo.src ? <img src={f.photo.src} alt={f.photo.label} /> : <span className="front__photo--empty" />}
             </span>
-            {f.photo.src && <span className="front__cap">사진 · {f.author}</span>}
+            {/* 사진 설명 줄은 없앴고, 제목 아래 내용을 함께 보여 준다 (2026-12-10 사용자 요청) */}
             <span className="front__title">{f.memo}</span>
+            {f.body && <span className="front__body">{f.body}</span>}
             <span className="sr-only">, 일기면 열기</span>
           </button>
         </section>
@@ -159,6 +160,14 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
         b === 'schedule' ? (
           <div key={b} className="home-block" onPointerDown={holdDown(b)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel} onClickCapture={swallowClick} onContextMenu={(e) => { e.preventDefault(); holdCancel(); setBlockMenu(b); }}>
             <ScheduleBlock byDate={byDate} onOpenDay={openDay} />
+          </div>
+        ) : b === 'notebook' ? (
+          <div key={b} className="home-block" onPointerDown={holdDown(b)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel} onClickCapture={swallowClick} onContextMenu={(e) => { e.preventDefault(); holdCancel(); setBlockMenu(b); }}>
+            <button type="button" className="home-link" onClick={() => slideTo('next', () => nav({ name: 'notebook' }))}>
+              <NotebookIcon size={22} stroke={1.7} />
+              <span className="home-link__name">스티커 다이어리</span>
+              <span aria-hidden="true">›</span>
+            </button>
           </div>
         ) : (
           // 알약은 꾹 누르면 항목 고치기라, 블록 꾹 누르기 메뉴는 걸지 않는다. 빼기는 [+] 창에서

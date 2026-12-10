@@ -123,7 +123,7 @@
   --font-display: 'Playfair Display', 'Noto Serif KR', serif; /* 스티커 다이어리 장식 글자 전용 (신문 지면에는 쓰지 않는다) */
 
   /* 글자 크기 */
-  --text-masthead: 34px; /* 제호 */
+  --text-masthead: 24px; /* 제호 (2026-12-10 사용자 요청, 예전 34px) */
   --text-section: 22px; /* 속면 이름 700 */
   --text-title: 22px; /* 기사 제목·화면 제목 700 */
   --text-body: 15px; /* 본문 — 휴대폰 세리프 한글은 15px 아래로 내리지 않는다 */

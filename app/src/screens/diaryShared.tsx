@@ -37,10 +37,10 @@ export const longLabel = (iso: IsoDate) => {
 };
 
 /** 신문 속면 머리 (design.md 5장, 2026-12-03 다듬음): 위 줄(meta) → 영어 면 표지(작게, 대문자) → 한국어 면 이름(크게) → 보통 선. 왼쪽 정렬 */
-export function DiaryMasthead({ title, sub, meta }: { title: string; sub: string; meta: ReactNode }) {
+export function DiaryMasthead({ title, sub, meta }: { title: string; sub: string; meta?: ReactNode }) {
   return (
     <header className="dmast">
-      <div className="dmast__meta">{meta}</div>
+      {meta !== undefined && <div className="dmast__meta">{meta}</div>}
       <div className="dmast__flag">
         <span className="dmast__kicker" aria-hidden="true">{title.toUpperCase()}</span>
         <h1 className="dmast__title">{sub}</h1>

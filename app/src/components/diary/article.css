@@ -32,7 +32,7 @@ button.art__byline { cursor: pointer; }
 .art__titlerow > .art__title { flex: 1; min-width: 0; margin: 0; }
 .art__titlerow:has(.art__postmark) > .art__title { padding-right: 140px; }
 
-.art__title { margin: 8px 0 0; font-size: var(--text-title); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; word-break: keep-all; text-wrap: balance; }
+.art__title { margin: 8px 0 0; font-size: 18px; /* 2026-12-10 사용자 요청: 홈 1면 제목과 같게, 예전 22px */ font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; word-break: keep-all; text-wrap: balance; }
 .art__title-input {
   display: block; width: 100%; padding: 0; resize: none; overflow: hidden;
   background: transparent; border: 0; border-bottom: var(--line-solid); border-radius: 0;
@@ -109,7 +109,7 @@ div.art__photo { cursor: default; }
 .art__react { margin-top: 14px; padding-top: 10px; border-top: var(--line-dashed); animation: react-open 300ms ease-out; }
 /* 답글 (2026-12-09): 닉네임 알약 + 시간, 다음 줄에 답글 */
 .art__reply { margin: 0; font-size: 14px; /* 2026-12-09 사용자 요청 */ line-height: 1.6; }
-.art__reply-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: var(--text-label); }
+.art__reply-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 10px; /* 답글 시간 (2026-12-10 사용자 요청, 예전 13px) */ }
 .art__reply-text { display: block; white-space: pre-wrap; }
 .art__reply-wrap { display: flex; flex-direction: column; align-items: flex-start; }
 /* 답글 칸 (2026-12-08): 한 줄에 내 닉네임 알약 · 입력칸 · 도장 · 보내기. 입력칸은 밑줄 없이 커서만, 글이 길면 아래로 늘어난다 */
