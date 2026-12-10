@@ -19,6 +19,8 @@ export const writeToday = (nav: Nav) => {
 
 /** 하단 메뉴 오른쪽 '오늘의 기록': 오늘 일기면을 연다. 글 틀은 저절로 펼치지 않는다 (2026-12-03) */
 export const openToday = (nav: Nav) => slideTo('next', () => nav({ name: 'diaryDay', date: todayIso() }));
+/** 하단 메뉴 오른쪽 칸: 스티커 다이어리 (2026-12-10) */
+export const openNotebook = (nav: Nav) => slideTo('next', () => nav({ name: 'notebook' }));
 
 /** 날짜별 기사 글 (쓴 순서대로) */
 export function useEntriesByDate(board: BoardData) {
@@ -37,13 +39,20 @@ export const longLabel = (iso: IsoDate) => {
 };
 
 /** 신문 속면 머리 (design.md 5장, 2026-12-03 다듬음): 위 줄(meta) → 영어 면 표지(작게, 대문자) → 한국어 면 이름(크게) → 보통 선. 왼쪽 정렬 */
-export function DiaryMasthead({ title, sub, meta }: { title: string; sub: string; meta?: ReactNode }) {
+/** sub가 없으면 영어 표지가 그 면의 제목(h1)이 된다 (캘린더, 2026-12-10) */
+export function DiaryMasthead({ title, sub, meta }: { title: string; sub?: string; meta?: ReactNode }) {
   return (
     <header className="dmast">
       {meta !== undefined && <div className="dmast__meta">{meta}</div>}
       <div className="dmast__flag">
-        <span className="dmast__kicker" aria-hidden="true">{title.toUpperCase()}</span>
-        <h1 className="dmast__title">{sub}</h1>
+        {sub ? (
+          <>
+            <span className="dmast__kicker" aria-hidden="true">{title.toUpperCase()}</span>
+            <h1 className="dmast__title">{sub}</h1>
+          </>
+        ) : (
+          <h1 className="dmast__kicker">{title.toUpperCase()}</h1>
+        )}
       </div>
     </header>
   );

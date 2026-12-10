@@ -4,7 +4,7 @@ import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
 import { BottomNav, type PaperTab } from '../components/paper';
 import { NickPill, longKo } from '../components/diary/DayArticle';
-import { DiaryMasthead, openToday } from './diaryShared';
+import { DiaryMasthead, openNotebook } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
 import './DiaryScreen.css';
 import './NewsScreen.css';
@@ -26,7 +26,7 @@ export function LikesScreen({ session, board, nav, onOpen }: { session: Session;
   const tab = (t: PaperTab) => {
     if (t === 'calendar') slideTo('prev', () => nav({ name: 'calendar' }));
     if (t === 'home') slideTo('prev', () => nav({ name: 'news' }));
-    if (t === 'today') openToday(nav);
+    if (t === 'notebook') openNotebook(nav);
   };
   const root = useRef<HTMLDivElement>(null);
   useSwipe(root, { onRight: () => slideTo('prev', () => nav({ name: 'news' })) });

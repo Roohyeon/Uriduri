@@ -82,7 +82,7 @@
 .dday__head { flex: none; } /* 제호 위 빈 줄 없음 — 홈 제호와 같은 높이에서 시작 (2026-12-09) */
 .dday__masthead {
   margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 500;
-  line-height: 1.1; letter-spacing: 1.5px; text-align: center; height: 33px; /* 캔버스와 같은 높이 */
+  line-height: 1.1; letter-spacing: 1.5px; text-align: center; padding: 14px 0 12px; /* 제호 위아래 여백, 홈 제호와 같게 (2026-12-10 사용자 요청) */
 }
 .dday__rules { box-sizing: content-box; height: 2px; border-top: 3px solid var(--color-ink); border-bottom: 1px solid var(--color-ink); } /* content-box: 두 선 사이 2px 틈 (border-box면 한 줄로 붙었다) */
 .dday__index {
@@ -192,17 +192,19 @@ body:has(.dcal, .dday, .dlikes) { overscroll-behavior-x: none; }
 .dcal__today::after { content: ''; position: absolute; inset: -6px -2px; }
 :is(.dcal__nav, .dcal__today):disabled { opacity: 0.3; cursor: default; }
 /* 속면 표지 CALENDAR: 기사 제목·1면 제목과 같은 18px 700 (2026-12-10 사용자 요청) */
-.dcal .dmast__kicker { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+.dcal .dmast__kicker { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: 0.04em; }
+.dcal .dmast__flag { padding-top: 12px; }
 /* 달력이 남은 세로를 채운다 (2026-12-10) */
 .dcal__grid { display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: var(--line-solid); }
 .dcal__heads, .dcal__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .dcal__head { padding: 6px 0; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-align: center; border-bottom: var(--line-solid); }
 .dcal__days { flex: 1; min-height: 0; row-gap: 2px; padding-top: 4px; }
-.dcal__cell { position: relative; display: block; min-height: var(--touch-min); overflow: hidden; }
+.dcal__cell { position: relative; display: block; min-height: var(--touch-min); overflow: hidden; container-type: size; }
 .dcal__cell.is-blank { cursor: default; }
 .dcal__num { position: absolute; left: 4px; top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .dcal__cell.has-photo .dcal__num { padding: 0 3px; color: var(--color-paper); background: var(--color-ink); border-radius: var(--radius-cell); }
-.dcal__thumb { position: absolute; inset: 2px; display: block; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: cover; border-radius: var(--radius-cell); }
+/* 사진은 정사각형, 칸의 짧은 변에 맞춰 칸 가운데에 — 칸 밖으로 잘리지 않는다 (2026-12-10 사용자 요청) */
+.dcal__thumb { position: absolute; left: 50%; top: 50%; display: block; width: calc(min(100cqw, 100cqh) - 6px); height: calc(min(100cqw, 100cqh) - 6px); transform: translate(-50%, -50%); object-fit: cover; border-radius: var(--radius-cell); }
 .dcal__thumb--empty { background: var(--color-photo-empty); }
 .dcal__cell.is-today { box-shadow: inset 0 0 0 2px var(--color-ink); border-radius: var(--radius-cell); }
 .dcal__cell.is-today .dcal__num { font-weight: 700; }

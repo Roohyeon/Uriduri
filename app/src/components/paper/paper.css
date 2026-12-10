@@ -42,7 +42,7 @@
 }
 .news-head__masthead {
   margin: 0;
-  padding: 6px 0 4px;
+  padding: 14px 0 12px; /* 제호 위아래 여백 (2026-12-10 사용자 요청, 예전 6px 0 4px) */
   font-family: var(--font-masthead);
   font-size: var(--text-masthead);
   font-weight: 700;

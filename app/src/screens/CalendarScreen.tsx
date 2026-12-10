@@ -5,7 +5,7 @@ import { draftDates } from '../lib/drafts';
 import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
 import { BottomNav, WEEKDAYS, WEEKDAY_KO, weekdayOf, type PaperTab } from '../components/paper';
-import { DiaryMasthead, openToday, useEntriesByDate, writeToday } from './diaryShared';
+import { DiaryMasthead, openNotebook, useEntriesByDate, writeToday } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
 import './DiaryScreen.css';
 
@@ -56,7 +56,7 @@ export function CalendarScreen({ session, board, nav }: { session: Session; boar
   const openDay = (iso: IsoDate) => slideTo('next', () => nav({ name: 'diaryDay', date: iso }));
   const tab = (t: PaperTab) => {
     if (t === 'home') slideTo('next', () => nav({ name: 'news' }));
-    if (t === 'today') openToday(nav);
+    if (t === 'notebook') openNotebook(nav);
   };
   const root = useRef<HTMLDivElement>(null);
   // 밀면 달이 아니라 화면 전체가 하단 메뉴 다음 칸(홈)으로 (2026-12-07). 캘린더가 첫 칸이라 → 밀기는 없다
@@ -64,8 +64,8 @@ export function CalendarScreen({ session, board, nav }: { session: Session; boar
 
   return (
     <div ref={root} className="diary dcal">
-      {/* 위 줄 '발행 하나·도윤'은 없앴다 (2026-12-10 사용자 요청) */}
-      <DiaryMasthead title="Calendar" sub="우리 캘린더" />
+      {/* 위 줄 '발행 하나·도윤'과 면 이름 '우리 캘린더'는 없앴다 (2026-12-10 사용자 요청). CALENDAR가 제목 */}
+      <DiaryMasthead title="Calendar" />
 
       <div className="dcal__bar">
         <button type="button" className="dcal__nav" aria-label="지난달" disabled={shiftMonth(ym, -1) < minMonth} onClick={() => go(-1)}>‹</button>

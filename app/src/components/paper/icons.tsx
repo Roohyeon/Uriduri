@@ -99,8 +99,8 @@ export const PlusIcon = ({ size = 20 }: { size?: number }) => (
  */
 export const NAV_ICON_SIZE = 22;
 export const NAV_ICON_STROKE = 1.7;
-export const NAV_ICONS: Record<'calendar' | 'home' | 'today', (p: IconProps) => ReactNode> = {
+export const NAV_ICONS: Record<'calendar' | 'home' | 'notebook', (p: IconProps) => ReactNode> = {
   calendar: CalendarIcon,
   home: HomeIcon,
-  today: TodayIcon,
+  notebook: NotebookIcon,
 };

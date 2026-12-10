@@ -7,8 +7,8 @@ import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
 import { backend, BackendError } from '../services';
 import { DeleteSheet, DraftArticle, NewsArticle, type DraftInput } from '../components/diary/DayArticle';
-import { weekdayOf } from '../components/paper';
-import { draftRequested, longLabel, useEntriesByDate } from './diaryShared';
+import { BottomNav, weekdayOf, type PaperTab } from '../components/paper';
+import { draftRequested, longLabel, openNotebook, useEntriesByDate } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
 import type { Receipt } from '../data';
 import './DiaryScreen.css';
@@ -160,6 +160,13 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
   useSwipe(rootRef, { onRight: () => { if (!busyRef.current) slideTo('prev', () => nav({ name: 'news' })); } });
 
   const loading = board.status === 'loading' && !board.records.length;
+  // 하단 메뉴 (2026-12-10 사용자 요청: 일기면에도 보인다). 캘린더에서 날짜를 눌러 들어오므로 캘린더 칸에 불을 켠다
+  const tab = (t: PaperTab) => {
+    if (busyRef.current) return;
+    if (t === 'calendar') slideTo('prev', () => nav({ name: 'calendar' }));
+    if (t === 'home') slideTo('prev', () => nav({ name: 'news' }));
+    if (t === 'notebook') openNotebook(nav);
+  };
 
   const onPageTap = (e: MouseEvent<HTMLDivElement>) => {
     if (loading || drafting) return;
@@ -273,7 +280,8 @@ export function DiaryDayScreen({ session, board, nav, onPublished, date }: {
       </div>
 
       {/* 하단 메뉴는 화면 위에 떠 있다. 날짜 넘기기 줄은 없앴다 — 날짜는 요일 줄로 고른다 (2026-12-09 사용자 요청) */}
-      {/* 일기면에서는 하단 메뉴를 보이지 않는다 (2026-12-09 사용자 요청). 홈으로는 오른쪽으로 밀어서 간다 */}
+      {/* 글을 쓰거나 고치는 동안에는 하단 메뉴를 숨긴다 */}
+      {!drafting && !editId && <BottomNav current="calendar" onNavigate={tab} />}
       {delId && <DeleteSheet deleting={deleting} failed={delFailed} onKeep={() => setDelId(undefined)} onDelete={() => void removeArticle()} />}
     </div>
   );

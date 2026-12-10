@@ -7,12 +7,12 @@ import { partnerPickNotice, pickFrontPage, pickNoticeSeen } from '../lib/cover';
 import { getHomeBlocks, getSwipeTarget, HOME_BLOCKS, setHomeBlocks, type HomeBlock } from '../lib/prefs';
 import { useSwipe } from '../lib/useSwipe';
 import { slideTo } from '../lib/motion';
-import { BottomNav, NewsHeader, NotebookIcon, weekdayOf, type PaperTab } from '../components/paper';
+import { BottomNav, NewsHeader, weekdayOf, type PaperTab } from '../components/paper';
 import { HomePills } from '../components/home/HomePills';
 import { ScheduleBlock } from '../components/home/ScheduleBlock';
 import { Sheet } from '../components/ui';
 import { iGa } from '../components/diary/DayArticle';
-import { openToday, useEntriesByDate, writeToday } from './diaryShared';
+import { openNotebook, useEntriesByDate, writeToday } from './diaryShared';
 import type { BoardData, Nav, Session } from '../App';
 import './NewsScreen.css';
 
@@ -69,12 +69,12 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
   const openDay = (iso: IsoDate) => slideTo('next', () => nav({ name: 'diaryDay', date: iso }));
   const tab = (t: PaperTab) => {
     if (t === 'calendar') slideTo('prev', () => nav({ name: 'calendar' }));
-    if (t === 'today') openToday(nav);
+    if (t === 'notebook') openNotebook(nav);
   };
 
   const root = useRef<HTMLDivElement>(null);
-  // 끝에서 밀면 하단 메뉴 순서대로: 오른쪽 끝 ← 오늘의 기록, 왼쪽 끝 → 캘린더. 가운데서 왼쪽으로 밀면 설정에서 고른 화면 (2026-12-03)
-  useSwipe(root, { onLeft: () => openSwipeTarget(nav), onEdgeLeft: () => tab('today'), onEdgeRight: () => tab('calendar') });
+  // 끝에서 밀면 하단 메뉴 순서대로: 오른쪽 끝 ← 스티커 다이어리, 왼쪽 끝 → 캘린더. 가운데서 왼쪽으로 밀면 설정에서 고른 화면 (2026-12-03)
+  useSwipe(root, { onLeft: () => openSwipeTarget(nav), onEdgeLeft: () => tab('notebook'), onEdgeRight: () => tab('calendar') });
 
   // 블록 어디든 꾹 누르면 빼기·순서 바꾸기 (블록 안 버튼 위에서도. 2026-12-03 사용자 요청)
   // 꾹 누르기가 걸리면 손을 뗄 때 생기는 클릭(그날 일기면 열기)은 막는다. 손가락이 움직이면(스크롤) 취소
@@ -161,14 +161,7 @@ export function NewsScreen({ session, board, nav, onRefresh }: {
           <div key={b} className="home-block" onPointerDown={holdDown(b)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel} onClickCapture={swallowClick} onContextMenu={(e) => { e.preventDefault(); holdCancel(); setBlockMenu(b); }}>
             <ScheduleBlock byDate={byDate} onOpenDay={openDay} />
           </div>
-        ) : b === 'notebook' ? (
-          <div key={b} className="home-block" onPointerDown={holdDown(b)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel} onClickCapture={swallowClick} onContextMenu={(e) => { e.preventDefault(); holdCancel(); setBlockMenu(b); }}>
-            <button type="button" className="home-link" onClick={() => slideTo('next', () => nav({ name: 'notebook' }))}>
-              <NotebookIcon size={22} stroke={1.7} />
-              <span className="home-link__name">스티커 다이어리</span>
-              <span aria-hidden="true">›</span>
-            </button>
-          </div>
+
         ) : (
           // 알약은 꾹 누르면 항목 고치기라, 블록 꾹 누르기 메뉴는 걸지 않는다. 빼기는 [+] 창에서
           <HomePills key={b} kind={b} />

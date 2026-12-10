@@ -15,7 +15,7 @@
 .front { margin-top: 14px; padding: 10px 0 24px; border-top: var(--line-heavy); border-bottom: var(--line-solid); }
 .front__link { display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .front__dateline { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.08em; }
-.front__photo { display: block; margin: 0 -16px; }
+.front__photo { display: block; margin: 0; } /* 화면 여백(16px) 안에 둔다 (2026-12-10 사용자 요청, 예전 지면 폭 가득) */
 .front__photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--color-photo-empty); }
 .front__photo--empty { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--color-photo-empty); }
 .front__photo.front__photo--empty { width: auto; }
@@ -25,7 +25,7 @@
 .front__chosen { font-weight: 700; }
 .front__cta { display: flex; margin: 14px auto 0; }
 /* 빈 사진 칸 = 오늘 글 쓰기 버튼: 칸 한가운데에 단추 모양 (2026-12-03) */
-.front__photo.front__write { display: flex; align-items: center; justify-content: center; width: calc(100% + 32px); padding: 0; font: inherit; border: 0; cursor: pointer; }
+.front__photo.front__write { display: flex; align-items: center; justify-content: center; width: 100%; padding: 0; font: inherit; border: 0; cursor: pointer; }
 .front__write .front__cta { margin: 0; pointer-events: none; }
 /* 불러오는 중: 깜빡이지 않는 빈 틀 (design.md 5장) */
 
@@ -53,10 +53,6 @@ button.pill::after { content: ''; position: absolute; inset: -6px 0; }
 /* ④ 홈에 더한 블록 */
 .home-block { padding: 14px 0; border-bottom: var(--line-solid); -webkit-touch-callout: none; }
 .home-add { display: flex; justify-content: center; padding: 18px 0 4px; }
-/* 스티커 다이어리 줄 (홈에 더하기, 2026-12-10) */
-.home-link { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--touch-min); padding: 0; font: inherit; font-size: var(--text-label); font-weight: 600; letter-spacing: 0.08em; text-align: left; color: var(--color-ink); background: none; border: 0; cursor: pointer; }
-.home-link__name { flex: 1; }
-.home-link:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 .block-list { margin: 0; padding: 0; list-style: none; }
 .block-list__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: var(--line-solid); }
 .block-list__name { display: block; font-weight: 600; }

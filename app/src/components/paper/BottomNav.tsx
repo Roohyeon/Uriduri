@@ -1,14 +1,15 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react';
 import { NAV_ICON_SIZE, NAV_ICON_STROKE, NAV_ICONS } from './icons';
 
-export type PaperTab = 'calendar' | 'home' | 'today';
+export type PaperTab = 'calendar' | 'home' | 'notebook';
 
-/** 메뉴 순서·이름 (기획서 6-4, 2026-12-03 변경: 왼쪽부터 캘린더·홈·오늘). 아이콘은 icons.tsx의 NAV_ICONS에서만 정한다
- *  가운데 홈 = 대표화면(이번 주 1면), 오른쪽 오늘 = 오늘의 기록(오늘 일기면) */
+/** 메뉴 순서·이름 (기획서 6-4). 아이콘은 icons.tsx의 NAV_ICONS에서만 정한다
+ *  가운데 홈 = 대표화면(이번 주 1면), 오른쪽 = 스티커 다이어리 (2026-12-10 사용자 요청: 예전 '오늘의 기록' 자리).
+ *  일기면(Dear Diary)은 캘린더에서 날짜를 눌러 들어간다 */
 const TABS: { id: PaperTab; name: string }[] = [
   { id: 'calendar', name: '캘린더' },
   { id: 'home', name: '홈' },
-  { id: 'today', name: '오늘의 기록' },
+  { id: 'notebook', name: '스티커 다이어리' },
 ];
 
 /**

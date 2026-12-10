@@ -23,13 +23,11 @@ export function setSwipeTarget(v: SwipeTarget) {
 }
 
 /** 홈에 더할 수 있는 블록 (기획서 6-4 ④). 처음 홈에는 아무것도 없고, 할 일·버킷리스트도 여기서 더한다 (2026-12-10 사용자 요청) */
-export type HomeBlock = 'schedule' | 'todo' | 'bucket' | 'notebook';
+export type HomeBlock = 'schedule' | 'todo' | 'bucket';
 export const HOME_BLOCKS: { id: HomeBlock; name: string; note?: string }[] = [
   { id: 'schedule', name: '편성표', note: '한 주 7일을 하루 한 줄로' },
   { id: 'todo', name: '우리의 할 일' },
   { id: 'bucket', name: '버킷리스트' },
-  // 스티커 다이어리 들어가는 줄 — 캘린더의 공책 아이콘을 여기로 옮겼다 (2026-12-10 사용자 요청)
-  { id: 'notebook', name: '스티커 다이어리', note: '사진과 스티커로 꾸미는 공책' },
 ];
 const BLOCKS_KEY = 'uriduri:homeBlocks';
 export function getHomeBlocks(): HomeBlock[] {
