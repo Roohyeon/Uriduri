@@ -14,7 +14,7 @@
 /* ② 1면 기사 */
 .front { margin-top: 14px; padding: 10px 0 24px; border-top: var(--line-heavy); border-bottom: var(--line-solid); }
 .front__link { display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.front__dateline { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-size: var(--text-meta); font-weight: 600; letter-spacing: 0.08em; }
+.front__dateline { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-size: var(--text-label); font-weight: 600; letter-spacing: 0.08em; }
 .front__photo { display: block; margin: 0 -16px; }
 .front__photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--color-photo-empty); }
 .front__photo--empty { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--color-photo-empty); }
@@ -72,7 +72,7 @@ button.pill::after { content: ''; position: absolute; inset: -6px 0; }
   font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
 }
 .sched__day { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
-.sched__dayname { font-size: 10px; letter-spacing: 0.06em; }
+.sched__dayname { font-size: var(--text-meta); letter-spacing: 0.06em; }
 .sched__daynum { font-family: var(--font-serif); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sched__thumb { position: relative; display: block; width: 48px; height: 48px; background: var(--color-photo-empty); }
 .sched__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
