@@ -171,12 +171,13 @@ export function OnboardingScreen() {
               그림 자리
             </div>
             <div className="flex-1" />
-            <h1 className="m-0 text-center font-serif text-title leading-[1.35] font-bold break-keep outline-none">
+            {/* 글자 크기: 제목은 다음 질문 화면과 같은 24px, 설명 16px (2026-12-14 사용자 요청, 예전 18·14px) */}
+            <h1 className="m-0 mt-6 text-center font-serif text-masthead leading-[1.3] font-bold break-keep outline-none">
               {INTRO[page - 1].title[0]}
               <br />
               {INTRO[page - 1].title[1]}
             </h1>
-            <p className="mt-2 mb-0 text-center text-content leading-[1.5] text-ink-soft break-keep">
+            <p className="mt-3 mb-0 text-center text-[16px] leading-[1.5] text-ink-soft break-keep">
               {INTRO[page - 1].line[0]}
               <br />
               {INTRO[page - 1].line[1]}
