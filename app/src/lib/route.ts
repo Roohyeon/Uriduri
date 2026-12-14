@@ -1,12 +1,16 @@
 // 주소 ↔ 화면 (디자인 보류 C4: 주소에 화면을 반영해 새로고침·뒤로가기가 되게) — 순수 함수
+// v7 (2026-12-11): 1차는 홈 · Dear Diary(+새 기록) · 캘린더 · 설정 · 처음 들어오는 길.
+// 1차에 없는 화면(찜 목록, 스티커 다이어리, 기사 글 상세·고치기)은 주소에서만 뺀다. 예전 화면 코드가 이름을 쓰므로 타입에는 남긴다.
 // 2026-12-03 기획서 5장 화면 구성: 홈 · 캘린더 · 일기면 · 기사 글 상세 · 찜 목록 · 스티커 다이어리 · 설정 · 처음 화면들
 export type Route =
   /** 홈 — 이번 주 1면 */
   | { name: 'news' }
   /** 한 달 캘린더 */
   | { name: 'calendar' }
-  /** 하루 일기면 (/diary/2026-12-02) */
+  /** Dear Diary 그날 (/diary/2026-12-02). 고른 날을 주소에 남긴다 */
   | { name: 'diaryDay'; date: string }
+  /** 새 기록 (/diary/new) — 임시 규칙: 오늘 기록만 */
+  | { name: 'compose' }
   /** 찜 목록 (예전 사진첩 자리) */
   | { name: 'likes' }
   /** 스티커 다이어리 */
@@ -30,12 +34,10 @@ const table: [RegExp, (m: RegExpExecArray) => Route][] = [
   [/^\/$/, () => ({ name: 'news' })],
   [/^\/calendar$/, () => ({ name: 'calendar' })],
   [/^\/diary\/(\d{4}-\d{2}-\d{2})$/, (m) => ({ name: 'diaryDay', date: m[1] })],
-  [/^\/likes$/, () => ({ name: 'likes' })],
-  [/^\/notebook$/, () => ({ name: 'notebook' })],
-  // 없앤 화면의 예전 주소 — 즐겨찾기가 깨지지 않게 가까운 화면으로 (2026-12-03)
-  [/^\/(board|decor|cover|new)$/, () => ({ name: 'news' })],
-  [/^\/diary$/, () => ({ name: 'calendar' })],
-  [/^\/album$/, () => ({ name: 'likes' })],
+  [/^\/diary\/new$/, () => ({ name: 'compose' })],
+  // 1차에 없는 화면과 없앤 화면의 예전 주소 — 즐겨찾기가 깨지지 않게 홈으로 (v7)
+  [/^\/(board|decor|cover|new|likes|notebook|album)$/, () => ({ name: 'news' })],
+  [new RegExp(`^/r/${ID}(/edit)?$`), () => ({ name: 'news' })],
   [/^\/login$/, () => ({ name: 'login' })],
   [/^\/welcome\/intro$/, () => ({ name: 'intro' })],
   [new RegExp(`^/i/${ID}$`), (m) => ({ name: 'invite', token: m[1] })],
@@ -44,13 +46,13 @@ const table: [RegExp, (m: RegExpExecArray) => Route][] = [
   [/^\/welcome\/anniversary$/, () => ({ name: 'anniversary' })],
   [/^\/room\/new$/, () => ({ name: 'noroom' })],
   [/^\/room\/created$/, () => ({ name: 'created' })],
-  [new RegExp(`^/r/${ID}$`), (m) => ({ name: 'detail', id: m[1] })],
-  [new RegExp(`^/r/${ID}/edit$`), (m) => ({ name: 'edit', id: m[1] })],
   [/^\/settings$/, () => ({ name: 'settings' })],
 ];
 
-export function parseRoute(pathname: string): Route {
+/** today: '/diary'만 적힌 주소를 오늘 Dear Diary로 열 때 쓴다 */
+export function parseRoute(pathname: string, today?: string): Route {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (path === '/diary') return today ? { name: 'diaryDay', date: today } : { name: 'news' };
   for (const [re, make] of table) {
     const m = re.exec(path);
     if (m) return make(m);
@@ -63,6 +65,7 @@ export function routePath(r: Route): string {
     case 'news': return '/';
     case 'calendar': return '/calendar';
     case 'diaryDay': return `/diary/${r.date}`;
+    case 'compose': return '/diary/new';
     case 'likes': return '/likes';
     case 'notebook': return '/notebook';
     case 'login': return '/login';
@@ -82,9 +85,10 @@ export function routePath(r: Route): string {
 
 /** 탭 제목에 쓰는 화면 이름 */
 export const routeTitle: Record<Route['name'], string> = {
-  news: '이번 주 1면',
+  news: '홈',
   calendar: '캘린더',
-  diaryDay: '일기면',
+  diaryDay: 'Dear Diary',
+  compose: '새 기록',
   likes: '찜 목록',
   notebook: '스티커 다이어리',
   login: '로그인',

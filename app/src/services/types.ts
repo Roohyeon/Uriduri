@@ -88,7 +88,7 @@ export type StampInput = Omit<StampRec, 'userId'>;
 export type PeekResult = { status: InviteStatus; creatorNickname?: string };
 export type Invite = { token: string; expiresAt: number };
 
-export interface Backend {
+export interface Backend extends BackendV7 {
   readonly mode: 'local' | 'supabase';
 
   // 로그인 (R1)
@@ -163,4 +163,82 @@ export class BackendError extends Error {
   constructor(public code: string, message = code) {
     super(message);
   }
+}
+
+/* ───────────────────────── v7 (2026-12-11, prd v7 6-2·6-3) ─────────────────────────
+ * 기록 entry · 하트 heart · 답글 reply · 1면 front · 할 일 todo.
+ * 지금은 기기 안(local) 구현만. 서버로 옮길 때 같은 모양으로 바꿔 끼운다. 사진만 지금 Supabase Storage(설정이 있을 때).
+ */
+
+/** 기록 하나: 사진 1장(필수) + 제목(필수) + 내용(선택). 하루에 여러 개 */
+export type Entry = {
+  id: string;
+  roomId: string;
+  authorId: string;
+  /** 그날 */
+  date: IsoDate;
+  /** 올린 시각 */
+  createdAt: number;
+  updatedAt: number;
+  photoPath: string;
+  photoW: number;
+  photoH: number;
+  title: string;
+  body?: string;
+};
+/** 하트: 상대 기록에만, 한 사람당 하나 */
+export type Heart = { entryId: string; userId: string; at: number };
+/** 답글: 한 줄 100자. 내 기록에는 상대만, 상대 기록에는 나만 */
+export type Reply = { id: string; entryId: string; authorId: string; text: string; at: number; updatedAt?: number };
+/** 1면 제안: 다른 한 사람이 좋아요 하면 그 주 1면 */
+export type FrontProposal = { entryId: string; proposedBy: string; week: IsoDate; at: number };
+/** 그 주 1면 (주 = 월요일 날짜) */
+export type Front = { week: IsoDate; entryId: string; at: number };
+/** 할 일: 적은 사람만 체크·고치기·지우기 */
+export type Todo = { id: string; roomId: string; authorId: string; text: string; date: IsoDate; done: boolean; doneAt?: number; createdAt: number };
+
+/** 한 주(월~일)의 기록과 딸린 것 */
+export type DiaryWeek = {
+  entries: Entry[];
+  hearts: Heart[];
+  replies: Reply[];
+  proposals: FrontProposal[];
+  front: Front | null;
+};
+
+export type EntryInput = { date: IsoDate; title: string; body?: string; photo: PreparedPhoto };
+export type EntryPatch = { title: string; body?: string; photo?: PreparedPhoto };
+
+/** v7 함수. Backend에 더한다 (예전 함수는 그대로) */
+export interface BackendV7 {
+  /** 그 주(월요일) 기록·하트·답글·1면 제안·1면 */
+  listWeek(monday: IsoDate): Promise<DiaryWeek>;
+  /** 기간 안의 기록 (캘린더용) */
+  listEntries(from: IsoDate, to: IsoDate): Promise<Entry[]>;
+  addEntry(input: EntryInput): Promise<Entry>;
+  /** 내 기록만 */
+  updateEntry(id: string, patch: EntryPatch): Promise<Entry>;
+  /** 내 기록만. 하트·답글·1면 제안·1면도 같이 지운다 */
+  deleteEntry(id: string): Promise<void>;
+  /** 상대 기록에만. 켜졌으면 true */
+  toggleHeart(entryId: string): Promise<boolean>;
+  addReply(entryId: string, text: string): Promise<Reply>;
+  /** 내 답글만 */
+  updateReply(id: string, text: string): Promise<void>;
+  deleteReply(id: string): Promise<void>;
+  /** 1면으로 제안 (누구 기록이든) */
+  proposeFront(entryId: string): Promise<void>;
+  /** 제안에 답하기 (제안한 사람이 아닌 사람만) */
+  answerFront(entryId: string, yes: boolean): Promise<void>;
+  /** 그 주 1면 */
+  getFront(monday: IsoDate): Promise<Front | null>;
+  entryPhotoUrl(path: string): Promise<string>;
+
+  /** 데이터가 바뀌면 부른다 (기기 안 구현: 다른 창에서 저장했을 때). 돌려준 함수로 그만 듣는다 */
+  onChange(cb: () => void): () => void;
+
+  listTodos(): Promise<Todo[]>;
+  addTodo(text: string, date: IsoDate): Promise<Todo>;
+  updateTodo(id: string, patch: { text?: string; date?: IsoDate; done?: boolean }): Promise<void>;
+  deleteTodo(id: string): Promise<void>;
 }

@@ -8,6 +8,8 @@ import { LIMITS, isValidText, countChars } from '../lib/text';
 import type { StampShape } from '../data';
 import { isIsoDate } from '../lib/dates';
 import { clearDiaryPhotos } from './diaryPhotos';
+import { clearEntryPhotos, removeEntryPhoto } from './entryPhotos';
+import { createLocalV7, emptyV7, wipeRoomV7, type V7Tables } from './localV7';
 import {
   BackendError,
   type Backend,
@@ -27,7 +29,7 @@ import {
 
 type InviteRow = { token: string; roomId: string; createdAt: number; usedBy?: string; revokedAt?: number };
 type RoomRow = { id: string; createdBy: string; anniversary: string; nextNo: number; joinNoticeSeen: boolean };
-type DB = {
+type DB = V7Tables & {
   profiles: Record<string, Profile>;
   rooms: Record<string, RoomRow>;
   members: { roomId: string; userId: string; joinedAt: number }[];
@@ -43,7 +45,7 @@ type DB = {
 const DB_KEY = 'uriduri.local.db';
 const SHAPES: StampShape[] = ['circle', 'heart', 'triangle'];
 const PERSON_KEY = 'uriduri.local.person';
-const empty = (): DB => ({ profiles: {}, rooms: {}, members: [], invites: {}, receipts: {}, positions: {}, reads: [], events: [], homeItems: {} });
+const empty = (): DB => ({ ...emptyV7(), profiles: {}, rooms: {}, members: [], invites: {}, receipts: {}, positions: {}, reads: [], events: [], homeItems: {} });
 
 /** 예전에 저장한 기사 글에는 답글·찜·대표 칸이 없다 → 빈 값으로 채운다 */
 const normalize = (r: ReceiptRec): ReceiptRec => ({ ...r, replies: r.replies ?? [], likes: r.likes ?? [], picks: r.picks ?? [] });
@@ -91,6 +93,11 @@ const sessionKey = () => `uriduri.local.session.${localPerson()}`;
 function failIf(op: string) {
   if (localStorage.getItem('uriduri.local.fail') === op) throw new BackendError('network', `로컬 실패 흉내: ${op}`);
 }
+/** 개발용 느린 연결 흉내: localStorage 'uriduri.local.slow' = 밀리초 (불러오는 중·올리는 중 상태 확인용) */
+async function slow() {
+  const ms = Number(localStorage.getItem('uriduri.local.slow')) || 0;
+  if (ms > 0) await new Promise((r) => setTimeout(r, Math.min(ms, 10000)));
+}
 
 // ───────── 사진 저장 (IndexedDB) ─────────
 function idb(): Promise<IDBDatabase> {
@@ -124,6 +131,7 @@ async function wipeRoom(db: DB, roomId: string) {
   Object.keys(db.invites).forEach((t) => { if (db.invites[t].roomId === roomId) delete db.invites[t]; });
   delete db.rooms[roomId];
   delete db.homeItems[roomId];
+  for (const path of wipeRoomV7(db, roomId)) await removeEntryPhoto(path); // v7 기록·할 일
 }
 
 /** 지금 흉내 내는 사람(A 또는 B)의 계정(카카오·구글 둘 다)을 지운다. 방에 아무도 안 남으면 방도 지운다 */
@@ -154,6 +162,7 @@ export async function resetAllLocal() {
     req.onsuccess = req.onerror = req.onblocked = () => resolve();
   });
   await clearDiaryPhotos(); // 홈 카메라로 찍은 사진
+  await clearEntryPhotos(); // v7 기록 사진
 }
 
 // ───────── 구현 ─────────
@@ -198,6 +207,7 @@ export function createLocalBackend(): Backend {
 
   return {
     mode: 'local',
+    ...createLocalV7<DB>({ load, save, me, roomId: (db) => roomOrThrow(db).id, failIf, slow }),
 
     async getUser(): Promise<User | null> {
       const p = localStorage.getItem(sessionKey()) as Provider | null;
@@ -537,7 +547,9 @@ export function createLocalBackend(): Backend {
       fresh.reads = fresh.reads.filter((r) => !ids.has(r.receiptId));
       delete fresh.rooms[room.id];
       delete fresh.homeItems[room.id];
+      const v7Photos = wipeRoomV7(fresh, room.id); // v7 기록·하트·답글·1면·할 일
       save(fresh);
+      for (const path of v7Photos) await removeEntryPhoto(path);
     },
 
     async deleteAccount() {
@@ -570,3 +582,11 @@ export function createLocalBackend(): Backend {
     },
   };
 }
+
+/** 개발용 흉내 스위치 (DevPersonSwitch): 실패할 동작('publish' 등)과 느린 연결(밀리초) */
+export const devSim = {
+  fail: (): string | null => localStorage.getItem('uriduri.local.fail'),
+  setFail: (op: string | null) => (op ? localStorage.setItem('uriduri.local.fail', op) : localStorage.removeItem('uriduri.local.fail')),
+  slow: (): number => Number(localStorage.getItem('uriduri.local.slow')) || 0,
+  setSlow: (ms: number) => (ms > 0 ? localStorage.setItem('uriduri.local.slow', String(ms)) : localStorage.removeItem('uriduri.local.slow')),
+};

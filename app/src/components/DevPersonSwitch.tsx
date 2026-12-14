@@ -1,20 +1,26 @@
 import { useState } from 'react';
-import { localPerson, resetAllLocal, resetLocalPerson, switchLocalPerson } from '../services/local';
+import { devSim, localPerson, resetAllLocal, resetLocalPerson, switchLocalPerson } from '../services/local';
 
 /**
  * 로컬 모드 전용 개발 도구 (묶음 5에서 없어짐).
  * - 한 브라우저에서 두 사람(A, B)을 번갈아 흉내 내서 초대·NEW·도장을 확인한다.
  * - 꼬였을 때: 지금 사람만 초기화 / 전부 초기화
  */
-export function DevPersonSwitch({ partnerName }: { partnerName?: string }) {
+export function DevPersonSwitch({ partnerName, place = 'bottom' }: { partnerName?: string; place?: 'top' | 'bottom' }) {
   const p = localPerson();
   const [open, setOpen] = useState(false);
+  // v7 확인용: 올리기 실패 흉내, 느린 연결 흉내 (불러오는 중·올리는 중 상태)
+  const [fail, setFail] = useState(devSim.fail() === 'publish');
+  const [slow, setSlow] = useState(devSim.slow() > 0);
   const other = p === 'A' ? 'B' : 'A';
   const item = 'block min-h-11 w-full px-3 text-left text-sm hover:bg-counter';
   return (
-    <div className="fixed left-2 z-[70] text-xs" style={{ bottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
+    <div
+      className={`fixed left-2 z-[70] flex text-xs ${place === 'top' ? 'flex-col-reverse' : 'flex-col'}`}
+      style={place === 'top' ? { top: '0.5rem' } : { bottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
+    >
       {open && (
-        <div role="menu" aria-label="개발용 도구" className="mb-2 w-64 overflow-hidden rounded-sm border border-edge bg-paper shadow-paper">
+        <div role="menu" aria-label="개발용 도구" className="my-2 w-64 overflow-hidden rounded-sm border border-edge bg-paper shadow-paper">
           <button type="button" role="menuitem" className={item} onClick={() => { switchLocalPerson(); window.location.assign('/'); }}>
             {partnerName ? `${partnerName}(${other})` : `사람 ${other}`}(으)로 바꾸기
           </button>
@@ -39,6 +45,12 @@ export function DevPersonSwitch({ partnerName }: { partnerName?: string }) {
             }}
           >
             전부 초기화
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={fail} className={item} onClick={() => { devSim.setFail(fail ? null : 'publish'); setFail(!fail); }}>
+            올리기 실패 흉내 {fail ? '켜짐' : '꺼짐'}
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={slow} className={item} onClick={() => { devSim.setSlow(slow ? 0 : 1500); setSlow(!slow); }}>
+            느린 연결 흉내(1.5초) {slow ? '켜짐' : '꺼짐'}
           </button>
         </div>
       )}

@@ -1,0 +1,154 @@
+// 새 기록 (v7) — 사진과 제목이 있어야 올릴 수 있다. 하단 메뉴는 숨는다.
+// 기준: prd v7 6-2, 핸드오프 5·7장, 시안 design/uriduri/ui/src/screens/Compose.tsx, 02-Dear-Diary 5장
+import { useEffect, useRef, useState } from 'react';
+import { backend, type PreparedPhoto } from '../../services';
+import { preparePhoto } from '../../services/photos';
+import { todayIso } from '../../lib/dates';
+import { DIARY_LIMITS, isValidTitle } from '../../lib/diary';
+import { countChars } from '../../lib/text';
+import { useNav } from '../../components/v7/nav';
+import { Dialog, Icon, IconButton, Photo, PrimaryButton, Screen, SoftButton, Status } from '../../components/v7/ui';
+import { flash } from './diaryFlash';
+
+export function ComposeScreen() {
+  const nav = useNav();
+  // 임시 규칙: 오늘 기록만 쓴다 (지난 날 쓰기는 사용자에게 물음, 02-Dear-Diary 5장)
+  const [date] = useState(todayIso);
+  const [photo, setPhoto] = useState<{ p: PreparedPhoto; url: string } | null>(null);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [photoErr, setPhotoErr] = useState(false);
+  const [askLeave, setAskLeave] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.url);
+  }, [photo]);
+
+  const ready = !!photo && isValidTitle(title) && countChars(body) <= DIARY_LIMITS.body;
+  const dirty = !!photo || title.trim() !== '' || body.trim() !== '';
+
+  const backToDiary = () => {
+    if (flash.fromDiary()) {
+      flash.setFromDiary(false);
+      window.history.back();
+    } else nav({ name: 'diaryDay', date }, { replace: true });
+  };
+
+  const send = async () => {
+    if (!photo || !ready) return;
+    setSending(true);
+    setFailed(false);
+    try {
+      const e = await backend.addEntry({ date, title, body, photo: photo.p });
+      flash.setPosted(e.id);
+      backToDiary();
+    } catch {
+      setFailed(true); // 쓴 내용은 그대로 남는다
+      setSending(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <header className="shrink-0">
+        <div className="relative flex h-[52px] items-center justify-center">
+          <div className="absolute top-1/2 left-1 -translate-y-1/2">
+            <IconButton icon="back" label="뒤로" onClick={() => (dirty && !sending ? setAskLeave(true) : backToDiary())} />
+          </div>
+          <h1 className="m-0 font-serif text-title font-bold outline-none">새 기록</h1>
+        </div>
+        <div className="mx-4 border-t border-ink" />
+      </header>
+
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4">
+        {photo ? (
+          /* 사진이 있으면 사진 전체가 "사진 바꾸기" 버튼 (2026-12-11 사용자 결정) */
+          <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.click()} className="block w-full shrink-0 cursor-pointer rounded-card">
+            <Photo src={photo.url} className="aspect-[4/3] w-full rounded-card" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => file.current?.click()}
+            aria-label="사진 고르기"
+            className="flex aspect-[4/3] w-full shrink-0 cursor-pointer items-center justify-center rounded-card border border-dashed border-ink-soft text-ink-soft"
+          >
+            <Icon name="camera" size={28} />
+          </button>
+        )}
+        <input
+          ref={file}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            setPhotoErr(false);
+            try {
+              const p = await preparePhoto(f); // 줄이고 다시 그려 위치 정보를 지운다
+              setPhoto({ p, url: URL.createObjectURL(p.blob) });
+            } catch {
+              setPhotoErr(true);
+            }
+          }}
+        />
+        {photoErr && (
+          <p role="alert" className="m-0 mt-2 text-label text-seal-ink">
+            이 사진은 열 수 없어요. 다른 사진을 골라 주세요
+          </p>
+        )}
+
+        <label className="sr-only" htmlFor="c-title">
+          제목
+        </label>
+        <textarea
+          id="c-title"
+          value={title}
+          maxLength={DIARY_LIMITS.title}
+          onChange={(e) => setTitle(e.target.value.replace(/[\r\n]/g, ''))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+          placeholder="제목"
+          rows={1}
+          className="field field-line mt-4 min-h-11 w-full shrink-0 resize-none border-b border-ink bg-transparent py-2.5 font-serif text-input font-bold break-words [field-sizing:content] placeholder:font-sans placeholder:font-normal placeholder:text-ink-soft"
+        />
+        <label className="sr-only" htmlFor="c-body">
+          내용
+        </label>
+        <textarea
+          id="c-body"
+          value={body}
+          maxLength={DIARY_LIMITS.body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="내용 (안 써도 돼요)"
+          rows={5}
+          className="field field-box mt-3 min-h-[120px] w-full flex-1 resize-none bg-transparent text-input placeholder:text-ink-soft"
+        />
+      </main>
+
+      <footer className="shrink-0 px-4 pt-2 pb-safe">
+        {failed && (
+          <p role="alert" className="m-0 mb-2 text-center text-label text-seal-ink">
+            올리지 못했어요. 다시 눌러 주세요
+          </p>
+        )}
+        <Status text={sending ? '올리는 중' : undefined} />
+        <PrimaryButton disabled={!ready} busy={sending} onClick={() => void send()}>
+          {sending ? '올리는 중' : '올리기'}
+        </PrimaryButton>
+      </footer>
+
+      {askLeave && (
+        <Dialog title="쓴 내용을 버릴까요?">
+          <SoftButton onClick={() => setAskLeave(false)}>취소</SoftButton>
+          <PrimaryButton onClick={backToDiary}>버리기</PrimaryButton>
+        </Dialog>
+      )}
+    </Screen>
+  );
+}

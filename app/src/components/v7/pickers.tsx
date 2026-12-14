@@ -1,0 +1,90 @@
+// 시안 design/uriduri/ui/src/components/pickers.tsx를 옮긴 것. 값은 밖에서 받는다(설정·처음 설정에서 쓴다).
+import { useState } from 'react';
+import type { Gender } from '../../services';
+
+export function GenderPicker({ value, onChange }: { value: Gender; onChange: (g: Gender) => void }) {
+  const opt = (id: Gender, label: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={value === id}
+      onClick={() => onChange(id)}
+      className={`flex h-12 flex-1 cursor-pointer items-center justify-center rounded-full text-body font-semibold ${value === id ? 'bg-ink text-paper' : 'border border-ink-soft/80 bg-paper-fill'}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div role="radiogroup" aria-label="성별" className="flex gap-2">
+      {opt('female', '여자')}
+      {opt('male', '남자')}
+    </div>
+  );
+}
+
+/* 년·월·일 휠 — 가운데 줄이 고른 값.
+   손가락으로는 위아래 줄을 눌러 고르고, 키보드로는 칸에 초점을 두고 위·아래 화살표로 바꾼다. */
+type Col = { label: string; min: number; max: number; unit: string };
+const FADE = ['opacity-30', 'opacity-60', '', 'opacity-60', 'opacity-30'];
+
+export function DateWheel({ initial = [2025, 10, 25], onChange }: { initial?: [number, number, number]; onChange?: (v: [number, number, number]) => void }) {
+  const thisYear = new Date().getFullYear();
+  const [vals, setVals] = useState<[number, number, number]>(initial);
+  const daysIn = new Date(vals[0], vals[1], 0).getDate(); // 없는 날(2월 31일)을 고르지 못하게
+  const cols: Col[] = [
+    { label: '년', min: 2015, max: thisYear, unit: '년' },
+    { label: '월', min: 1, max: 12, unit: '월' },
+    { label: '일', min: 1, max: daysIn, unit: '일' },
+  ];
+  const set = (ci: number, v: number) => {
+    const next = vals.map((x, i) => (i === ci ? Math.min(cols[ci].max, Math.max(cols[ci].min, v)) : x)) as [number, number, number];
+    next[2] = Math.min(next[2], new Date(next[0], next[1], 0).getDate());
+    setVals(next);
+    onChange?.(next);
+  };
+  return (
+    <div role="group" aria-label="사귄 날" className="relative grid grid-cols-[1.4fr_1fr_1fr] gap-2">
+      <span aria-hidden="true" className="absolute top-[88px] right-0 left-0 h-11 rounded-card bg-paper-deep" />
+      {cols.map((c, ci) => {
+        const v = vals[ci];
+        return (
+          <div
+            key={c.label}
+            role="spinbutton"
+            tabIndex={0}
+            aria-label={c.label}
+            aria-valuemin={c.min}
+            aria-valuemax={c.max}
+            aria-valuenow={v}
+            aria-valuetext={`${v}${c.unit}`}
+            onKeyDown={(e) => {
+              const step = ({ ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 } as Record<string, number>)[e.key];
+              if (step) {
+                e.preventDefault();
+                set(ci, v + step);
+              }
+              if (e.key === 'Home') set(ci, c.min);
+              if (e.key === 'End') set(ci, c.max);
+            }}
+            className="relative flex flex-col rounded-card"
+          >
+            {[-2, -1, 0, 1, 2].map((o, i) => {
+              const x = v + o;
+              const ok = x >= c.min && x <= c.max;
+              return (
+                <span
+                  key={o}
+                  aria-hidden="true"
+                  onClick={() => ok && set(ci, x)}
+                  className={`flex h-11 items-center justify-center tnum ${ok && o ? 'cursor-pointer' : ''} ${o === 0 ? 'text-title font-bold' : `text-body text-ink-soft ${FADE[i]}`}`}
+                >
+                  {ok ? `${x}${c.unit}` : ''}
+                </span>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
