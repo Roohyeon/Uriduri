@@ -21,23 +21,35 @@ function Hatch({ id }: { id: string }) {
   );
   return (
     <defs>
-      {one('l', 5, 0.55)}
-      {one('m', 3.4, 0.65)}
-      {one('d', 2.4, 0.85)}
-      {cross('x', 3.4, 0.6)}
-      {cross('k', 2.2, 0.8)}
+      {one('l', 5, 0.45)}
+      {one('m', 3.4, 0.55)}
+      {one('d', 2.4, 0.7)}
+      {cross('x', 3.4, 0.5)}
+      {cross('k', 2.2, 0.65)}
       <pattern id={`${id}-h`} width="4" height="3" patternUnits="userSpaceOnUse">
-        <line x1="0" y1="1.5" x2="4" y2="1.5" stroke="currentColor" strokeWidth="0.6" />
+        <line x1="0" y1="1.5" x2="4" y2="1.5" stroke="currentColor" strokeWidth="0.5" />
       </pattern>
+      {/* 연필 느낌 (2026-12-14 사용자 요청: 딱딱하지 않게):
+          1) 낮은 주파수 노이즈로 선을 살짝 흔들어 손으로 그은 듯하게
+          2) 높은 주파수 노이즈로 종이 결처럼 군데군데 옅게 (흑연 가루 느낌) */}
+      <filter id={`${id}-pencil`} x="-3%" y="-3%" width="106%" height="106%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="3" xChannelSelector="R" yChannelSelector="G" result="wob" />
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="9" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.3 0 0 0 1.5" result="tooth" />
+        <feComposite in="wob" in2="tooth" operator="in" />
+      </filter>
     </defs>
   );
 }
 
 function Frame({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <svg viewBox="0 0 300 400" className="h-full w-full text-ink" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 300 400" className="h-full w-full" style={{ color: '#46423d' }} fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
       <Hatch id={id} />
-      {children}
+      <g filter={`url(#${id}-pencil)`}>
+        {children}
+      </g>
     </svg>
   );
 }
