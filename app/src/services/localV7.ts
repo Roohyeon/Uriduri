@@ -100,7 +100,7 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       const rid = roomId(db); // 혼자여도 쓸 수 있다 (prd 6-2)
       const id = uid();
       const photoPath = `${rid}/${id}.jpg`;
-      await putEntryPhoto(photoPath, input.photo.blob);
+      await putEntryPhoto(photoPath, input.photo.blob, input.onProgress);
       const now = Date.now();
       const e: Entry = {
         id,
@@ -152,8 +152,8 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
     },
     async toggleHeart(entryId) {
       const db = load();
-      const e = entryOf(db, entryId);
-      if (e.authorId === me()) throw new BackendError('forbidden', '상대 기록에만');
+      entryOf(db, entryId); // 없는 기록이면 여기서 멈춘다
+      // 내 기록에도 하트를 누를 수 있다 (2026-12-14 사용자 요청)
       const on = !db.hearts.some((h) => h.entryId === entryId && h.userId === me());
       db.hearts = on ? [...db.hearts, { entryId, userId: me(), at: Date.now() }] : db.hearts.filter((h) => !(h.entryId === entryId && h.userId === me()));
       save(db);
@@ -163,8 +163,7 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       failIf('reply');
       if (!isValidReply(text)) throw new BackendError('invalid', '답글');
       const db = load();
-      const e = entryOf(db, entryId);
-      if (e.authorId === me()) throw new BackendError('forbidden', '내 기록에는 상대만');
+      entryOf(db, entryId); // 없는 기록이면 여기서 멈춘다. 내 기록에도 답글을 남길 수 있다 (2026-12-14 사용자 요청)
       const r: Reply = { id: uid(), entryId, authorId: me(), text: text.trim(), at: Date.now() };
       db.entryReplies[r.id] = r;
       save(db);

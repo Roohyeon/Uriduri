@@ -23,13 +23,19 @@ function headers(extra: Record<string, string> = {}): Record<string, string> {
 const base = () => `${cfg().SUPABASE_URL!.replace(/\/+$/, '')}/storage/v1`;
 const enc = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
-async function sbPut(path: string, blob: Blob): Promise<void> {
-  const res = await fetch(`${base()}/object/${BUCKET}/${enc(path)}`, {
-    method: 'POST',
-    headers: headers({ 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true' }),
-    body: blob,
+/** fetch는 올리는 진행을 알려 주지 않아서 XMLHttpRequest로 올린다 (진행 0~100) */
+function sbPut(path: string, blob: Blob, onProgress?: (pct: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${base()}/object/${BUCKET}/${enc(path)}`);
+    Object.entries(headers({ 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true' })).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`사진 올리기 실패 ${xhr.status}`)));
+    xhr.onerror = () => reject(new Error('사진 올리기 실패'));
+    xhr.send(blob);
   });
-  if (!res.ok) throw new Error(`사진 올리기 실패 ${res.status}`);
 }
 async function sbSign(path: string): Promise<string> {
   const res = await fetch(`${base()}/object/sign/${BUCKET}/${enc(path)}`, {
@@ -82,9 +88,10 @@ function forget(path: string) {
   cache.delete(path);
 }
 
-export async function putEntryPhoto(path: string, blob: Blob): Promise<void> {
-  if (usingSupabase()) await sbPut(path, blob);
+export async function putEntryPhoto(path: string, blob: Blob, onProgress?: (pct: number) => void): Promise<void> {
+  if (usingSupabase()) await sbPut(path, blob, onProgress);
   else await run('readwrite', (s) => s.put(blob, path));
+  onProgress?.(100);
   forget(path);
 }
 

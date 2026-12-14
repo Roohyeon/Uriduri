@@ -14,7 +14,9 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
   const nav = useNav();
   // 열 때 보고 있던 날의 기록이 된다. 지난 날도 된다 (2026-12-14 사용자 결정). 오늘 뒤의 날·틀린 날짜는 오늘로
   const [date] = useState(() => clampDay(wanted, todayIso()));
-  const [photo, setPhoto] = useState<{ p: PreparedPhoto; url: string } | null>(null);
+  // 사진: 고르자마자 원본으로 미리 보여 주고, 줄이는 일(job)은 뒤에서 한다 → 올리기를 누를 때 기다림이 짧다 (2026-12-14)
+  const [photo, setPhoto] = useState<{ job: Promise<PreparedPhoto>; url: string } | null>(null);
+  const [progress, setProgress] = useState(0);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
@@ -44,8 +46,12 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
     if (!photo || !ready) return;
     setSending(true);
     setFailed(false);
+    setProgress(0);
     try {
-      const e = await backend.addEntry({ date, title, body, photo: photo.p });
+      const p = await photo.job; // 아직 줄이는 중이면 끝날 때까지 (0~10%)
+      setProgress(10);
+      const e = await backend.addEntry({ date, title, body, photo: p, onProgress: (pct) => setProgress(10 + Math.round(pct * 0.9)) });
+      setProgress(100);
       flash.setPosted(e.id);
       backToDiary();
     } catch {
@@ -70,14 +76,14 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
         {photo ? (
           /* 사진이 있으면 사진 전체가 "사진 바꾸기" 버튼 (2026-12-11 사용자 결정) */
           <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.click()} className="block w-full shrink-0 cursor-pointer rounded-card">
-            <Photo src={photo.url} className="aspect-[4/3] w-full rounded-card" />
+            <Photo src={photo.url} className="aspect-square w-full rounded-card" />
           </button>
         ) : (
           <button
             type="button"
             onClick={() => file.current?.click()}
             aria-label="사진 고르기"
-            className="flex aspect-[4/3] w-full shrink-0 cursor-pointer items-center justify-center rounded-card border border-dashed border-ink-soft text-ink-soft"
+            className="flex aspect-square w-full shrink-0 cursor-pointer items-center justify-center rounded-card border border-dashed border-ink-soft text-ink-soft"
           >
             <Icon name="camera" size={28} />
           </button>
@@ -92,12 +98,13 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
             e.target.value = '';
             if (!f) return;
             setPhotoErr(false);
-            try {
-              const p = await preparePhoto(f); // 줄이고 다시 그려 위치 정보를 지운다
-              setPhoto({ p, url: URL.createObjectURL(p.blob) });
-            } catch {
+            const job = preparePhoto(f); // 줄이고 다시 그려 위치 정보를 지운다
+            const entry = { job, url: URL.createObjectURL(f) };
+            setPhoto(entry);
+            job.catch(() => {
               setPhotoErr(true);
-            }
+              setPhoto((cur) => (cur === entry ? null : cur));
+            });
           }}
         />
         {photoErr && (
@@ -142,9 +149,27 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
           </p>
         )}
         <Status text={sending ? '올리는 중' : undefined} />
-        <PrimaryButton disabled={!ready} busy={sending} onClick={() => void send()}>
-          {sending ? '올리는 중' : '올리기'}
-        </PrimaryButton>
+        {sending ? (
+          /* 올리는 중: 버튼이 왼쪽부터 차오르고 도는 표시와 0~100% (2026-12-14 사용자 요청) */
+          <div
+            role="progressbar"
+            aria-label="올리는 중"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            className="relative flex h-12 w-full items-center justify-center overflow-hidden rounded-full bg-ink/35 text-body font-semibold text-paper"
+          >
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-ink transition-[width] duration-200" style={{ width: `${progress}%` }} />
+            <span className="relative flex items-center gap-2 tnum">
+              <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-paper/40 border-t-paper motion-reduce:animate-none" />
+              올리는 중 {progress}%
+            </span>
+          </div>
+        ) : (
+          <PrimaryButton disabled={!ready} onClick={() => void send()}>
+            올리기
+          </PrimaryButton>
+        )}
       </footer>
 
       {askLeave && (

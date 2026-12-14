@@ -32,6 +32,14 @@ test('달력 칸은 월요일 시작, 7의 배수', () => {
   assert.equal(monthCells('2027-02').filter(Boolean).length, 28);
 });
 
+test('설정에서 일요일 시작을 고르면 달력도 일요일부터', () => {
+  const dec = monthCells('2026-12', 'sun'); // 12월 1일은 화요일 → 앞 빈칸 2개
+  assert.equal(dec.indexOf('2026-12-01'), 2);
+  const nov = monthCells('2026-11', 'sun'); // 11월 1일은 일요일 → 빈칸 없음
+  assert.equal(nov[0], '2026-11-01');
+  assert.equal(nov.length % 7, 0);
+});
+
 test('달 넘기기 끝: 방을 만든 달 ~ 이번 달 다음 달', () => {
   assert.deepEqual(monthBounds('2026-10', '2026-12-14'), { min: '2026-10', max: '2027-01' });
 });

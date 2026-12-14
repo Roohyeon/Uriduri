@@ -22,9 +22,10 @@ export function daysInMonth(ym: YearMonth): number {
 export const lastDay = (ym: YearMonth): IsoDate => `${ym}-${String(daysInMonth(ym)).padStart(2, '0')}`;
 
 /** 달력 칸: 월요일 시작, 앞뒤 빈칸은 null, 7의 배수 */
-export function monthCells(ym: YearMonth): (IsoDate | null)[] {
+/** 달력 칸: 앞은 빈칸. start가 'sun'이면 일요일부터 (설정 > 달력 한 주 시작) */
+export function monthCells(ym: YearMonth, start: 'mon' | 'sun' = 'mon'): (IsoDate | null)[] {
   const first = firstDay(ym);
-  const lead = daysBetween(mondayOf(first), first);
+  const lead = (daysBetween(mondayOf(first), first) + (start === 'sun' ? 1 : 0)) % 7;
   const cells: (IsoDate | null)[] = [...Array(lead).fill(null), ...Array.from({ length: daysInMonth(ym) }, (_, i) => addDays(first, i))];
   while (cells.length % 7) cells.push(null);
   return cells;

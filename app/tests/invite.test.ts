@@ -13,11 +13,16 @@ test('두 명이 찬 방은 가득 (R3)', () => assert.equal(inviteStatus({ ...i
 test('이미 이 방 멤버면 안내 없이 열림 (R3)', () => assert.equal(inviteStatus({ ...inv, usedBy: 'u2' }, { ...base, userRoomId: 'room1', memberCount: 2 }), 'member'));
 test('다른 방에 속한 계정은 거절 (R3)', () => assert.equal(inviteStatus(inv, { ...base, userRoomId: 'room2' }), 'other_room'));
 test('없는 링크', () => assert.equal(inviteStatus(undefined, base), 'not_found'));
-test('토큰은 43자 base64url이고 매번 다르다', () => {
+test('토큰은 헷갈리는 글자 없는 8자이고 매번 다르다', () => {
   const a = newToken();
   const b = newToken();
-  assert.match(a, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(a, /^[A-HJ-NP-Za-km-z2-9]{8}$/);
   assert.notEqual(a, b);
+});
+test('짧은 링크(8자)에서도 토큰 꺼내기', () => {
+  assert.equal(parseInviteInput('https://uriduri.app/i/Ab3xK9pQ'), 'Ab3xK9pQ');
+  assert.equal(parseInviteInput('Ab3xK9pQ'), 'Ab3xK9pQ');
+  assert.equal(parseInviteInput('https://uriduri.app/i/Ab3xK9pQz'), null);
 });
 
 const T = 'GFZZteouylDD-oqI3wTGxctWMKbbdZJFRfpo-4YLphc';

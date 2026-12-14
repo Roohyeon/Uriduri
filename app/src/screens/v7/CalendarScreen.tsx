@@ -41,7 +41,7 @@ import {
   type YearMonth,
 } from "../../lib/calendar";
 import { addDays, todayIso, toIso, type IsoDate } from "../../lib/dates";
-import { WEEK_EN } from "../../lib/diary";
+import { getCalendarStart, weekHeads } from "../../lib/calendarStart";
 import { clip, countChars, isValidText } from "../../lib/text";
 import { useSwipe } from "../../lib/useSwipe";
 import { backend, type Entry, type Todo } from "../../services";
@@ -214,7 +214,7 @@ export function CalendarScreen({
   const gridRef = useRef<HTMLDivElement>(null);
   useSwipe(gridRef, { onLeft: () => move(1), onRight: () => move(-1) });
 
-  const cells = monthCells(ym);
+  const cells = monthCells(ym, getCalendarStart());
   const isThisMonth = ym === thisYm;
   const [y, m] = ym.split("-").map(Number);
 
@@ -289,7 +289,7 @@ export function CalendarScreen({
           className="flex flex-col gap-1"
         >
           <div aria-hidden="true" lang="en" className="grid grid-cols-7 gap-1">
-            {WEEK_EN.map((w) => (
+            {weekHeads(getCalendarStart()).map((w) => (
               <span
                 key={w}
                 className="py-1 text-center text-tiny font-semibold text-ink-soft"
@@ -715,7 +715,7 @@ function MiniMonth({
       ? monthOf(value)
       : thisYm,
   );
-  const cells = monthCells(ym);
+  const cells = monthCells(ym, getCalendarStart());
   return (
     <div className="mt-2 rounded-card bg-paper-deep p-2">
       <div className="flex items-center justify-between">
@@ -746,7 +746,7 @@ function MiniMonth({
         </button>
       </div>
       <div aria-hidden="true" lang="en" className="grid grid-cols-7">
-        {WEEK_EN.map((w) => (
+        {weekHeads(getCalendarStart()).map((w) => (
           <span
             key={w}
             className="py-1 text-center text-tiny font-semibold text-ink-soft"

@@ -1,6 +1,7 @@
 // Dear Diary (v7) — 하루 한 장. 그날 기록을 쓰고, 상대 기록에 반응한다.
 // 기준: prd v7 6-2, 핸드오프 4·5·7·8장, 시안 design/uriduri/ui/src/screens/Diary.tsx, dev/uriduri/prompts/02-Dear-Diary.md
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { backend, type DiaryWeek, type Entry, type Gender, type Member, type PreparedPhoto, type Reply } from '../../services';
 import { preparePhoto } from '../../services/photos';
 import { todayIso, type IsoDate } from '../../lib/dates';
@@ -223,21 +224,17 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
         <MineCard
           key={e.id}
           {...common}
-          hearts={heartsOf(e.id).length}
           replies={repliesOf(e.id).length}
+          onReply={() => openReply(e.id)}
           onMenu={() => setUi({ kind: 'menu', id: e.id })}
         />
       );
-    const liked = heartsOf(e.id).some((h) => h.userId === who.me);
     return (
       <PartnerCard
         key={e.id}
         {...common}
-        liked={liked}
-        hearts={heartsOf(e.id).length}
         replies={repliesOf(e.id).length}
         requested={!!prop && prop.proposedBy === who.me}
-        onHeart={() => toggleHeart(e.id)}
         onReply={() => openReply(e.id)}
         onFront={() => void propose(e.id)}
       />
@@ -310,6 +307,9 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
         {replyEntry ? (
           <ReplyBar
             title={replyEntry.title}
+            liked={heartsOf(replyEntry.id).some((h) => h.userId === who.me)}
+            hearts={heartsOf(replyEntry.id).length}
+            onHeart={() => toggleHeart(replyEntry.id)}
             text={replyText}
             editing={!!replyEdit}
             error={replyErr}
@@ -360,7 +360,6 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
           entry={uiEntry}
           photo={photoOf(uiEntry)}
           name={nameOf(uiEntry.authorId)}
-          mine={uiEntry.authorId === who.me}
           front={isFront(uiEntry.id)}
           liked={heartsOf(uiEntry.id).some((h) => h.userId === who.me)}
           hearts={heartsOf(uiEntry.id).length}
@@ -562,7 +561,7 @@ function OpenCard({ entry, photo, className, onOpen, onLongPress }: { entry: Ent
   );
 }
 
-function MineCard({ entry, photo, name, front, ask, lifted, onOpen, hearts, replies, onMenu }: CardProps & { hearts: number; replies: number; onMenu: () => void }) {
+function MineCard({ entry, photo, name, front, ask, lifted, onOpen, replies, onReply, onMenu }: CardProps & { replies: number; onReply: () => void; onMenu: () => void }) {
   return (
     <article data-entry={entry.id} className="ml-[25%] flex flex-col" aria-label={`${name}의 기록`}>
       {front && <div className="flex justify-end"><FrontLabel /></div>}
@@ -575,17 +574,12 @@ function MineCard({ entry, photo, name, front, ask, lifted, onOpen, hearts, repl
       </div>
       {ask && <AskBand {...ask} />}
       <OpenCard entry={entry} photo={photo} onOpen={onOpen} onLongPress={onMenu} className={`bg-paper-deep ${lifted ? 'shadow-lift' : 'shadow-card'}`} />
-      <div className="flex h-11 items-center justify-end gap-3 text-small text-ink-soft tnum">
-        <span className="flex items-center gap-1">
-          <Icon name="heart" size={18} filled={hearts > 0} />
-          <span className="sr-only">하트</span>
-          {hearts}
-        </span>
-        <span className="flex items-center gap-1">
-          <Icon name="reply" size={18} />
-          <span className="sr-only">답글</span>
+      {/* 하트는 답글 줄 왼쪽으로 옮겼다 (2026-12-14 사용자 요청). 내 기록에도 답글을 쓴다 */}
+      <div className="flex items-center justify-end">
+        <button type="button" aria-label={`답글 ${replies}`} onClick={onReply} className="flex h-11 min-w-11 cursor-pointer items-center justify-end gap-1 pl-2 text-small tnum">
+          <Icon name="reply" />
           {replies}
-        </span>
+        </button>
       </div>
     </article>
   );
@@ -599,14 +593,11 @@ function PartnerCard({
   ask,
   lifted,
   onOpen,
-  liked,
-  hearts,
   replies,
   requested,
-  onHeart,
   onReply,
   onFront,
-}: CardProps & { liked: boolean; hearts: number; replies: number; requested: boolean; onHeart: () => void; onReply: () => void; onFront: () => void }) {
+}: CardProps & { replies: number; requested: boolean; onReply: () => void; onFront: () => void }) {
   return (
     <article data-entry={entry.id} className="mr-[25%] flex flex-col" aria-label={`${name}의 기록`}>
       {front && <FrontLabel />}
@@ -617,10 +608,6 @@ function PartnerCard({
       {ask && <AskBand {...ask} />}
       <OpenCard entry={entry} photo={photo} onOpen={onOpen} className={`bg-card ${lifted ? 'shadow-lift' : 'shadow-card'}`} />
       <div className="flex items-center gap-1">
-        <button type="button" aria-pressed={liked} aria-label={`하트 ${hearts}`} onClick={onHeart} className="flex h-11 min-w-11 cursor-pointer items-center gap-1 pr-2 text-small tnum">
-          <Icon name="heart" filled={liked} />
-          {hearts}
-        </button>
         <button type="button" aria-label={`답글 ${replies}`} onClick={onReply} className="flex h-11 min-w-11 cursor-pointer items-center gap-1 pr-2 text-small tnum">
           <Icon name="reply" />
           {replies}
@@ -655,7 +642,7 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
       <div className="flex flex-col rounded-card bg-card p-2 shadow-lift">
         {/* 사진을 누르면 다른 사진으로 바꾼다 */}
         <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.click()} className="block w-full cursor-pointer rounded-photo">
-          <Photo src={next?.url ?? photo} className="aspect-[4/3] w-full rounded-photo" />
+          <Photo src={next?.url ?? photo} className="aspect-square w-full rounded-photo" />
         </button>
         <input
           ref={file}
@@ -736,7 +723,7 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
 }
 
 /* ---------- 답글 ---------- */
-function ReplyBar({ title, text, editing, error, onText, onClose, onSend }: { title: string; text: string; editing: boolean; error: boolean; onText: (v: string) => void; onClose: () => void; onSend: () => void }) {
+function ReplyBar({ title, liked, hearts, onHeart, text, editing, error, onText, onClose, onSend }: { title: string; liked: boolean; hearts: number; onHeart: () => void; text: string; editing: boolean; error: boolean; onText: (v: string) => void; onClose: () => void; onSend: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus({ preventScroll: true }), []);
   return (
@@ -756,6 +743,7 @@ function ReplyBar({ title, text, editing, error, onText, onClose, onSend }: { ti
           onSend();
         }}
       >
+        <HeartButton liked={liked} hearts={hearts} onClick={onHeart} />
         <label className="sr-only" htmlFor="reply-in">
           답글
         </label>
@@ -811,7 +799,6 @@ function ReadSheet({
   entry,
   photo,
   name,
-  mine,
   front,
   liked,
   hearts,
@@ -825,7 +812,6 @@ function ReadSheet({
   entry: Entry;
   photo?: string;
   name: string;
-  mine: boolean;
   front: boolean;
   liked: boolean;
   hearts: number;
@@ -838,31 +824,24 @@ function ReadSheet({
 }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState(false);
+  const [full, setFull] = useState(false);
   return (
     <Sheet label={entry.title} onClose={onClose} top={96}>
+      {full && photo && <PhotoViewer src={photo} label={entry.title} onClose={() => setFull(false)} />}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {front && <FrontLabel />}
         <div className="flex h-8 items-center gap-1">
           <span className="text-label font-semibold">{name}</span>
           <span className="text-tiny font-semibold text-ink-soft">{fmtTime(entry.createdAt)}</span>
         </div>
-        <Photo src={photo} label={entry.title} className="aspect-[4/3] w-full rounded-card" />
+        {/* 1:1로 보이고, 한 번 더 누르면 원본 비율 그대로 크게 (2026-12-14 사용자 요청) */}
+        <button type="button" aria-label="원본 사진 보기" onClick={() => setFull(true)} className="block w-full cursor-zoom-in rounded-card">
+          <Photo src={photo} label={entry.title} className="aspect-square w-full rounded-card" />
+        </button>
         <h2 className="mt-3 mb-0 font-serif text-masthead leading-[1.3] font-bold break-words [text-wrap:balance]">{entry.title}</h2>
         {entry.body && <p className="mt-2 mb-0 text-content tracking-[0.03em] break-words whitespace-pre-line">{entry.body}</p>}
         <div className="mt-4 border-t border-dashed border-ink-soft" />
         <div className="flex items-center gap-1">
-          {mine ? (
-            <span className="flex h-11 items-center gap-1 pr-2 text-small tnum">
-              <Icon name="heart" filled={hearts > 0} />
-              <span className="sr-only">하트</span>
-              {hearts}
-            </span>
-          ) : (
-            <button type="button" aria-pressed={liked} aria-label={`하트 ${hearts}`} onClick={onHeart} className="flex h-11 min-w-11 cursor-pointer items-center gap-1 pr-2 text-small tnum">
-              <Icon name="heart" filled={liked} />
-              {hearts}
-            </button>
-          )}
           <span className="flex h-11 items-center gap-1 pr-2 text-small tnum">
             <Icon name="reply" />
             <span className="sr-only">답글</span>
@@ -875,50 +854,48 @@ function ReadSheet({
           ))}
         </div>
       </div>
-      {/* 내 기록에는 상대만 답글을 남긴다 */}
-      {!mine && (
-        <form
-          className="pb-safe flex shrink-0 flex-col border-t border-line-soft px-4 pt-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await onSend(text)) setText('');
-            else setErr(true);
-          }}
-        >
-          {err && (
-            <p role="alert" className="m-0 mb-1 text-label text-seal-ink">
-              보내지 못했어요. 다시 눌러 주세요
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <label className="sr-only" htmlFor="sheet-reply">
-              답글
-            </label>
-            <input
-              id="sheet-reply"
-              maxLength={DIARY_LIMITS.reply}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setErr(false);
-              }}
-              placeholder="한 줄 답글"
-              enterKeyHint="send"
-              autoComplete="off"
-              className="field field-box h-11 min-w-0 flex-1 rounded-full border border-ink-soft/80 bg-paper-deep px-4 text-input placeholder:text-ink-soft"
-            />
-            <button
-              type="submit"
-              aria-label="보내기"
-              disabled={!isValidReply(text)}
-              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-paper disabled:cursor-default disabled:opacity-35"
-            >
-              <Icon name="up" size={20} />
-            </button>
-          </div>
-        </form>
-      )}
-      {mine && <div className="pb-safe" />}
+      {/* 내 기록에도 답글·하트 (2026-12-14 사용자 요청). 하트는 답글 줄 왼쪽 */}
+      <form
+        className="pb-safe flex shrink-0 flex-col border-t border-line-soft px-4 pt-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await onSend(text)) setText('');
+          else setErr(true);
+        }}
+      >
+        {err && (
+          <p role="alert" className="m-0 mb-1 text-label text-seal-ink">
+            보내지 못했어요. 다시 눌러 주세요
+          </p>
+        )}
+        <div className="flex items-center gap-2">
+          <HeartButton liked={liked} hearts={hearts} onClick={onHeart} />
+          <label className="sr-only" htmlFor="sheet-reply">
+            답글
+          </label>
+          <input
+            id="sheet-reply"
+            maxLength={DIARY_LIMITS.reply}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setErr(false);
+            }}
+            placeholder="한 줄 답글"
+            enterKeyHint="send"
+            autoComplete="off"
+            className="field field-box h-11 min-w-0 flex-1 rounded-full border border-ink-soft/80 bg-paper-deep px-4 text-input placeholder:text-ink-soft"
+          />
+          <button
+            type="submit"
+            aria-label="보내기"
+            disabled={!isValidReply(text)}
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-paper disabled:cursor-default disabled:opacity-35"
+          >
+            <Icon name="up" size={20} />
+          </button>
+        </div>
+      </form>
     </Sheet>
   );
 }
@@ -927,7 +904,7 @@ function CardBody({ entry, photo }: { entry: Entry; photo?: string }) {
   return (
     <>
       {/* 카드 사진 대체 텍스트: 기록 제목 (임시 규칙, 2차 접근성 1.1.1) */}
-      <Photo src={photo} label={entry.title} className="aspect-[4/3] w-full rounded-photo" />
+      <Photo src={photo} label={entry.title} className="aspect-square w-full rounded-photo" />
       <h2 className="mt-2 mb-0 font-serif text-title font-bold break-words [text-wrap:balance]">{entry.title}</h2>
       {entry.body && <p className="clamp-2 mt-1 mb-0 text-content tracking-[0.03em] break-words">{entry.body}</p>}
     </>
@@ -951,5 +928,40 @@ function Bubble({ reply, name, mine, to, inSheet, onMenu }: { reply: Reply; name
         {name} · {fmtTime(reply.at)}
       </span>
     </div>
+  );
+}
+
+/* 하트: 답글 줄 왼쪽 (2026-12-14 사용자 요청). 숫자는 두 사람이 누른 수 */
+function HeartButton({ liked, hearts, onClick }: { liked: boolean; hearts: number; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={liked} aria-label={`하트 ${hearts}`} onClick={onClick} className="flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 text-small tnum">
+      <Icon name="heart" filled={liked} />
+      {hearts > 0 && hearts}
+    </button>
+  );
+}
+
+/* 원본 사진: 자르지 않고 화면에 맞춰 보여 준다. 아무 데나 누르면 닫힌다 */
+function PhotoViewer({ src, label, onClose }: { src: string; label: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  // 판(Sheet) 안에서 그리면 판의 움직임에 묶이므로 화면 맨 위(body)에 그린다
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={`${label} 원본 사진`} className="fixed inset-0 z-[80] flex items-center justify-center" style={{ background: '#000' }} onClick={onClose}>
+      <img src={src} alt={label} className="max-h-full max-w-full object-contain" draggable={false} />
+      <button
+        type="button"
+        aria-label="닫기"
+        onClick={onClose}
+        className="absolute top-[calc(8px+env(safe-area-inset-top))] right-2 flex h-11 w-11 cursor-pointer items-center justify-center"
+        style={{ color: '#fff' }}
+      >
+        <Icon name="close" size={22} />
+      </button>
+    </div>,
+    document.body,
   );
 }

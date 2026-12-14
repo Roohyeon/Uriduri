@@ -7,18 +7,20 @@ import { DateWheel, GenderPicker } from '../../components/v7/pickers';
 import { DangerButton, Dialog, IconButton, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
 import { useInviteShare } from '../../components/v7/useInviteShare';
 import { todayIso } from '../../lib/dates';
+import { CALENDAR_START_NAMES, getCalendarStart, setCalendarStart, type CalendarStart } from '../../lib/calendarStart';
 import { deleteConfirmed, isoToYmd, sinceText, ymdToIso, type Ymd } from '../../lib/settings';
 import { clip, countChars, isValidText, LIMITS } from '../../lib/text';
 import { backend, clearPending, forgetProvider, PROVIDER_NAMES, type Gender, type Profile, type RoomInfo, type User } from '../../services';
 
 const GENDER_NAMES: Record<Gender, string> = { female: '여자', male: '남자' };
-type Open = 'nick' | 'gender' | 'since' | 'logout' | 'deleteRoom' | 'leave' | null;
+type Open = 'nick' | 'gender' | 'since' | 'weekStart' | 'logout' | 'deleteRoom' | 'leave' | null;
 
 export function SettingsScreen({ user, profile, room, onChanged }: { user: User; profile: Profile; room: RoomInfo; onChanged: () => Promise<unknown> }) {
   const nav = useNav();
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const alone = room.members.length < 2; // 상대가 들어오면 초대 링크 줄이 없다
+  const [weekStart, setWeekStartState] = useState<CalendarStart>(getCalendarStart);
 
   const [status, setStatus] = useState<string | undefined>();
   const say = (text: string) => {
@@ -69,6 +71,10 @@ export function SettingsScreen({ user, profile, room, onChanged }: { user: User;
             </div>
           )}
         </Group>
+        {/* 달력 한 주 시작 요일 (2026-12-14 사용자 요청). 이 기기에만 */}
+        <Group label="CALENDAR">
+          <Row name="한 주 시작" value={CALENDAR_START_NAMES[weekStart]} onClick={() => setOpen('weekStart')} />
+        </Group>
         <Group label="ACCOUNT">
           {/* 누를 수 없는 줄: 버튼이 아닌 글자 (2차 리뷰) */}
           <div className="flex h-14 items-center px-4">
@@ -90,6 +96,17 @@ export function SettingsScreen({ user, profile, room, onChanged }: { user: User;
       {open === 'nick' && <NickSheet initial={profile.nickname} onClose={close} onSave={(v) => saveThen(() => backend.saveNickname(v))} />}
       {open === 'gender' && <GenderSheet initial={profile.gender ?? 'female'} onClose={close} onSave={(g) => saveThen(() => backend.saveGender(g))} />}
       {open === 'since' && <SinceSheet initial={room.anniversary} onClose={close} onSave={(d) => saveThen(() => backend.setAnniversary(d))} />}
+      {open === 'weekStart' && (
+        <WeekStartSheet
+          initial={weekStart}
+          onClose={close}
+          onSave={(v) => {
+            setCalendarStart(v);
+            setWeekStartState(v);
+            close();
+          }}
+        />
+      )}
       {open === 'logout' && (
         <Dialog title="로그아웃할까요?">
           <SoftButton onClick={close}>취소</SoftButton>
@@ -222,6 +239,33 @@ function GenderSheet({ initial, onClose, onSave }: { initial: Gender; onClose: (
       />
       <SaveError show={err} />
       <PrimaryButton className="mt-6 mb-4" busy={busy} onClick={() => void run(g)}>
+        저장
+      </PrimaryButton>
+    </Sheet>
+  );
+}
+
+function WeekStartSheet({ initial, onClose, onSave }: { initial: CalendarStart; onClose: () => void; onSave: (v: CalendarStart) => void }) {
+  const [v, setV] = useState<CalendarStart>(initial);
+  const opt = (id: CalendarStart) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={v === id}
+      onClick={() => setV(id)}
+      className={`flex h-12 flex-1 cursor-pointer items-center justify-center rounded-full text-body font-semibold ${v === id ? 'bg-ink text-paper' : 'border border-ink-soft/80 bg-paper-fill'}`}
+    >
+      {CALENDAR_START_NAMES[id]}
+    </button>
+  );
+  return (
+    <Sheet label="한 주 시작" onClose={onClose} className="px-4 pb-safe">
+      <h2 className="mt-1 mb-4 text-body font-semibold">한 주 시작</h2>
+      <div role="radiogroup" aria-label="한 주 시작" className="flex gap-2">
+        {opt('sun')}
+        {opt('mon')}
+      </div>
+      <PrimaryButton className="mt-6 mb-4" onClick={() => onSave(v)}>
         저장
       </PrimaryButton>
     </Sheet>

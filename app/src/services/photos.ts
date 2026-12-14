@@ -1,10 +1,11 @@
-// 사진 준비 (R4, D20): 촬영 날짜 읽기 → 긴 변 2048px JPEG로 다시 그리기 (HEIC 포함)
+// 사진 준비 (R4, D20): 촬영 날짜 읽기 → 긴 변 1600px JPEG로 다시 그리기 (HEIC 포함)
+// 2026-12-14: 올리기가 느리다는 사용자 요청으로 2048px·0.85 → 1600px·0.82 (파일 크기 약 절반, 휴대폰 화면에서는 차이 없음)
 // 다시 그린 JPEG에는 촬영 정보(위치 등)가 남지 않는다 (02-plan 1장 "저장하지 않는 것")
 import { exifToIso, type IsoDate } from '../lib/dates';
 import type { PreparedPhoto } from './types';
 
-export const MAX_SIDE = 2048;
-export const JPEG_QUALITY = 0.85;
+export const MAX_SIDE = 1600;
+export const JPEG_QUALITY = 0.82;
 
 /** 촬영 날짜. 없거나 읽지 못하면 undefined → 화면이 오늘 날짜로 채운다 */
 export async function readTakenDate(file: Blob): Promise<IsoDate | undefined> {
@@ -23,11 +24,27 @@ async function decode(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(blob, { imageOrientation: 'from-image' });
 }
 
+/** 큰 사진은 처음부터 줄여서 읽는다(빠름). 그렇게 못 하는 브라우저는 다 읽은 뒤 줄인다 */
+async function decodeSmall(blob: Blob): Promise<ImageBitmap> {
+  const full = await decode(blob);
+  const scale = Math.min(1, MAX_SIDE / Math.max(full.width, full.height));
+  if (scale === 1) return full;
+  const w = Math.round(full.width * scale);
+  const h = Math.round(full.height * scale);
+  try {
+    const small = await createImageBitmap(full, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    full.close();
+    return small;
+  } catch {
+    return full;
+  }
+}
+
 /** 줄이고 JPEG로 바꾼다. 브라우저가 HEIC를 못 그리면 그때만 heic2any를 불러온다 */
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   let bmp: ImageBitmap;
   try {
-    bmp = await decode(file);
+    bmp = await decodeSmall(file);
   } catch (e) {
     if (!isHeic(file)) throw e;
     const { default: heic2any } = await import('heic2any');

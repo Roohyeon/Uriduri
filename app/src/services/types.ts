@@ -210,7 +210,8 @@ export type DiaryWeek = {
   front: Front | null;
 };
 
-export type EntryInput = { date: IsoDate; title: string; body?: string; photo: PreparedPhoto };
+/** onProgress: 사진 올리기 진행 0~100 (화면의 "올리는 중 N%") */
+export type EntryInput = { date: IsoDate; title: string; body?: string; photo: PreparedPhoto; onProgress?: (pct: number) => void };
 export type EntryPatch = { title: string; body?: string; photo?: PreparedPhoto };
 
 /** v7 함수. Backend에 더한다 (예전 함수는 그대로) */
@@ -224,7 +225,7 @@ export interface BackendV7 {
   updateEntry(id: string, patch: EntryPatch): Promise<Entry>;
   /** 내 기록만. 하트·답글·1면 제안·1면도 같이 지운다 */
   deleteEntry(id: string): Promise<void>;
-  /** 상대 기록에만. 켜졌으면 true */
+  /** 내 기록·상대 기록 모두. 켜졌으면 true */
   toggleHeart(entryId: string): Promise<boolean>;
   addReply(entryId: string, text: string): Promise<Reply>;
   /** 내 답글만 */

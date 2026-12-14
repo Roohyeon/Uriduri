@@ -11,12 +11,20 @@ export type InviteRow = {
   revokedAt?: number;
 };
 
-/** 추측할 수 없는 토큰: 무작위 32바이트 → base64url 43자 */
+/** 초대 링크 끝 글자: 8자, 헷갈리는 글자(0·O·1·l·I) 없이 (2026-12-14 사용자 요청: 링크가 너무 길어요).
+ *  56가지 글자 8개 → 약 97조 가지. 링크는 1회용·24시간이라 이 정도면 짐작해 들어올 수 없다 */
+export const TOKEN_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+export const TOKEN_LEN = 8;
 export function newToken(rand: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
-  const bytes = rand(32);
-  let bin = '';
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let out = '';
+  const limit = 256 - (256 % TOKEN_CHARS.length); // 고르게 뽑으려고 남는 값은 버린다
+  while (out.length < TOKEN_LEN) {
+    for (const b of rand(16)) {
+      if (b < limit) out += TOKEN_CHARS[b % TOKEN_CHARS.length];
+      if (out.length === TOKEN_LEN) break;
+    }
+  }
+  return out;
 }
 
 /**
@@ -43,7 +51,8 @@ export function inviteStatus(
  */
 export function parseInviteInput(text: string): string | null {
   const t = text.trim();
-  const inUrl = /\/i\/([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/.exec(t);
+  // 지금 링크(8자)와 예전 링크(43자) 둘 다
+  const inUrl = /\/i\/([A-Za-z0-9_-]{43}|[A-Za-z0-9]{8})(?![A-Za-z0-9_-])/.exec(t);
   if (inUrl) return inUrl[1];
-  return /^[A-Za-z0-9_-]{43}$/.test(t) ? t : null;
+  return /^([A-Za-z0-9_-]{43}|[A-Za-z0-9]{8})$/.test(t) ? t : null;
 }
