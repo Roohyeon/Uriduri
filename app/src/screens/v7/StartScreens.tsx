@@ -3,7 +3,6 @@
 // 초대 → 온보딩 → 닉네임 → 성별 → 로그인 → 방에 들어가요 (초대받은 사람)
 // 로그인은 맨 끝. 그 전에 적은 값은 기기에 들고 있다가(services/index.ts pending*) 로그인하는 순간 저장한다.
 // 예전 화면(screens/AuthScreens.tsx, IntroScreens.tsx)은 그대로 두고 라우트에서만 뺐다.
-import { IntroArt } from '../../components/v7/IntroArt';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNav } from '../../components/v7/nav';
 import { DateWheel, GenderPicker } from '../../components/v7/pickers';
@@ -124,7 +123,9 @@ function SetupFrame({ step, invited, back, dots = true, children, foot }: { step
 /* ---------- 온보딩 ---------- */
 /** 그림 자리 3:4 + 제목·한 줄 + 점 + [다음], 마지막 장은 [시작하기].
     소개 문장은 A안 (2026-12-14 대표 결정, prd 8장). 줄은 뜻이 나뉘는 곳에서 직접 바꾸고, 단어 중간에서는 끊지 않는다.
-    그림은 코드로 그린 펜 그림(대신용, components/v7/IntroArt) */
+    그림은 PNG(public/intro/intro-1~4.png, 2026-12-14). 코드 그림(components/v7/IntroArt)을 900×1200으로 뽑은 것.
+    진짜 그림이 생기면 같은 이름의 파일만 바꾸면 된다. */
+const INTRO_IMG = [1, 2, 3, 4].map((n) => `/intro/intro-${n}.png`);
 const INTRO: { title: [string, string]; line: [string, string] | [string] }[] = [
   { title: ['오늘을', '사진 한 장으로'], line: ['한 줄이면 둘의 기록이 돼요'] }, // 한 줄로 (2026-12-14 사용자 요청)
   { title: ['서로의 하루에', '답해요'], line: ['하트를 누르고', '한 줄 답글을 남겨요'] },
@@ -144,6 +145,7 @@ export function OnboardingScreen() {
   useEffect(() => {
     introStartPage = 1;
     pendingStep.set('intro');
+    INTRO_IMG.forEach((src) => { new Image().src = src; }); // 다음 장 그림을 미리 받아 두기
   }, []);
   const last = page === PAGES;
   const finish = () => {
@@ -169,7 +171,7 @@ export function OnboardingScreen() {
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-safe">
           <div key={page} className={`flex min-h-0 flex-1 flex-col ${dir ? `anim-step-${dir}` : ''}`}>
             <div aria-hidden="true" className="mt-2 flex aspect-[3/4] max-h-full min-h-0 w-full shrink items-center justify-center self-center">
-              <IntroArt n={page} />
+              <img src={INTRO_IMG[page - 1]} alt="" width={900} height={1200} decoding="async" className="h-full w-full object-contain" />
             </div>
             <div className="flex-1" />
             {/* 글자 크기: 제목은 다음 질문 화면과 같은 24px, 설명 16px (2026-12-14 사용자 요청, 예전 18·14px) */}
