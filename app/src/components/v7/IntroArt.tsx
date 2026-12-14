@@ -21,13 +21,14 @@ function Hatch({ id }: { id: string }) {
   );
   return (
     <defs>
-      {one('l', 5, 0.45)}
-      {one('m', 3.4, 0.55)}
-      {one('d', 2.4, 0.7)}
-      {cross('x', 3.4, 0.5)}
-      {cross('k', 2.2, 0.65)}
+      {/* 4B 연필 (2026-12-14 사용자 요청): 빗금을 굵고 진하게 */}
+      {one('l', 5, 0.7)}
+      {one('m', 3.4, 0.85)}
+      {one('d', 2.4, 1)}
+      {cross('x', 3.4, 0.75)}
+      {cross('k', 2.2, 0.9)}
       <pattern id={`${id}-h`} width="4" height="3" patternUnits="userSpaceOnUse">
-        <line x1="0" y1="1.5" x2="4" y2="1.5" stroke="currentColor" strokeWidth="0.5" />
+        <line x1="0" y1="1.5" x2="4" y2="1.5" stroke="currentColor" strokeWidth="0.75" />
       </pattern>
       {/* 연필 느낌 (2026-12-14 사용자 요청: 딱딱하지 않게):
           1) 낮은 주파수 노이즈로 선을 아주 살짝만 흔들고
@@ -36,9 +37,11 @@ function Hatch({ id }: { id: string }) {
         <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="4" result="warp" />
         {/* 흔들림은 아주 조금만 (2026-12-14 사용자 요청: 삐뚤빼뚤하지 않게 올곧게) */}
         <feDisplacementMap in="SourceGraphic" in2="warp" scale="0.6" xChannelSelector="R" yChannelSelector="G" result="wob" />
-        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="9" result="grain" />
-        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.3 0 0 0 1.5" result="tooth" />
-        <feComposite in="wob" in2="tooth" operator="in" />
+        {/* 4B: 심이 무르니 가장자리를 아주 살짝 번지게, 종이 결은 굵게 */}
+        <feGaussianBlur in="wob" stdDeviation="0.35" result="soft" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="9" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.2 0 0 0 1.62" result="tooth" />
+        <feComposite in="soft" in2="tooth" operator="in" />
       </filter>
     </defs>
   );
@@ -46,7 +49,7 @@ function Hatch({ id }: { id: string }) {
 
 function Frame({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <svg viewBox="0 0 300 400" className="h-full w-full" style={{ color: '#46423d' }} fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 300 400" className="h-full w-full" style={{ color: '#2b2926' }} fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
       <Hatch id={id} />
       <g filter={`url(#${id}-pencil)`}>
         {children}
