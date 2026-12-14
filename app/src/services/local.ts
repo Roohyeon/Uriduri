@@ -70,6 +70,9 @@ const uid = () => crypto.randomUUID();
 try {
   const as = new URLSearchParams(window.location.search).get('as')?.toUpperCase();
   if (as === 'A' || as === 'B') sessionStorage.setItem(PERSON_KEY, as);
+  // 주소에 없으면 창을 열 때의 사람으로 이 창을 고정한다 (2026-12-14).
+  // 그러지 않으면 다른 창에서 사람을 바꿀 때 이 창은 화면은 그대로인데 속만 다른 사람이 되어, 하트·답글이 "내 기록"으로 거절됐다
+  else if (!sessionStorage.getItem(PERSON_KEY)) sessionStorage.setItem(PERSON_KEY, localStorage.getItem(PERSON_KEY) === 'B' ? 'B' : 'A');
 } catch { /* 저장소를 못 쓰면 기본값 */ }
 
 /** 개발용: 지금 흉내 내는 사람 (A 또는 B). 창에 정해 둔 사람이 먼저, 없으면 브라우저 전체 값 */
