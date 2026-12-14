@@ -1,17 +1,17 @@
 // 앱 틀 (v7, 2026-12-11): 로그인·방 상태에 따라 갈 화면을 정하고, 주소에 맞는 화면을 그린다.
 // - 1차 화면: 홈 · Dear Diary(+새 기록) · 캘린더 · 설정 · 처음 들어오는 길 (prd v7 4장)
 // - 1차에 없는 화면(찜 목록, 스티커 다이어리, 기사 글 상세)은 주소·메뉴에서만 뺐다. 코드는 screens/에 그대로 있다.
-// - 처음 들어오는 길은 v7 화면을 만들 때까지 예전 화면을 쓴다 (만드는 순서 5번). 설정은 v7 (2026-12-14).
+// - 처음 들어오는 길도 v7 (2026-12-14, 만드는 순서 5번). 예전 screens/AuthScreens.tsx·IntroScreens.tsx는 그대로 두고 라우트에서만 뺐다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InkFilterDefs } from './components/Receipt';
 import { Button, Notice } from './components/ui';
 import { parseRoute, routePath, routeTitle, type Route } from './lib/route';
 import { todayIso } from './lib/dates';
-import { backend, onboarded, pendingAnniversary, pendingInvite, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
+import { backend, lastProvider, pendingInvite, pendingStep, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
 import type { Receipt } from './data';
-import { AnniversaryScreen, GenderScreen, InviteScreen, LoginScreen, NicknameScreen, NoRoomScreen, RoomCreatedScreen } from './screens/AuthScreens';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
-import { IntroScreen, LandingScreen } from './screens/IntroScreens';
+import { resumeStep } from './lib/start';
+import { GenderStep, InviteScreen, LandingScreen, LoginStep, NicknameStep, OnboardingScreen, RoomCreatedScreen, SinceStep } from './screens/v7/StartScreens';
 import { NavContext, type Nav } from './components/v7/nav';
 import { HomeScreen } from './screens/v7/HomeScreen';
 import { CalendarScreen } from './screens/v7/CalendarScreen';
@@ -31,34 +31,33 @@ export type BoardData = {
   layout: Record<string, Position>;
 };
 
-/** 로그인·프로필·방 상태에 따라 갈 수 있는 화면을 정한다 (R1~R3 흐름) */
+/** 로그인·프로필·방 상태에 따라 갈 수 있는 화면을 정한다 (v7 처음 들어오는 길, 2026-12-14) */
 function guard(route: Route, s: Session): Route | null {
-  // 로그인 전 순서 (2026-11-18): 스플래시 → 소개 4장 → 닉네임 → 사귄 날 → 로그인
-  // 이 기기에서 소개를 본 사람은 스플래시 → 바로 로그인
+  // 로그인 전: 랜딩 → 온보딩 → 닉네임 → 성별 → 사귄 날 → 로그인. 로그인은 맨 끝
   if (!s.user) {
-    if (route.name === 'invite' && !onboarded.get()) {
-      pendingInvite.set(route.token); // 소개·닉네임을 마치고 초대 화면으로 돌아온다
-      return { name: 'intro' };
-    }
-    const open = ['login', 'invite', 'intro', 'nickname', 'gender', 'anniversary'].includes(route.name);
-    return open ? null : { name: onboarded.get() ? 'login' : 'intro' };
+    const invited = !!pendingInvite.get();
+    if (['login', 'invite', 'intro', 'nickname', 'gender'].includes(route.name)) return null;
+    if (route.name === 'anniversary') return invited ? { name: 'login' } : null; // 초대받은 사람은 사귄 날을 묻지 않는다
+    // 앱을 다시 열면 멈춘 단계부터. 없으면 전에 로그인한 적이 있으면 로그인, 아니면 온보딩
+    return { name: resumeStep(pendingStep.get(), !!lastProvider()) };
   }
   if (!s.profile) return route.name === 'nickname' ? null : { name: 'nickname' };
-  // 닉네임 다음은 성별 — 꼭 골라야 한다 (2026-12-03). 예전에 가입한 사람도 한 번 고른다
   if (!s.profile.gender) return ['nickname', 'gender'].includes(route.name) ? null : { name: 'gender' };
+  if (route.name === 'invite') return null; // 링크 확인·못 쓰는 링크 창은 초대 화면이 한다
   if (!s.room) {
-    if (['anniversary', 'noroom', 'invite'].includes(route.name)) return null;
     const token = pendingInvite.get();
     if (token) return { name: 'invite', token };
-    // 상대가 방을 지웠으면 안내가 있는 방 만들기 화면으로 (R13)
-    return { name: pendingAnniversary.get() || s.profile.roomDeletedNotice ? 'noroom' : 'anniversary' };
+    // 방이 없으면(방을 지웠거나 상대가 지운 뒤 다시 로그인) 처음처럼 사귄 날 → 새 방 (prd 6-5)
+    return route.name === 'anniversary' ? null : { name: 'anniversary' };
   }
+  if (route.name === 'created') return null;
   // 로그인했고 방이 있으면 앱을 열면 항상 홈 (공통 8장)
   if (['login', 'intro', 'nickname', 'gender', 'anniversary', 'noroom'].includes(route.name)) return { name: 'news' };
   return null;
 }
 
 const V7_SCREENS: Route['name'][] = ['news', 'calendar', 'diaryDay', 'compose', 'settings'];
+const START_SCREENS: Route['name'][] = ['intro', 'nickname', 'gender', 'anniversary', 'login', 'invite', 'created'];
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname, todayIso()));
@@ -86,15 +85,27 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const refreshSession = useCallback(async (): Promise<Session> => {
+  const loadSession = useCallback(async (): Promise<Session> => {
     const user = await backend.getUser();
     const profile = user ? await backend.getProfile() : null;
     // 방을 못 불러온 것(연결 문제)을 "방 없음"으로 착각하지 않게, 실패는 그대로 던진다
     const room: RoomInfo | null = profile ? await backend.getMyRoom() : null;
-    const next = { user, profile, room };
+    return { user, profile, room };
+  }, []);
+  const refreshSession = useCallback(async (): Promise<Session> => {
+    const next = await loadSession();
     setSess(next);
     return next;
-  }, []);
+  }, [loadSession]);
+  /** 사람·방 정보를 다시 읽고 그 화면으로. 둘을 한 번에 바꿔 중간에 다른 화면으로 튀지 않게 한다 (처음 들어오는 길) */
+  const enter = useCallback(
+    async (to: Route) => {
+      const next = await loadSession();
+      setSess(next);
+      navigate(to, { replace: true });
+    },
+    [loadSession, navigate],
+  );
 
   // 랜딩(로고): 로그인 전 상태로 앱을 처음 열었을 때만. 초대 링크로 들어온 사람은 바로 초대 화면으로
   const [splash, setSplash] = useState<'wait' | 'show' | 'done'>('wait');
@@ -161,12 +172,17 @@ export default function App() {
       </div>
     );
   }
-  if (splash === 'show') return <LandingScreen onDone={endSplash} />;
+  if (splash === 'show')
+    return (
+      <div className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
+        <LandingScreen onDone={endSplash} />
+      </div>
+    );
   if (boot || guard(route, sess)) return <div className="grain min-h-screen" aria-busy="true" />;
 
   const me = sess.user?.id ?? '';
   const partner = sess.room?.members.find((m) => m.id !== me);
-  const devSwitch = backend.mode === 'local' && ['news', 'calendar', 'login', 'invite', 'settings'].includes(route.name);
+  const devSwitch = backend.mode === 'local' && ['news', 'calendar', 'login', 'invite', 'settings', 'intro'].includes(route.name);
 
   // v7 화면: 가운데 430px 기둥, 높이는 화면 높이 (핸드오프 3장)
   if (V7_SCREENS.includes(route.name) && sess.room && sess.profile && sess.user) {
@@ -186,21 +202,32 @@ export default function App() {
     );
   }
 
+  // 처음 들어오는 길 (v7): 같은 430px 기둥. 하단 메뉴 없음
+  if (START_SCREENS.includes(route.name)) {
+    const loggedIn = !!sess.user;
+    return (
+      <NavContext.Provider value={navigate}>
+        <div ref={screenRef} key={key} className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
+          {route.name === 'intro' && <OnboardingScreen />}
+          {route.name === 'nickname' && <NicknameStep loggedIn={loggedIn} onEnter={enter} />}
+          {route.name === 'gender' && <GenderStep loggedIn={loggedIn} onEnter={enter} />}
+          {route.name === 'anniversary' && <SinceStep loggedIn={loggedIn} onEnter={enter} profile={sess.profile} />}
+          {route.name === 'login' && <LoginStep onEnter={enter} />}
+          {route.name === 'invite' && <InviteScreen token={route.token} loggedIn={loggedIn} onEnter={enter} />}
+          {route.name === 'created' && <RoomCreatedScreen />}
+        </div>
+        {/* 화면 위쪽 ‹ 와 아래쪽 버튼을 피해 위 오른쪽에. 온보딩은 오른쪽에 건너뛰기가 있어 왼쪽에 */}
+        {devSwitch && <DevPersonSwitch partnerName={partner?.nickname} place={route.name === 'intro' ? 'top' : 'top-right'} />}
+      </NavContext.Provider>
+    );
+  }
+
   return (
     <div className="grain min-h-screen">
       <InkFilterDefs />
       <div ref={screenRef} key={key} className="relative z-0 mx-auto min-h-screen max-w-[390px]">
-        {route.name === 'login' && <LoginScreen nav={navigate} onSignedIn={refreshSession} />}
-        {route.name === 'invite' && <InviteScreen token={route.token} session={sess} nav={navigate} onJoined={async () => void (await refreshSession())} onSignedIn={refreshSession} />}
-        {route.name === 'intro' && <IntroScreen nav={navigate} />}
-        {route.name === 'nickname' && <NicknameScreen nav={navigate} loggedIn={!!sess.user} onSaved={refreshSession} />}
-        {route.name === 'gender' && <GenderScreen nav={navigate} loggedIn={!!sess.user} onSaved={refreshSession} />}
-        {route.name === 'anniversary' && <AnniversaryScreen nav={navigate} loggedIn={!!sess.user} />}
-        {route.name === 'noroom' && sess.profile && <NoRoomScreen profile={sess.profile} nav={navigate} onCreated={refreshSession} onSignedOut={refreshSession} />}
-        {route.name === 'created' && <RoomCreatedScreen nav={navigate} />}
         {route.name === 'notfound' && <NotFound onHome={() => navigate({ name: 'news' }, { replace: true })} />}
       </div>
-      {devSwitch && <DevPersonSwitch partnerName={partner?.nickname} />}
     </div>
   );
 }

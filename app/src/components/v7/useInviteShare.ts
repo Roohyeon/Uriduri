@@ -50,5 +50,17 @@ export function useInviteShare(alone: boolean, say: (text: string) => void) {
       setInviting(false);
     }
   };
-  return { sendInvite, inviting };
+  /** [링크 복사] (방이 생겼어요): 공유창 없이 바로 복사 */
+  const copyInvite = async () => {
+    setInviting(true);
+    try {
+      const link = url ?? linkOf(((await backend.currentInvite()) ?? (await backend.newInvite())).token);
+      await copy(link);
+    } catch {
+      say('초대 링크를 복사하지 못했어요');
+    } finally {
+      setInviting(false);
+    }
+  };
+  return { sendInvite, copyInvite, inviting };
 }

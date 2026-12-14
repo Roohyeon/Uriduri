@@ -283,7 +283,7 @@ export function Sheet({ label, onClose, children, top, className = '' }: { label
   );
 }
 
-export function Dialog({ title, children }: { title: string; children: ReactNode }) {
+export function Dialog({ title, children, error }: { title: string; children: ReactNode; error?: string }) {
   const ref = useModal();
   return (
     <>
@@ -297,6 +297,12 @@ export function Dialog({ title, children }: { title: string; children: ReactNode
         className="anim-dialog absolute top-1/2 left-1/2 z-30 w-[326px] max-w-[calc(100%-32px)] -translate-x-1/2 -translate-y-1/2 rounded-sheet bg-card shadow-dialog outline-none"
       >
         <p className="m-0 px-4 py-6 text-center text-body font-semibold">{title}</p>
+        {/* 실패 한 줄 (탈퇴 등). 자리를 미리 두고 글만 바꾼다 */}
+        {error !== undefined && (
+          <p role="alert" className={`m-0 px-4 text-center text-label text-seal-ink ${error ? '-mt-3 pb-3' : ''}`}>
+            {error}
+          </p>
+        )}
         <div className="flex gap-2 px-4 pb-4">{children}</div>
       </div>
     </>

@@ -151,6 +151,8 @@ export async function resetLocalPerson() {
   db.reads = db.reads.filter((r) => !mine(r.userId));
   save(db);
   localStorage.removeItem(`uriduri.local.session.${person}`);
+  // 로그인 전에 적은 값·멈춘 단계·지난 로그인 방식 (services/index.ts, 사람마다 따로)
+  Object.keys(localStorage).filter((k) => k.startsWith('uriduri.') && k.endsWith(`.${person}`) && !k.startsWith('uriduri.local.')).forEach((k) => localStorage.removeItem(k));
   clearSessionKeepPerson();
 }
 
@@ -217,6 +219,8 @@ export function createLocalBackend(): Backend {
       return p ? { id: `${localPerson()}-${p}`, provider: p } : null;
     },
     async signIn(provider) {
+      failIf('signin'); // 로그인 실패 흉내 (개발용 스위치)
+      await slow();
       localStorage.setItem(sessionKey(), provider);
     },
     async signOut() {
@@ -566,8 +570,10 @@ export function createLocalBackend(): Backend {
 
     async deleteAccount() {
       failIf('leave');
+      // v7 (2026-12-14 사용자 결정): 방이 있어도 설정에서 바로 탈퇴한다. 방 지우기와 같이 방·기록·사진·할 일을 지우고
+      // 상대의 로그인도 끊은 뒤 내 계정을 지운다
+      if (myRoomId(load())) await this.deleteRoom('삭제');
       const db = load();
-      if (myRoomId(db)) return 'has_room';
       const id = me();
       delete db.profiles[id];
       db.events = db.events.filter((e) => e.userId !== id); // 사용 기록까지 [임시 Q18]

@@ -152,7 +152,9 @@ export interface Backend extends BackendV7 {
   // 방 삭제 (R13): confirm이 '삭제'일 때만. 사진 → 방 순서, 상대에게 "방이 삭제되었어요" 표시
   deleteRoom(confirm: string): Promise<void>;
 
-  // 탈퇴 (R13): 방이 없을 때만. 계정 정보와 사용 기록을 지우고 로그아웃 [임시 Q18]
+  // 탈퇴: 계정 정보와 사용 기록을 지우고 로그아웃 [임시 Q18].
+  // v7 (2026-12-14 사용자 결정): 방이 있으면 방도 같이 지운다(방 지우기와 같음, 상대도 로그인 화면). 'has_room'은 예전 화면용으로 남김
+  deleteAccount(): Promise<'ok' | 'has_room'>;
   deleteAccount(): Promise<'ok' | 'has_room'>;
 
   // 사진 (R10) — 화면에 붙일 수 있는 주소, 백업용 파일

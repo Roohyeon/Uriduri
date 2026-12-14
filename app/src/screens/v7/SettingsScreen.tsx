@@ -9,7 +9,7 @@ import { useInviteShare } from '../../components/v7/useInviteShare';
 import { todayIso } from '../../lib/dates';
 import { deleteConfirmed, isoToYmd, sinceText, ymdToIso, type Ymd } from '../../lib/settings';
 import { clip, countChars, isValidText, LIMITS } from '../../lib/text';
-import { backend, PROVIDER_NAMES, type Gender, type Profile, type RoomInfo, type User } from '../../services';
+import { backend, clearPending, forgetProvider, PROVIDER_NAMES, type Gender, type Profile, type RoomInfo, type User } from '../../services';
 
 const GENDER_NAMES: Record<Gender, string> = { female: '여자', male: '남자' };
 type Open = 'nick' | 'gender' | 'since' | 'logout' | 'deleteRoom' | 'leave' | null;
@@ -106,12 +106,9 @@ export function SettingsScreen({ user, profile, room, onChanged }: { user: User;
           }}
         />
       )}
-      {/* 탈퇴는 방을 지운 뒤에만 된다. 설정은 방이 있을 때만 열리므로 여기서는 늘 먼저 방을 지우라고 알린다 (시안 그대로) */}
-      {open === 'leave' && (
-        <Dialog title="먼저 방을 지워야 해요">
-          <PrimaryButton onClick={close}>확인</PrimaryButton>
-        </Dialog>
-      )}
+      {/* 탈퇴 (2026-12-14 사용자 결정): 방이 있어도 여기서 바로. 확인 창의 빨간 [탈퇴]를 눌러야 된다.
+          방·두 사람의 기록·사진·할 일과 내 계정이 지워지고 상대도 로그인 화면으로 간다. 시안의 '먼저 방을 지워야 해요'는 쓰지 않는다 */}
+      {open === 'leave' && <LeaveDialog onClose={close} onLeft={onChanged} />}
     </Screen>
   );
 }
@@ -286,5 +283,35 @@ function DeleteRoomSheet({ onClose, onDelete }: { onClose: () => void; onDelete:
         </DangerButton>
       </div>
     </Sheet>
+  );
+}
+
+function LeaveDialog({ onClose, onLeft }: { onClose: () => void; onLeft: () => Promise<unknown> }) {
+  const nav = useNav();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const leave = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const res = await backend.deleteAccount();
+      if (res !== 'ok') throw new Error(res);
+      // 다음엔 처음부터: 이 기기에 남은 로그인 전 값과 지난 로그인 방식도 잊는다
+      clearPending();
+      forgetProvider();
+      await onLeft();
+      nav({ name: 'intro' }, { replace: true });
+    } catch {
+      setErr('탈퇴하지 못했어요. 다시 해 주세요');
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title="방과 기록을 모두 지우고 탈퇴할까요?" error={err}>
+      <SoftButton onClick={onClose}>취소</SoftButton>
+      <DangerButton busy={busy} onClick={() => void leave()}>
+        탈퇴
+      </DangerButton>
+    </Dialog>
   );
 }
