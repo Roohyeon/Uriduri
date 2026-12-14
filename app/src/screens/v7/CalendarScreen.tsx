@@ -225,8 +225,9 @@ export function CalendarScreen({
         className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 ${NAV_CLEARANCE} [&>*]:shrink-0`}
         aria-busy={loading || undefined}
       >
-        <div className="flex h-14 items-center justify-between">
-          <div className="-ml-3 flex items-center">
+        {/* < 달 > 은 가운데, [오늘]은 오른쪽 끝 (2026-12-14 사용자 요청) */}
+        <div className="relative flex h-14 items-center justify-center">
+          <div className="flex items-center">
             <button
               type="button"
               aria-label="지난달"
@@ -257,7 +258,7 @@ export function CalendarScreen({
             <button
               type="button"
               onClick={() => setYm(thisYm)}
-              className="flex h-11 cursor-pointer items-center"
+              className="absolute top-1/2 right-0 flex h-11 -translate-y-1/2 cursor-pointer items-center"
             >
               <span className="flex h-7 items-center rounded-full bg-paper-fill px-3 text-label font-semibold">
                 오늘
@@ -331,8 +332,7 @@ export function CalendarScreen({
                         className="absolute inset-0"
                       />
                     )}
-                    {/* 날짜는 왼쪽 위, 할 일 점·기록 개수는 아래 가운데 한 줄.
-                        320px 칸(약 38px)에서도 위(2~20px)와 아래(22~36px)가 겹치지 않게 작게 둔다 (2026-12-14 사용자 요청) */}
+                    {/* 날짜는 왼쪽 위, 점은 아래 가운데. 320px 칸(약 38px)에서도 겹치지 않게 작게 둔다 (2026-12-14 사용자 요청) */}
                     <span
                       className={`absolute top-0.5 left-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-tiny tnum ${future ? "opacity-35" : ""} ${
                         isToday
@@ -344,15 +344,11 @@ export function CalendarScreen({
                     >
                       {+iso.slice(8, 10)}
                     </span>
-                    {(dot || n > 1) && (
-                      <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 flex items-center justify-center gap-0.5">
-                        {/* 사진 위 점·개수는 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장 실제 사진 확인) */}
-                        {dot && <span className={`h-1 w-1 rounded-full ${n ? "bg-card ring-[1.5px] ring-ink/75" : "bg-ink"}`} />}
-                        {n > 1 && (
-                          <span className="flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-card px-0.5 text-[10px] leading-none font-semibold tnum ring-1 ring-ink/75">
-                            {n}
-                          </span>
-                        )}
+                    {/* 기록이 있거나 할 일이 있으면 같은 점 하나 (2026-12-14 사용자 요청: 투두 표시로 통일, 개수 표시 뺌) */}
+                    {(dot || n > 0) && (
+                      <span aria-hidden="true" className="absolute inset-x-0 bottom-1 flex justify-center">
+                        {/* 사진 위 점은 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장 실제 사진 확인) */}
+                        <span className={`h-1 w-1 rounded-full ${n ? "bg-card ring-[1.5px] ring-ink/75" : "bg-ink"}`} />
                       </span>
                     )}
                   </button>
