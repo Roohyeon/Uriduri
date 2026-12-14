@@ -60,77 +60,190 @@ function Frame({ id, children }: { id: string; children: ReactNode }) {
 
 const F = (id: string, k: string) => `url(#${id}-${k})`;
 
-/** 바닥(탁자) 선: 굵은 선 + 아래 가로 빗금 */
-const Ground = ({ id, y }: { id: string; y: number }) => (
-  <g>
-    <line x1="14" y1={y} x2="286" y2={y} strokeWidth="1.6" />
-    <rect x="14" y={y + 3} width="272" height="12" fill={F(id, 'h')} stroke="none" />
-  </g>
-);
+/** 작은 운하 집 줄 (사진·달력·신문 속 풍경). base: 땅 높이 */
+function townRow(id: string, x: number, base: number, w: number, h: number, n: number) {
+  const hw = w / n;
+  return (
+    <g strokeWidth="0.6">
+      {range(n).map((i) => {
+        const hx = x + i * hw;
+        const hh = h * (0.62 + 0.38 * (((i * 37) % 5) / 4));
+        const top = base - hh;
+        const peak = top - hw * 0.5;
+        const step = i % 3 === 1;
+        const roof = step
+          ? `L${hx + hw * 0.2} ${top} V${top - hw * 0.18} H${hx + hw * 0.35} V${peak} H${hx + hw * 0.65} V${top - hw * 0.18} H${hx + hw * 0.8} V${top}`
+          : `L${hx + hw / 2} ${peak}`;
+        const d = `M${hx} ${base} V${top} ${roof} L${hx + hw} ${top} V${base} Z`;
+        const rows = Math.max(1, Math.floor((hh - 4) / 8));
+        return (
+          <g key={i}>
+            <path d={d} className="fill-paper" />
+            <path d={d} fill={F(id, i % 2 ? 'm' : 'l')} />
+            {range(rows).flatMap((r) =>
+              range(2).map((c) => (
+                <rect key={`${r}-${c}`} x={hx + hw * (0.2 + c * 0.38)} y={top + 3 + r * 8} width={hw * 0.22} height="4.4" fill="currentColor" stroke="none" />
+              )),
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
 
-/** 1. 오늘을 사진 한 장으로: 옛날 카메라와 막 나온 사진 */
+/** 1. 오늘을 사진 한 장으로: 옛 거리 사진기와 막 뽑은 사진 한 장.
+    판화처럼 자세히 (2026-12-14 사용자 요청): 톱니 다이얼, 창 세 개, 가죽 결, 초점 링 눈금, 유리 반사, 끈, 나뭇결 탁자 */
 function Camera() {
   const id = 'ia1';
+  const cx = 150;
+  const cy = 238;
+  const knurl = (x: number, y: number, w: number, h: number, n: number) => (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx="1.5" className="fill-paper" />
+      {range(n).map((i) => (
+        <line key={i} x1={x + ((i + 0.5) * w) / n} y1={y + 1.5} x2={x + ((i + 0.5) * w) / n} y2={y + h - 1.5} strokeWidth="0.7" />
+      ))}
+      <rect x={x + w * 0.68} y={y} width={w * 0.32} height={h} fill={F(id, 'd')} stroke="none" />
+      <rect x={x} y={y} width={w} height={h} rx="1.5" />
+      <line x1={x + 2} y1={y + 2} x2={x + w * 0.4} y2={y + 2} strokeWidth="1.4" className="stroke-paper" />
+    </g>
+  );
+  const glass = (x: number, y: number, w: number, h: number) => (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx="1.5" className="fill-paper" />
+      <rect x={x} y={y} width={w} height={h} rx="1.5" fill={F(id, 'k')} />
+      <rect x={x} y={y} width={w} height={h} rx="1.5" fill={F(id, 'd')} stroke="none" />
+      <line x1={x + 3} y1={y + h - 4} x2={x + w * 0.45} y2={y + 3} strokeWidth="1.6" className="stroke-paper" />
+      <rect x={x} y={y} width={w} height={h} rx="1.5" />
+    </g>
+  );
+  const pol = (r: number, a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   return (
     <Frame id={id}>
-      {/* 사진 그림자 → 사진 */}
-      <g transform="rotate(9 205 120)">
-        <rect x="157" y="59" width="112" height="132" fill={F(id, 'd')} stroke="none" />
-        <rect x="150" y="52" width="112" height="132" className="fill-paper" />
-        <rect x="160" y="62" width="92" height="88" fill={F(id, 'l')} />
-        <circle cx="228" cy="84" r="10" className="fill-paper" />
-        <path d="M160 132 Q185 108 206 126 T252 118 V150 H160 Z" fill={F(id, 'x')} />
-        <path d="M160 142 Q190 126 214 140 T252 136 V150 H160 Z" fill={F(id, 'k')} stroke="none" />
+      <defs>
+        {/* 가죽 결: 작은 점이 엇갈려 찍힌 무늬 */}
+        <pattern id={`${id}-v`} width="4" height="3.4" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="0.9" r="0.75" fill="currentColor" stroke="none" />
+          <circle cx="3" cy="2.6" r="0.75" fill="currentColor" stroke="none" />
+        </pattern>
+      </defs>
+
+      {/* ---------- 뒤에 기댄 사진 한 장 ---------- */}
+      <g transform="rotate(8 222 96)">
+        <rect x="179" y="43" width="92" height="110" fill={F(id, 'k')} stroke="none" />
+        <rect x="172" y="36" width="92" height="110" className="fill-paper" />
+        <rect x="172" y="36" width="92" height="110" />
+        <rect x="179" y="43" width="78" height="74" fill={F(id, 'h')} />
+        <circle cx="240" cy="58" r="7" className="fill-paper" strokeWidth="0.7" />
+        {townRow(id, 179, 117, 78, 34, 5)}
+        <rect x="179" y="43" width="78" height="74" />
+        <path d="M184 130 q8 -6 16 0 t16 0" strokeWidth="0.8" />
+        <line x1="222" y1="131" x2="250" y2="131" strokeWidth="0.6" />
       </g>
 
-      {/* 탁자에 드리운 그림자 */}
-      <path d="M60 288 L242 288 L258 274 L292 278 L292 292 L60 292 Z" fill={F(id, 'k')} stroke="none" />
+      {/* ---------- 탁자 ---------- */}
+      <rect x="10" y="292" width="280" height="56" fill={F(id, 'l')} stroke="none" />
+      {[300, 308, 317, 327, 338].map((y, i) => (
+        <path key={y} d={`M10 ${y} C${70 + i * 9} ${y - 4} ${150 - i * 6} ${y + 5} ${290} ${y - 1}`} strokeWidth="0.7" />
+      ))}
+      <ellipse cx="230" cy="318" rx="14" ry="4" strokeWidth="0.7" />
+      <ellipse cx="230" cy="318" rx="8" ry="2" strokeWidth="0.6" />
+      <line x1="10" y1="292" x2="290" y2="292" strokeWidth="1.8" />
+      {/* 탁자 위 그림자 */}
+      <path d="M38 292 H264 L298 284 V300 H38 Z" fill={F(id, 'k')} stroke="none" />
 
-      {/* 위 뷰파인더 상자: 앞면·윗면·옆면 */}
-      <path d="M100 150 L110 142 L160 142 L150 150 Z" className="fill-paper" />
-      <path d="M100 150 L110 142 L160 142 L150 150 Z" fill={F(id, 'l')} />
-      <rect x="100" y="150" width="50" height="22" className="fill-paper" />
-      <path d="M150 150 L160 142 L160 164 L150 172 Z" fill={F(id, 'd')} />
-      <rect x="110" y="155" width="20" height="10" fill={F(id, 'k')} />
-      {/* 플래시 */}
-      <path d="M192 156 L200 150 L230 150 L222 156 Z" fill={F(id, 'l')} />
-      <rect x="192" y="156" width="30" height="16" className="fill-paper" />
-      <rect x="195" y="159" width="24" height="10" fill={F(id, 'x')} />
-      <path d="M222 156 L230 150 L230 166 L222 172 Z" fill={F(id, 'd')} />
+      {/* 끈: 왼쪽 고리에서 탁자 위로 늘어짐 */}
+      <path d="M38 194 C14 214 12 276 34 300 C54 322 112 324 146 312" strokeWidth="7" />
+      <path d="M38 194 C14 214 12 276 34 300 C54 322 112 324 146 312" strokeWidth="4.6" className="stroke-paper" />
+      <path d="M38 194 C14 214 12 276 34 300 C54 322 112 324 146 312" strokeWidth="4.6" stroke={F(id, 'm')} />
+      <path d="M262 194 C286 214 290 262 282 290" strokeWidth="7" />
+      <path d="M262 194 C286 214 290 262 282 290" strokeWidth="4.6" className="stroke-paper" />
+      <path d="M262 194 C286 214 290 262 282 290" strokeWidth="4.6" stroke={F(id, 'd')} />
 
-      {/* 몸통: 윗면 → 옆면 → 앞면 */}
-      <path d="M58 172 L74 160 L258 160 L242 172 Z" className="fill-paper" />
-      <path d="M58 172 L74 160 L258 160 L242 172 Z" fill={F(id, 'l')} />
-      <path d="M242 172 L258 160 L258 272 L242 286 Z" className="fill-paper" />
-      <path d="M242 172 L258 160 L258 272 L242 286 Z" fill={F(id, 'k')} />
-      <rect x="58" y="172" width="184" height="114" rx="3" className="fill-paper" />
-      {/* 가죽띠 + 오른쪽으로 갈수록 어둡게 */}
-      <rect x="58" y="200" width="184" height="60" fill={F(id, 'x')} stroke="none" />
-      <rect x="196" y="174" width="46" height="110" fill={F(id, 'm')} stroke="none" />
-      <rect x="222" y="174" width="20" height="110" fill={F(id, 'd')} stroke="none" />
-      <line x1="58" y1="200" x2="242" y2="200" />
-      <line x1="58" y1="260" x2="242" y2="260" />
-      <rect x="58" y="172" width="184" height="114" rx="3" />
-      {/* 밝은 모서리 */}
-      <line x1="62" y1="176" x2="150" y2="176" strokeWidth="2" className="stroke-paper" />
-
-      {/* 렌즈 통: 뒤 원(그늘) → 앞 원 → 유리 */}
-      <circle cx="154" cy="226" r="47" fill={F(id, 'k')} />
-      <circle cx="148" cy="232" r="44" className="fill-paper" />
-      <circle cx="148" cy="232" r="44" />
-      <path d="M148 188 A44 44 0 0 1 192 232 A44 44 0 0 1 148 276" fill={F(id, 'm')} stroke="none" />
-      <circle cx="148" cy="232" r="34" className="fill-paper" />
-      <circle cx="148" cy="232" r="34" fill={F(id, 'l')} />
-      <circle cx="148" cy="232" r="25" fill={F(id, 'd')} />
-      <circle cx="148" cy="232" r="13" fill={F(id, 'k')} />
-      <path d="M131 220 A20 20 0 0 1 144 210" strokeWidth="3" className="stroke-paper" />
-      <circle cx="137" cy="226" r="2.2" className="fill-paper" stroke="none" />
-
+      {/* ---------- 위쪽 부품 ---------- */}
+      {knurl(58, 132, 30, 15, 11)}
+      <rect x="64" y="147" width="18" height="4" className="fill-paper" strokeWidth="0.8" />
+      {knurl(200, 132, 34, 15, 12)}
+      <rect x="207" y="147" width="20" height="4" className="fill-paper" strokeWidth="0.8" />
       {/* 셔터 버튼 */}
-      <ellipse cx="82" cy="168" rx="8" ry="3" fill={F(id, 'd')} />
-      <circle cx="82" cy="188" r="5" fill={F(id, 'm')} />
+      <rect x="176" y="138" width="12" height="11" rx="2" className="fill-paper" />
+      <rect x="183" y="138" width="5" height="11" fill={F(id, 'd')} stroke="none" />
+      <rect x="176" y="138" width="12" height="11" rx="2" />
+      <ellipse cx="182" cy="138" rx="5" ry="1.6" className="fill-paper" strokeWidth="0.8" />
+      {/* 액세서리 슈 */}
+      <rect x="124" y="141" width="44" height="9" className="fill-paper" strokeWidth="0.9" />
+      <rect x="128" y="143" width="36" height="5" fill={F(id, 'x')} strokeWidth="0.6" />
 
-      <Ground id={id} y={290} />
+      {/* ---------- 몸통 ---------- */}
+      <rect x="38" y="148" width="224" height="134" rx="9" className="fill-paper" />
+      {/* 윗판(크롬) */}
+      <rect x="38" y="148" width="224" height="48" rx="9" fill={F(id, 'l')} stroke="none" />
+      <line x1="48" y1="153" x2="200" y2="153" strokeWidth="2" className="stroke-paper" />
+      <line x1="38" y1="170" x2="262" y2="170" strokeWidth="0.7" />
+      <text x="150" y="164" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '600 6.5px var(--font-serif), Georgia, serif', letterSpacing: '0.32em' }}>
+        URIDURI · 35
+      </text>
+      {/* 앞 창 세 개 */}
+      {glass(54, 175, 22, 15)}
+      <rect x="90" y="175" width="34" height="15" rx="1.5" className="fill-paper" />
+      <rect x="90" y="175" width="34" height="15" rx="1.5" fill={F(id, 'h')} />
+      {glass(214, 175, 32, 15)}
+      <line x1="38" y1="196" x2="262" y2="196" />
+      {/* 가죽 */}
+      <rect x="38" y="198" width="224" height="78" fill={F(id, 'v')} stroke="none" />
+      <rect x="232" y="198" width="30" height="78" fill={F(id, 'm')} stroke="none" />
+      <rect x="38" y="198" width="10" height="78" className="fill-paper" stroke="none" opacity="0.5" />
+      <line x1="38" y1="198" x2="262" y2="198" />
+      <line x1="38" y1="276" x2="262" y2="276" />
+      <rect x="38" y="148" width="224" height="134" rx="9" />
+      {/* 끈 고리 */}
+      {[34, 260].map((x) => (
+        <rect key={x} x={x} y="186" width="6" height="12" rx="2" className="fill-paper" strokeWidth="1" />
+      ))}
+
+      {/* ---------- 렌즈 ---------- */}
+      <circle cx={cx + 6} cy={cy + 6} r="50" fill={F(id, 'k')} stroke="none" />
+      <circle cx={cx} cy={cy} r="50" className="fill-paper" />
+      <circle cx={cx} cy={cy} r="50" fill={F(id, 'l')} />
+      {/* 초점 링: 톱니 */}
+      <circle cx={cx} cy={cy} r="45" className="fill-paper" />
+      {range(72).map((i) => {
+        const a = (i / 72) * Math.PI * 2;
+        const [x1, y1] = pol(38, a);
+        const [x2, y2] = pol(45, a);
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth="0.6" />;
+      })}
+      <path d={`M${cx + 45} ${cy} A45 45 0 0 1 ${cx} ${cy + 45} L${cx} ${cy + 38} A38 38 0 0 0 ${cx + 38} ${cy} Z`} fill={F(id, 'd')} stroke="none" />
+      <circle cx={cx} cy={cy} r="45" />
+      {/* 조리개 링: 눈금과 숫자 */}
+      <circle cx={cx} cy={cy} r="38" className="fill-paper" />
+      <circle cx={cx} cy={cy} r="38" />
+      {['2', '2.8', '4', '5.6', '8', '11', '16'].map((t, i) => {
+        const a = Math.PI * (1.15 + i * 0.12);
+        const [x, y] = pol(33.5, a);
+        const [tx1, ty1] = pol(38, a);
+        const [tx2, ty2] = pol(36, a);
+        return (
+          <g key={t}>
+            <line x1={tx1} y1={ty1} x2={tx2} y2={ty2} strokeWidth="0.6" />
+            <text x={x} y={y + 1.6} textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '600 4.2px var(--font-sans), sans-serif' }}>
+              {t}
+            </text>
+          </g>
+        );
+      })}
+      <circle cx={cx} cy={cy} r="30" />
+      {/* 유리: 어둡게, 안쪽 동심원, 반사 */}
+      <circle cx={cx} cy={cy} r="29" className="fill-paper" />
+      <circle cx={cx} cy={cy} r="29" fill={F(id, 'k')} />
+      <circle cx={cx} cy={cy} r="29" fill={F(id, 'd')} stroke="none" />
+      <circle cx={cx} cy={cy} r="21" strokeWidth="0.7" className="stroke-paper" />
+      <circle cx={cx} cy={cy} r="12" fill="currentColor" stroke="none" />
+      <path d={`M${cx - 20} ${cy - 8} A21 21 0 0 1 ${cx - 6} ${cy - 21}`} strokeWidth="3.2" className="stroke-paper" />
+      <path d={`M${cx + 9} ${cy + 18} A20 20 0 0 0 ${cx + 19} ${cy + 8}`} strokeWidth="1.4" className="stroke-paper" />
+      <circle cx={cx - 9} cy={cy - 4} r="2.6" className="fill-paper" stroke="none" />
+      <circle cx={cx} cy={cy} r="29" />
     </Frame>
   );
 }
@@ -314,136 +427,261 @@ function Houses() {
   );
 }
 
-/** 3. 이번 주 1면을 골라요: 우리 신문 1면 */
+/** 3. 이번 주 1면을 골라요: 우리 신문 1면과 커피 한 잔.
+    판화처럼 자세히 (2026-12-14 사용자 요청): 제호·날짜 줄, 1면 사진(운하 풍경과 두 사람), 사진 설명, 첫 글자 장식 기사, 말린 모서리 */
 function Newspaper() {
   const id = 'ia3';
-  const col = (x: number, y: number, n: number, w: number) =>
-    range(n).map((i) => <line key={`${x}-${i}`} x1={x} y1={y + i * 7} x2={x + (i === n - 1 ? w * 0.6 : w)} y2={y + i * 7} strokeWidth="0.7" />);
+  const col = (x: number, y: number, n: number, w: number, seed: number) =>
+    range(n).map((i) => {
+      const end = i === n - 1 ? 0.55 : 0.86 + 0.14 * (((i + seed) * 7) % 3) / 2;
+      return <line key={`${x}-${i}`} x1={x} y1={y + i * 6} x2={x + w * end} y2={y + i * 6} strokeWidth="0.75" />;
+    });
   return (
     <Frame id={id}>
-      <g transform="rotate(-4 150 200)">
-        {/* 책상에 드리운 그림자 → 아래 장 두 겹 */}
-        <path d="M60 74 L274 74 L274 366 L60 366 Z" fill={F(id, 'k')} stroke="none" />
-        <rect x="50" y="64" width="214" height="292" className="fill-paper" />
-        <rect x="50" y="64" width="214" height="292" fill={F(id, 'l')} />
-        <rect x="46" y="60" width="214" height="292" className="fill-paper" />
-        <rect x="46" y="60" width="214" height="292" />
-        {/* 맨 위 장: 오른쪽 아래 모서리가 살짝 말림 */}
-        <path d="M42 56 H256 V318 L222 348 H42 Z" className="fill-paper" />
-        <path d="M42 56 H256 V318 L222 348 H42 Z" />
-        <path d="M256 318 L222 348 L230 318 Z" className="fill-paper" />
-        <path d="M256 318 L222 348 L230 318 Z" fill={F(id, 'm')} />
-        <path d="M222 348 L230 318 L238 324 Z" fill={F(id, 'k')} stroke="none" />
-        {/* 오른쪽 가장자리로 갈수록 살짝 그늘 */}
-        <rect x="240" y="57" width="15" height="258" fill={F(id, 'l')} stroke="none" />
+      <g transform="rotate(-3 150 200)">
+        {/* 책상 그림자 → 아래 장 두 겹 */}
+        <rect x="40" y="48" width="242" height="318" fill={F(id, 'k')} stroke="none" />
+        <rect x="34" y="42" width="240" height="318" className="fill-paper" />
+        <rect x="34" y="42" width="240" height="318" fill={F(id, 'l')} />
+        <rect x="31" y="39" width="240" height="318" className="fill-paper" />
+        <rect x="31" y="39" width="240" height="318" />
+        {/* 맨 위 장 (오른쪽 아래 말림) */}
+        <path d="M28 36 H268 V322 L236 354 H28 Z" className="fill-paper" />
+        <path d="M28 36 H268 V322 L236 354 H28 Z" />
+        <path d="M268 322 L236 354 L242 326 Z" className="fill-paper" />
+        <path d="M268 322 L236 354 L242 326 Z" fill={F(id, 'm')} />
+        <path d="M236 354 L242 326 L250 331 Z" fill={F(id, 'k')} stroke="none" />
 
-        <text x="149" y="88" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 19px var(--font-serif), Georgia, serif' }}>
+        {/* 제호 */}
+        <text x="38" y="50" fill="currentColor" stroke="none" style={{ font: '600 5.2px var(--font-sans), sans-serif', letterSpacing: '0.12em' }}>
+          VOL. I · No. 51
+        </text>
+        <text x="258" y="50" textAnchor="end" fill="currentColor" stroke="none" style={{ font: '600 5.2px var(--font-sans), sans-serif', letterSpacing: '0.12em' }}>
+          PRICE · ONE HEART
+        </text>
+        <text x="148" y="74" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 23px var(--font-serif), Georgia, serif' }}>
           The UriDuri Times
         </text>
-        <line x1="54" y1="98" x2="244" y2="98" strokeWidth="1.6" />
-        <line x1="54" y1="102" x2="244" y2="102" strokeWidth="0.6" />
-        <text x="149" y="114" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '600 7px var(--font-sans), sans-serif', letterSpacing: '0.2em' }}>
-          FRONT PAGE
+        <line x1="38" y1="82" x2="258" y2="82" strokeWidth="1.8" />
+        <line x1="38" y1="85" x2="258" y2="85" strokeWidth="0.6" />
+        <text x="148" y="92" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '600 5.2px var(--font-sans), sans-serif', letterSpacing: '0.18em' }}>
+          MONDAY, DECEMBER 14, 2026 · OUR WEEK
         </text>
-        {/* 1면 사진: 노을 아래 나란히 선 두 사람 */}
-        <rect x="54" y="122" width="190" height="118" fill={F(id, 'l')} />
-        <rect x="55" y="123" width="188" height="40" fill={F(id, 'm')} stroke="none" />
-        <circle cx="200" cy="158" r="15" className="fill-paper" />
-        <circle cx="200" cy="158" r="15" strokeWidth="0.8" />
-        <path d="M54 206 Q110 186 150 200 T244 192 V240 H54 Z" fill={F(id, 'x')} />
-        <path d="M54 222 Q120 206 170 218 T244 214 V240 H54 Z" fill={F(id, 'k')} stroke="none" />
-        {/* 두 사람: 검은 실루엣, 땅에 그림자 */}
-        <path d="M144 232 L186 238 L190 234 L150 228 Z" fill={F(id, 'k')} stroke="none" />
+        <line x1="38" y1="96" x2="258" y2="96" strokeWidth="0.6" />
+        <text x="148" y="111" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 11px var(--font-serif), Georgia, serif', letterSpacing: '0.06em' }}>
+          THIS WEEK’S FRONT PAGE
+        </text>
+
+        {/* 1면 사진: 하늘(가로줄) · 해 · 운하 집들 · 물결 · 둑 위 두 사람 */}
+        <rect x="38" y="118" width="220" height="118" className="fill-paper" />
+        <rect x="38" y="118" width="220" height="70" fill={F(id, 'h')} stroke="none" />
+        <circle cx="222" cy="144" r="11" className="fill-paper" strokeWidth="0.8" />
+        {range(12).map((i) => {
+          const a = (i / 12) * Math.PI * 2;
+          return <line key={i} x1={222 + Math.cos(a) * 14} y1={144 + Math.sin(a) * 14} x2={222 + Math.cos(a) * 19} y2={144 + Math.sin(a) * 19} strokeWidth="0.6" />;
+        })}
+        {townRow(id, 38, 196, 220, 44, 9)}
+        <rect x="38" y="196" width="220" height="18" fill={F(id, 'l')} stroke="none" />
+        {range(6).map((r) =>
+          range(7).map((c) => (
+            <line key={`${r}-${c}`} x1={42 + c * 31 + (r % 2) * 12} y1={199 + r * 2.6} x2={56 + c * 31 + (r % 2) * 12} y2={199 + r * 2.6} strokeWidth="0.6" />
+          )),
+        )}
+        <rect x="38" y="214" width="220" height="22" fill={F(id, 'x')} stroke="none" />
+        <line x1="38" y1="214" x2="258" y2="214" strokeWidth="1" />
+        {/* 두 사람 (손잡고) + 둑 위 그림자 */}
+        <path d="M126 236 L166 230 L172 233 L132 239 Z" fill={F(id, 'k')} stroke="none" />
         <g fill="currentColor" stroke="none">
-          <circle cx="132" cy="176" r="8.5" />
-          <path d="M121 232 Q119 190 132 187 Q145 190 143 232 Z" />
-          <circle cx="158" cy="180" r="7.5" />
-          <path d="M148 232 Q147 195 158 193 Q169 195 168 232 Z" />
-          <path d="M141 204 Q146 210 150 204" stroke="currentColor" strokeWidth="3" fill="none" />
+          <circle cx="133" cy="180" r="6.5" />
+          <path d="M124 214 L125 196 Q125 188 133 188 Q141 188 141 196 L142 214 Z" />
+          <rect x="126" y="213" width="4" height="10" />
+          <rect x="136" y="213" width="4" height="10" />
+          <circle cx="155" cy="183" r="6" />
+          <path d="M146 214 Q147 191 155 190 Q163 191 164 214 Z" />
+          <rect x="149" y="213" width="3.6" height="10" />
+          <rect x="157" y="213" width="3.6" height="10" />
         </g>
-        {/* 제목 줄과 기사 */}
-        <rect x="54" y="250" width="150" height="9" fill="currentColor" stroke="none" />
-        {col(54, 272, 9, 56)}
-        {col(121, 272, 9, 56)}
-        {col(188, 272, 6, 30)}
+        <path d="M140 203 Q144 207 148 203" strokeWidth="2.6" />
+        <rect x="38" y="118" width="220" height="118" />
+        <text x="38" y="245" fill="currentColor" stroke="none" style={{ font: 'italic 500 5.6px var(--font-serif), Georgia, serif' }}>
+          Two of us, by the canal at dusk.
+        </text>
+
+        {/* 기사 세 단: 첫 글자 장식 */}
+        <line x1="38" y1="250" x2="258" y2="250" strokeWidth="0.6" />
+        <rect x="38" y="256" width="13" height="13" fill="currentColor" stroke="none" />
+        <text x="44.5" y="266.5" textAnchor="middle" className="fill-paper" stroke="none" style={{ font: '700 11px var(--font-serif), Georgia, serif' }}>
+          W
+        </text>
+        {col(54, 258, 2, 52, 1)}
+        {col(38, 274, 12, 68, 2)}
+        <line x1="111" y1="256" x2="111" y2="342" strokeWidth="0.5" />
+        <text x="116" y="262" fill="currentColor" stroke="none" style={{ font: '700 7px var(--font-serif), Georgia, serif' }}>
+          A walk, a photo
+        </text>
+        {col(116, 270, 13, 68, 3)}
+        <line x1="189" y1="256" x2="189" y2="342" strokeWidth="0.5" />
+        <rect x="194" y="256" width="64" height="40" fill={F(id, 'm')} />
+        <rect x="200" y="262" width="52" height="28" className="fill-paper" strokeWidth="0.6" />
+        <path d="M203 280 q8 -10 16 0 t16 -2 t14 2" strokeWidth="0.7" />
+        {col(194, 302, 7, 64, 4)}
       </g>
-      {/* 고르는 동그라미 (펜으로 두 번 돌린 듯) */}
-      <ellipse cx="146" cy="184" rx="106" ry="74" transform="rotate(-6 146 184)" strokeWidth="1.5" />
-      <ellipse cx="148" cy="186" rx="102" ry="71" transform="rotate(-3 148 186)" strokeWidth="0.7" />
+
+      {/* 고르는 연필 동그라미 (두 번 돌린 듯) */}
+      <ellipse cx="146" cy="182" rx="124" ry="64" transform="rotate(-4 146 182)" strokeWidth="1.5" />
+      <ellipse cx="149" cy="184" rx="120" ry="61" transform="rotate(-2 149 184)" strokeWidth="0.7" />
+
+      {/* 커피 한 잔 */}
+      <ellipse cx="252" cy="372" rx="36" ry="9" fill={F(id, 'k')} stroke="none" />
+      <ellipse cx="246" cy="364" rx="34" ry="9" className="fill-paper" />
+      <ellipse cx="246" cy="364" rx="34" ry="9" />
+      <ellipse cx="246" cy="364" rx="22" ry="5.5" strokeWidth="0.6" />
+      <path d="M226 336 V356 Q226 366 246 366 Q266 366 266 356 V336 Z" className="fill-paper" />
+      <path d="M252 340 V364 Q262 362 266 356 V338 Z" fill={F(id, 'd')} stroke="none" />
+      <path d="M226 336 V356 Q226 366 246 366 Q266 366 266 356 V336" />
+      <path d="M266 341 Q278 341 278 349 Q278 357 266 357" strokeWidth="2.4" />
+      <path d="M266 341 Q278 341 278 349 Q278 357 266 357" strokeWidth="0.9" className="stroke-paper" />
+      <ellipse cx="246" cy="336" rx="20" ry="5" className="fill-paper" />
+      <ellipse cx="246" cy="337" rx="17" ry="3.6" fill={F(id, 'k')} stroke="none" />
+      <ellipse cx="246" cy="336" rx="20" ry="5" />
+      <path d="M240 326 q-5 -7 0 -13 t0 -13 M250 324 q-5 -7 0 -12 t0 -12" strokeWidth="0.8" />
     </Frame>
   );
 }
 
-/** 4. 한 달이 사진 달력으로: 벽에 걸린 달력, 사진이 붙은 날들, 아래에 연필 */
+/** 4. 한 달이 사진 달력으로: 벽에 걸린 12월 달력(용수철, 풍경 판화, 날짜와 붙인 사진, 14일에 하트), 선반 위 4B 연필.
+    판화처럼 자세히 (2026-12-14 사용자 요청) */
 function Calendar() {
   const id = 'ia4';
-  const photo = new Set([2, 6, 9, 13, 17, 20, 24, 27, 31]);
+  const left = 50;
+  const cw = 28.6; // 칸 너비
+  const ch = 25; // 칸 높이
+  const gy = 192; // 칸 시작
+  const lead = 2; // 2026-12-01은 화요일 (일요일 시작 기준 두 칸 비움)
+  const photo = new Set([3, 7, 10, 12, 18, 21, 24, 27]);
   return (
     <Frame id={id}>
-      {/* 벽: 아주 옅은 가로줄 */}
-      <rect x="14" y="20" width="272" height="322" fill={F(id, 'h')} stroke="none" opacity="0.35" />
+      {/* 벽지: 옅은 세로줄 */}
+      {range(23).map((i) => (
+        <line key={i} x1={14 + i * 12.4} y1="14" x2={14 + i * 12.4} y2="336" strokeWidth="0.5" opacity="0.45" />
+      ))}
       {/* 못과 끈 */}
-      <path d="M150 42 L84 84 M150 42 L216 84" strokeWidth="0.9" />
-      <circle cx="150" cy="42" r="4" fill="currentColor" />
-      <circle cx="148.6" cy="40.6" r="1.2" className="fill-paper" stroke="none" />
-      {/* 벽에 드리운 그림자 */}
-      <path d="M66 92 L258 92 L258 330 L66 330 Z" fill={F(id, 'k')} stroke="none" />
-      {/* 아래로 겹친 장들 */}
-      <rect x="57" y="84" width="192" height="240" className="fill-paper" />
-      <rect x="57" y="84" width="192" height="240" />
-      <rect x="55" y="82" width="192" height="238" className="fill-paper" />
-      <rect x="55" y="82" width="192" height="238" />
-      {/* 맨 앞 장 */}
-      <rect x="52" y="78" width="192" height="236" className="fill-paper" />
-      <rect x="52" y="78" width="192" height="236" />
-      {/* 머리: 엇갈린 빗금, 오른쪽 끝 더 진하게, 고리 두 개 */}
-      <rect x="52" y="78" width="192" height="48" fill={F(id, 'x')} />
-      <rect x="214" y="79" width="29" height="46" fill={F(id, 'k')} stroke="none" />
-      <rect x="110" y="90" width="76" height="24" className="fill-paper" />
-      <rect x="110" y="90" width="76" height="24" />
-      <text x="148" y="108" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 16px var(--font-serif), Georgia, serif', letterSpacing: '0.12em' }}>
-        DEC
-      </text>
-      {[84, 212].map((cx) => (
-        <g key={cx}>
-          <ellipse cx={cx} cy="78" rx="5" ry="8" className="fill-paper" />
-          <path d={`M${cx - 5} 78 A5 8 0 0 1 ${cx + 5} 78`} strokeWidth="1.4" />
+      <path d="M150 34 L72 70 M150 34 L228 70" strokeWidth="0.9" />
+      <circle cx="150" cy="34" r="4" fill="currentColor" />
+      <circle cx="148.6" cy="32.6" r="1.2" className="fill-paper" stroke="none" />
+      {/* 벽 그림자 → 아래 장 */}
+      <rect x="52" y="76" width="216" height="268" fill={F(id, 'k')} stroke="none" />
+      <rect x="46" y="72" width="212" height="266" className="fill-paper" />
+      <rect x="46" y="72" width="212" height="266" />
+      <rect x="44" y="70" width="212" height="264" className="fill-paper" />
+      <rect x="44" y="70" width="212" height="264" />
+      {/* 용수철 */}
+      {range(20).map((i) => (
+        <g key={i}>
+          <ellipse cx={54 + i * 10.2} cy="70" rx="2.4" ry="5.5" className="fill-paper" strokeWidth="0.9" />
+          <path d={`M${54 + i * 10.2 + 1} 65 A2.4 5.5 0 0 1 ${54 + i * 10.2 + 1} 75`} strokeWidth="1.3" />
         </g>
       ))}
+      {/* 위 그림: 운하 풍경 판화 */}
+      <rect x="52" y="80" width="196" height="74" fill={F(id, 'h')} />
+      <circle cx="90" cy="100" r="8" className="fill-paper" strokeWidth="0.7" />
+      <path d="M150 98 q6 -6 12 0 q5 -4 10 1 q6 0 4 5 h-28 q-3 -4 2 -6 Z" className="fill-paper" strokeWidth="0.6" />
+      {townRow(id, 52, 140, 196, 42, 8)}
+      <rect x="52" y="140" width="196" height="14" fill={F(id, 'x')} stroke="none" />
+      {range(4).map((r) => (
+        <line key={r} x1={60 + r * 9} y1={144 + r * 2.6} x2={240 - r * 9} y2={144 + r * 2.6} strokeWidth="0.5" strokeDasharray="10 6" className="stroke-paper" />
+      ))}
+      <rect x="52" y="80" width="196" height="74" />
+      {/* 달 이름 */}
+      <text x="150" y="172" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 14px var(--font-serif), Georgia, serif', letterSpacing: '0.24em' }}>
+        DECEMBER
+      </text>
+      <text x="246" y="172" textAnchor="end" fill="currentColor" stroke="none" style={{ font: '600 6px var(--font-sans), sans-serif' }}>
+        2026
+      </text>
+      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+        <text key={i} x={left + i * cw + cw / 2} y="186" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 5.6px var(--font-sans), sans-serif' }}>
+          {d}
+        </text>
+      ))}
+      {/* 칸: 날짜 숫자, 사진 붙인 날 */}
       {range(35).map((i) => {
-        const x = 60 + (i % 7) * 25.5;
-        const y = 134 + Math.floor(i / 7) * 34;
+        const x = left + (i % 7) * cw;
+        const y = gy + Math.floor(i / 7) * ch;
+        const day = i - lead + 1;
+        const has = day >= 1 && day <= 31;
         return (
           <g key={i}>
-            <rect x={x} y={y} width="22" height="30" strokeWidth="0.7" />
-            {photo.has(i) && (
+            <rect x={x} y={y} width={cw} height={ch} strokeWidth="0.55" />
+            {!has && <rect x={x} y={y} width={cw} height={ch} fill={F(id, 'l')} stroke="none" />}
+            {has && (
+              <text x={x + 2.4} y={y + 6.6} fill="currentColor" stroke="none" style={{ font: '600 5.4px var(--font-sans), sans-serif' }}>
+                {day}
+              </text>
+            )}
+            {has && photo.has(day) && (
               <g>
-                {/* 붙인 사진: 오른쪽 아래 그림자 + 작은 풍경 */}
-                <rect x={x + 4} y={y + 4} width="17" height="25" fill={F(id, 'k')} stroke="none" />
-                <rect x={x + 2} y={y + 2} width="17" height="25" className="fill-paper" strokeWidth="0.6" />
-                <rect x={x + 3.5} y={y + 3.5} width="14" height="16" fill={F(id, i % 2 ? 'm' : 'x')} stroke="none" />
-                <circle cx={x + 13} cy={y + 8} r="2.4" className="fill-paper" stroke="none" />
-                <path d={`M${x + 3.5} ${y + 19.5} L${x + 9} ${y + 13} L${x + 13} ${y + 17} L${x + 17.5} ${y + 12} V${y + 19.5} Z`} fill="currentColor" stroke="none" />
+                <rect x={x + 8} y={y + 5} width="18" height="18" fill={F(id, 'k')} stroke="none" />
+                <rect x={x + 6} y={y + 3} width="18" height="18" className="fill-paper" strokeWidth="0.6" />
+                <rect x={x + 7.5} y={y + 4.5} width="15" height="11" fill={F(id, day % 2 ? 'h' : 'l')} stroke="none" />
+                <circle cx={x + 18} cy={y + 7.5} r="1.8" className="fill-paper" stroke="none" />
+                <path d={`M${x + 7.5} ${y + 15.5} L${x + 12} ${y + 10} L${x + 15.5} ${y + 13.5} L${x + 19} ${y + 9.5} L${x + 22.5} ${y + 15.5} Z`} fill="currentColor" stroke="none" />
               </g>
             )}
           </g>
         );
       })}
-      {/* 연필: 그림자 → 몸통(위 밝게, 아래 진하게) */}
-      <g transform="rotate(-14 150 360)">
-        <path d="M66 366 L212 366 L216 372 L72 374 Z" fill={F(id, 'k')} stroke="none" />
-        <rect x="80" y="350" width="120" height="12" className="fill-paper" />
-        <rect x="80" y="354" width="120" height="4" fill={F(id, 'm')} stroke="none" />
-        <rect x="80" y="358" width="120" height="4" fill={F(id, 'k')} stroke="none" />
-        <rect x="80" y="350" width="120" height="12" />
-        <line x1="84" y1="352" x2="196" y2="352" strokeWidth="1.2" className="stroke-paper" />
-        <rect x="200" y="350" width="14" height="12" fill={F(id, 'x')} />
-        <line x1="204" y1="350" x2="204" y2="362" strokeWidth="0.8" />
-        <path d="M80 350 L58 356 L80 362 Z" className="fill-paper" />
-        <path d="M80 350 L58 356 L80 362 Z" />
-        <path d="M80 356 L58 356 L80 362 Z" fill={F(id, 'm')} stroke="none" />
-        <path d="M58 356 L65 354 L65 358 Z" fill="currentColor" />
-      </g>
+      {/* 14일: 연필로 동그라미와 하트 */}
+      {(() => {
+        const i = 14 + lead - 1;
+        const x = left + (i % 7) * cw + cw / 2;
+        const y = gy + Math.floor(i / 7) * ch + ch / 2;
+        return (
+          <g>
+            <ellipse cx={x} cy={y} rx="15" ry="13" strokeWidth="1.3" transform={`rotate(-8 ${x} ${y})`} />
+            <path d={`M${x + 2} ${y + 3} c-2 -4 -8 -3 -7 1.5 c0.5 3 7 6.5 7 6.5 c0 0 6.5 -3.5 7 -6.5 c1 -4.5 -5 -5.5 -7 -1.5 Z`} fill={F(id, 'k')} strokeWidth="0.8" />
+          </g>
+        );
+      })()}
+      <rect x="44" y="70" width="212" height="264" />
+
+      {/* ---------- 선반과 4B 연필 ---------- */}
+      <rect x="14" y="352" width="272" height="10" className="fill-paper" />
+      <rect x="14" y="352" width="272" height="10" fill={F(id, 'm')} />
+      <rect x="14" y="362" width="272" height="14" fill={F(id, 'k')} stroke="none" />
+      {[355, 358].map((y) => (
+        <path key={y} d={`M18 ${y} C90 ${y - 2} 170 ${y + 2} 282 ${y - 1}`} strokeWidth="0.5" className="stroke-paper" />
+      ))}
+      {/* 연필 그림자 */}
+      <path d="M50 352 L236 352 L240 349 L56 349 Z" fill={F(id, 'k')} stroke="none" />
+      {/* 깎은 나무와 심 */}
+      <path d="M72 334 L48 340 L72 346 Z" className="fill-paper" />
+      {range(4).map((i) => (
+        <line key={i} x1={72 - i * 5} y1={334 + i * 1.25} x2={70 - i * 5} y2={346 - i * 1.25} strokeWidth="0.5" />
+      ))}
+      <path d="M72 334 L48 340 L72 346 Z" />
+      <path d="M48 340 L56 338 L56 342 Z" fill="currentColor" />
+      {/* 육각 몸통: 면 세 개 */}
+      <rect x="72" y="334" width="142" height="12" className="fill-paper" />
+      <rect x="72" y="338" width="142" height="4" fill={F(id, 'm')} stroke="none" />
+      <rect x="72" y="342" width="142" height="4" fill={F(id, 'k')} stroke="none" />
+      <line x1="72" y1="338" x2="214" y2="338" strokeWidth="0.6" />
+      <line x1="72" y1="342" x2="214" y2="342" strokeWidth="0.6" />
+      <line x1="76" y1="335.6" x2="210" y2="335.6" strokeWidth="1" className="stroke-paper" />
+      <rect x="72" y="334" width="142" height="12" />
+      <text x="150" y="340.8" textAnchor="middle" fill="currentColor" stroke="none" style={{ font: '700 4.4px var(--font-sans), sans-serif', letterSpacing: '0.3em' }}>
+        URIDURI 4B
+      </text>
+      {/* 쇠테와 지우개 */}
+      <rect x="214" y="333" width="14" height="14" className="fill-paper" />
+      {range(4).map((i) => (
+        <line key={i} x1={217 + i * 3} y1="333" x2={217 + i * 3} y2="347" strokeWidth="0.7" />
+      ))}
+      <rect x="214" y="342" width="14" height="5" fill={F(id, 'd')} stroke="none" />
+      <rect x="214" y="333" width="14" height="14" />
+      <path d="M228 334 H236 Q240 334 240 340 Q240 346 236 346 H228 Z" className="fill-paper" />
+      <path d="M228 341 H239 Q238 346 236 346 H228 Z" fill={F(id, 'm')} stroke="none" />
+      <path d="M228 334 H236 Q240 334 240 340 Q240 346 236 346 H228 Z" />
     </Frame>
   );
 }
