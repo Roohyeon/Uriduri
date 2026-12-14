@@ -101,12 +101,20 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
     else setStatus((s) => (s === '불러오는 중' ? undefined : s));
   }, [loading, posted]);
 
-  // 대화 맨 아래(새 카드·답글 입력줄)가 보이게
+  // 대화 맨 아래(새 카드·답글 입력줄)가 보이게. 홈 1면에서 왔으면 처음 한 번은 그 카드가 보이게 (01-홈 4장)
   const scrollRef = useRef<HTMLElement>(null);
+  const [showId] = useState(() => flash.peekShow());
+  useEffect(() => flash.clearShow(), []);
+  const shown = useRef(false);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el && !loading) el.scrollTop = el.scrollHeight;
-  }, [loading, picked, replyTo]);
+    if (!el || loading) return;
+    const card = showId && !shown.current ? el.querySelector<HTMLElement>(`[data-entry="${showId}"]`) : null;
+    if (card) {
+      shown.current = true;
+      el.scrollTop += card.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
+    } else el.scrollTop = el.scrollHeight;
+  }, [loading, picked, replyTo, showId]);
 
   const pick = (d: IsoDate) => nav({ name: 'diaryDay', date: d });
   const moveWeek = (n: number) => setWs((w) => {
@@ -541,7 +549,7 @@ function OpenCard({ entry, photo, className, onOpen, onLongPress }: { entry: Ent
 
 function MineCard({ entry, photo, name, front, ask, lifted, onOpen, hearts, replies, onMenu }: CardProps & { hearts: number; replies: number; onMenu: () => void }) {
   return (
-    <article className="ml-[25%] flex flex-col" aria-label={`${name}의 기록`}>
+    <article data-entry={entry.id} className="ml-[25%] flex flex-col" aria-label={`${name}의 기록`}>
       {front && <div className="flex justify-end"><FrontLabel /></div>}
       <div className="flex items-center justify-end gap-1">
         <button type="button" aria-label="더보기" aria-haspopup="dialog" onClick={onMenu} className="flex h-11 w-11 cursor-pointer items-center justify-center text-ink-soft">
@@ -585,7 +593,7 @@ function PartnerCard({
   onFront,
 }: CardProps & { liked: boolean; hearts: number; replies: number; requested: boolean; onHeart: () => void; onReply: () => void; onFront: () => void }) {
   return (
-    <article className="mr-[25%] flex flex-col" aria-label={`${name}의 기록`}>
+    <article data-entry={entry.id} className="mr-[25%] flex flex-col" aria-label={`${name}의 기록`}>
       {front && <FrontLabel />}
       <div className="flex h-11 items-center gap-1">
         <span className="text-label font-semibold">{name}</span>
