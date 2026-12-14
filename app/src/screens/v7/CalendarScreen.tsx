@@ -333,14 +333,11 @@ export function CalendarScreen({
                       />
                     )}
                     {/* 날짜는 왼쪽 위, 점은 아래 가운데. 320px 칸(약 38px)에서도 겹치지 않게 작게 둔다 (2026-12-14 사용자 요청) */}
+                    {/* 날짜 글자: 동그라미 배경 없이. 사진 위에서는 흰 글자 + 그림자 (2026-12-14 사용자 결정 A).
+                        오늘은 굵게 */}
                     <span
-                      className={`absolute top-0.5 left-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-tiny tnum ${future ? "opacity-35" : ""} ${
-                        isToday
-                          ? "bg-ink font-semibold text-paper"
-                          : n
-                            ? "bg-ink/75 font-semibold text-paper"
-                            : ""
-                      }`}
+                      className={`absolute top-0.5 left-0.5 flex h-[18px] min-w-[18px] items-center justify-center px-1 text-tiny tnum ${future ? "opacity-35" : ""} ${isToday || n ? "font-bold" : ""} ${n ? "text-paper" : ""}`}
+                      style={n ? { textShadow: "0 1px 3px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.9)" } : undefined}
                     >
                       {+iso.slice(8, 10)}
                     </span>
