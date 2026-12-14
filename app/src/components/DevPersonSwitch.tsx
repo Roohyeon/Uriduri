@@ -14,6 +14,8 @@ export function DevPersonSwitch({ partnerName, place = 'bottom' }: { partnerName
   const [slow, setSlow] = useState(devSim.slow() > 0);
   const [loginFail, setLoginFail] = useState(devSim.fail() === 'signin');
   const other = p === 'A' ? 'B' : 'A';
+  // 혼자인 방의 초대 링크를 상대(B) 사람으로 새 탭에서 연다: 휴대폰에서 링크를 누른 것과 같다
+  const inviteToken = open ? devSim.myInviteToken() : null;
   const item = 'block min-h-11 w-full px-3 text-left text-sm hover:bg-counter';
   return (
     <div
@@ -25,6 +27,11 @@ export function DevPersonSwitch({ partnerName, place = 'bottom' }: { partnerName
           <button type="button" role="menuitem" className={item} onClick={() => { switchLocalPerson(); window.location.assign('/'); }}>
             {partnerName ? `${partnerName}(${other})` : `사람 ${other}`}(으)로 바꾸기
           </button>
+          {inviteToken && (
+            <button type="button" role="menuitem" className={item} onClick={() => { window.open(`/i/${inviteToken}?as=${other}`, '_blank'); setOpen(false); }}>
+              초대 링크를 사람 {other}로 열기(새 탭)
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

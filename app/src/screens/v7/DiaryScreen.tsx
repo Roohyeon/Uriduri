@@ -469,13 +469,14 @@ function WeekStrip({ start, picked, today, days, onPick }: { start: IsoDate; pic
             aria-label={dayCellLabel(d, rec)}
             disabled={d > today}
             onClick={() => onPick(d)}
-            className={`flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-photo disabled:cursor-default disabled:opacity-35 ${on ? 'bg-ink text-paper' : ''}`}
+            className={`relative flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-photo disabled:cursor-default disabled:opacity-35 ${on ? 'bg-ink text-paper' : ''}`}
           >
             <span lang="en" className="text-tiny font-semibold">
               {WEEK_EN[i]}
             </span>
             <span className="text-small font-semibold tnum">{Number(d.slice(8))}</span>
-            <span aria-hidden="true" className={`h-1 w-1 rounded-full ${rec ? (on ? 'bg-paper' : 'bg-ink') : 'bg-transparent'}`} />
+            {/* 점은 글자 흐름 밖(아래 여백)에 둬서, 점이 있든 없든 요일·날짜가 칸 가운데에 온다 */}
+            <span aria-hidden="true" className={`absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${rec ? (on ? 'bg-paper' : 'bg-ink') : 'bg-transparent'}`} />
           </button>
         );
       })}

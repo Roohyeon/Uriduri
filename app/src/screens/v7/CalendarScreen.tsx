@@ -331,8 +331,10 @@ export function CalendarScreen({
                         className="absolute inset-0"
                       />
                     )}
+                    {/* 날짜는 왼쪽 위, 할 일 점·기록 개수는 아래 가운데 한 줄.
+                        320px 칸(약 38px)에서도 위(2~20px)와 아래(22~36px)가 겹치지 않게 작게 둔다 (2026-12-14 사용자 요청) */}
                     <span
-                      className={`absolute top-1 left-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-small tnum ${future ? "opacity-35" : ""} ${
+                      className={`absolute top-0.5 left-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-tiny tnum ${future ? "opacity-35" : ""} ${
                         isToday
                           ? "bg-ink font-semibold text-paper"
                           : n
@@ -342,20 +344,15 @@ export function CalendarScreen({
                     >
                       {+iso.slice(8, 10)}
                     </span>
-                    {/* 사진 위 점·개수는 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장 실제 사진 확인) */}
-                    {/* 개수가 있으면 점을 개수 바로 왼쪽에 (320px 칸에서 겹치지 않게) */}
-                    {dot && (
-                      <span
-                        aria-hidden="true"
-                        className={`absolute bottom-1 h-1 w-1 rounded-full ${n > 1 ? "right-6 mb-1.5" : "left-1/2 -translate-x-1/2"} ${n ? "bg-card ring-[1.5px] ring-ink/75" : "bg-ink"}`}
-                      />
-                    )}
-                    {n > 1 && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-1 bottom-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-card px-1 text-tiny font-semibold tnum ring-1 ring-ink/75"
-                      >
-                        {n}
+                    {(dot || n > 1) && (
+                      <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 flex items-center justify-center gap-0.5">
+                        {/* 사진 위 점·개수는 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장 실제 사진 확인) */}
+                        {dot && <span className={`h-1 w-1 rounded-full ${n ? "bg-card ring-[1.5px] ring-ink/75" : "bg-ink"}`} />}
+                        {n > 1 && (
+                          <span className="flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-card px-0.5 text-[10px] leading-none font-semibold tnum ring-1 ring-ink/75">
+                            {n}
+                          </span>
+                        )}
                       </span>
                     )}
                   </button>

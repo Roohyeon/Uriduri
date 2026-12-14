@@ -607,4 +607,14 @@ export const devSim = {
   setFail: (op: string | null) => (op ? localStorage.setItem('uriduri.local.fail', op) : localStorage.removeItem('uriduri.local.fail')),
   slow: (): number => Number(localStorage.getItem('uriduri.local.slow')) || 0,
   setSlow: (ms: number) => (ms > 0 ? localStorage.setItem('uriduri.local.slow', String(ms)) : localStorage.removeItem('uriduri.local.slow')),
+  /** 지금 사람이 혼자 있는 방의 아직 안 쓴 초대 링크 토큰 (상대로 열어 보기용). 없으면 null */
+  myInviteToken: (): string | null => {
+    const db = load();
+    const me = db.members.find((m) => m.userId.startsWith(`${localPerson()}-`));
+    if (!me || db.members.filter((m) => m.roomId === me.roomId).length !== 1) return null;
+    const inv = Object.values(db.invites)
+      .filter((i) => i.roomId === me.roomId && !i.usedBy && i.revokedAt === undefined)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    return inv?.token ?? null;
+  },
 };
