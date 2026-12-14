@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { backend, type PreparedPhoto } from '../../services';
 import { preparePhoto } from '../../services/photos';
 import { todayIso } from '../../lib/dates';
-import { DIARY_LIMITS, isValidTitle } from '../../lib/diary';
+import { clampDay, DIARY_LIMITS, isValidTitle } from '../../lib/diary';
 import { countChars } from '../../lib/text';
 import { useNav } from '../../components/v7/nav';
 import { Dialog, Icon, IconButton, Photo, PrimaryButton, Screen, SoftButton, Status } from '../../components/v7/ui';
 import { flash } from './diaryFlash';
 
-export function ComposeScreen() {
+export function ComposeScreen({ date: wanted }: { date: string }) {
   const nav = useNav();
-  // 임시 규칙: 오늘 기록만 쓴다 (지난 날 쓰기는 사용자에게 물음, 02-Dear-Diary 5장)
-  const [date] = useState(todayIso);
+  // 열 때 보고 있던 날의 기록이 된다. 지난 날도 된다 (2026-12-14 사용자 결정). 오늘 뒤의 날·틀린 날짜는 오늘로
+  const [date] = useState(() => clampDay(wanted, todayIso()));
   const [photo, setPhoto] = useState<{ p: PreparedPhoto; url: string } | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -22,6 +22,10 @@ export function ComposeScreen() {
   const [photoErr, setPhotoErr] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  // 주소의 날짜가 틀렸거나 오늘 뒤면 고친 주소로 바꿔 둔다 (Dear Diary와 같게)
+  useEffect(() => {
+    if (date !== wanted) nav({ name: 'compose', date }, { replace: true });
+  }, [date, wanted, nav]);
   useEffect(() => () => {
     if (photo) URL.revokeObjectURL(photo.url);
   }, [photo]);

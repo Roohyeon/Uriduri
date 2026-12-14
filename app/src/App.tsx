@@ -178,7 +178,7 @@ export default function App() {
           )}
           {route.name === 'calendar' && <PlaceholderScreen title="Calendar" tab="calendar" />}
           {route.name === 'diaryDay' && <DiaryScreen date={route.date} who={who} />}
-          {route.name === 'compose' && <ComposeScreen />}
+          {route.name === 'compose' && <ComposeScreen date={route.date} />}
         </div>
         {devSwitch && <DevPersonSwitch partnerName={partner?.nickname} place="top" />}
       </NavContext.Provider>

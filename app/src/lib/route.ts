@@ -9,8 +9,8 @@ export type Route =
   | { name: 'calendar' }
   /** Dear Diary 그날 (/diary/2026-12-02). 고른 날을 주소에 남긴다 */
   | { name: 'diaryDay'; date: string }
-  /** 새 기록 (/diary/new) — 임시 규칙: 오늘 기록만 */
-  | { name: 'compose' }
+  /** 새 기록 (/diary/2026-12-02/new) — 그날 기록이 된다. 지난 날에도 쓸 수 있다 (2026-12-14 사용자 결정) */
+  | { name: 'compose'; date: string }
   /** 찜 목록 (예전 사진첩 자리) */
   | { name: 'likes' }
   /** 스티커 다이어리 */
@@ -34,7 +34,7 @@ const table: [RegExp, (m: RegExpExecArray) => Route][] = [
   [/^\/$/, () => ({ name: 'news' })],
   [/^\/calendar$/, () => ({ name: 'calendar' })],
   [/^\/diary\/(\d{4}-\d{2}-\d{2})$/, (m) => ({ name: 'diaryDay', date: m[1] })],
-  [/^\/diary\/new$/, () => ({ name: 'compose' })],
+  [/^\/diary\/(\d{4}-\d{2}-\d{2})\/new$/, (m) => ({ name: 'compose', date: m[1] })],
   // 1차에 없는 화면과 없앤 화면의 예전 주소 — 즐겨찾기가 깨지지 않게 홈으로 (v7)
   [/^\/(board|decor|cover|new|likes|notebook|album)$/, () => ({ name: 'news' })],
   [new RegExp(`^/r/${ID}(/edit)?$`), () => ({ name: 'news' })],
@@ -53,6 +53,7 @@ const table: [RegExp, (m: RegExpExecArray) => Route][] = [
 export function parseRoute(pathname: string, today?: string): Route {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === '/diary') return today ? { name: 'diaryDay', date: today } : { name: 'news' };
+  if (path === '/diary/new') return today ? { name: 'compose', date: today } : { name: 'news' };
   for (const [re, make] of table) {
     const m = re.exec(path);
     if (m) return make(m);
@@ -65,7 +66,7 @@ export function routePath(r: Route): string {
     case 'news': return '/';
     case 'calendar': return '/calendar';
     case 'diaryDay': return `/diary/${r.date}`;
-    case 'compose': return '/diary/new';
+    case 'compose': return `/diary/${r.date}/new`;
     case 'likes': return '/likes';
     case 'notebook': return '/notebook';
     case 'login': return '/login';

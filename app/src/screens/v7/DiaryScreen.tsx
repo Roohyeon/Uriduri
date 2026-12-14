@@ -313,17 +313,17 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
               } else setReplyErr(true);
             }}
           />
-        ) : editing || picked !== today || loading ? null : (
-          /* 임시 규칙: 오늘만 쓸 수 있다 (지난 날에는 숨김, 02-Dear-Diary 5장 — 사용자에게 물음) */
+        ) : editing || loading ? null : (
+          /* 지난 날에도 쓸 수 있다: 보고 있던 날의 기록이 된다 (2026-12-14 사용자 결정). 지난 날은 '이날 기록 남기기' */
           <button
             type="button"
             onClick={() => {
               flash.setFromDiary(true);
-              nav({ name: 'compose' });
+              nav({ name: 'compose', date: picked });
             }}
             className="mt-4 flex h-12 w-full shrink-0 cursor-pointer items-center rounded-full bg-card pr-1 pl-5 shadow-card"
           >
-            <span className="flex-1 text-left text-content text-ink-soft">오늘 기록 남기기</span>
+            <span className="flex-1 text-left text-content text-ink-soft">{picked === today ? '오늘 기록 남기기' : '이날 기록 남기기'}</span>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-paper">
               <Icon name="plus" size={20} />
             </span>

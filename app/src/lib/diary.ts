@@ -70,7 +70,7 @@ export function dayThread<E extends HasEntry, R extends HasReply>(entries: E[], 
 
 export const DIARY_LIMITS = {
   reply: 100, // prd 6-2
-  title: 50, // 미정 (핸드오프 7장) → 임시 50자 (02-Dear-Diary 5장)
+  title: 50, // 50자 이내 (2026-12-14 사용자 결정)
   body: 2000, // prd에 없음, 예전 내용 칸과 같게
 } as const;
 
