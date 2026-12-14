@@ -121,8 +121,16 @@ function SetupFrame({ step, invited, back, dots = true, children, foot }: { step
 }
 
 /* ---------- 온보딩 ---------- */
-/** 틀만. 그림 자리 3:4 + 제목·한 줄 자리 + 점 + [다음], 마지막 장은 [시작하기]. 소개 내용은 나중에 (prd 8장) */
-const PAGES = 4;
+/** 그림 자리 3:4 + 제목·한 줄 + 점 + [다음], 마지막 장은 [시작하기].
+    소개 문장은 A안 (2026-12-14 대표 결정, prd 8장). 줄은 뜻이 나뉘는 곳에서 직접 바꾸고, 단어 중간에서는 끊지 않는다.
+    그림은 아직 자리만 */
+const INTRO: { title: [string, string]; line: [string, string] }[] = [
+  { title: ['오늘을', '사진 한 장으로'], line: ['제목 한 줄이면', '우리 둘의 기록이 돼요'] },
+  { title: ['서로의 하루에', '답해요'], line: ['하트를 누르고', '한 줄 답글을 남겨요'] },
+  { title: ['이번 주 1면을', '골라요'], line: ['둘이 고른 기록이', '홈의 신문 1면이 돼요'] },
+  { title: ['한 달이', '사진 달력으로'], line: ['할 일도', '같이 적어 두어요'] },
+];
+const PAGES = INTRO.length;
 export function OnboardingScreen() {
   const nav = useNav();
   const invited = !!pendingInvite.get();
@@ -163,8 +171,16 @@ export function OnboardingScreen() {
               그림 자리
             </div>
             <div className="flex-1" />
-            <h1 className="m-0 font-serif text-title font-bold outline-none">소개 {page}</h1>
-            <p className="mt-2 mb-0 text-content text-ink-soft">한 줄 자리</p>
+            <h1 className="m-0 text-center font-serif text-title leading-[1.35] font-bold break-keep outline-none">
+              {INTRO[page - 1].title[0]}
+              <br />
+              {INTRO[page - 1].title[1]}
+            </h1>
+            <p className="mt-2 mb-0 text-center text-content leading-[1.5] text-ink-soft break-keep">
+              {INTRO[page - 1].line[0]}
+              <br />
+              {INTRO[page - 1].line[1]}
+            </p>
           </div>
           <div className="mt-6 flex justify-center">
             <Dots at={page} total={PAGES} label="장" />
