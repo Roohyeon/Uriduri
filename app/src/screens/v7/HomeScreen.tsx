@@ -2,6 +2,7 @@
 // 보여 주기만 한다. 1면을 고르는 일은 Dear Diary에서 한다. 신문이라 각지게(2px), 선으로 나눈다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNav } from '../../components/v7/nav';
+import { useInviteShare } from '../../components/v7/useInviteShare';
 import { BottomNav, Busy, Dateline, Icon, IconButton, Masthead, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Status } from '../../components/v7/ui';
 import { todayIso } from '../../lib/dates';
 import { datelineEn, mondayOf } from '../../lib/diary';
@@ -88,53 +89,12 @@ export function HomeScreen({ partner }: { partner?: Member }) {
   const rootRef = useRef<HTMLDivElement>(null);
   useSwipe(rootRef, { onRight: () => nav({ name: 'calendar' }) });
 
-  // 초대 링크는 혼자일 때 미리 받아 둔다: 공유 창은 누른 직후에만 열려서, 누른 뒤 기다리면 막힐 수 있다
-  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!alone) return;
-    let off = false;
-    backend
-      .currentInvite()
-      .then(async (inv) => inv ?? (await backend.newInvite()))
-      .then((inv) => !off && setInviteUrl(`${window.location.origin}/i/${inv.token}`))
-      .catch(() => {});
-    return () => {
-      off = true;
-    };
-  }, [alone]);
-  const [inviting, setInviting] = useState(false);
   const say = (text: string) => {
     // 같은 글이 또 와도 다시 읽어 주게 한 번 비우고 넣는다
     setStatus(undefined);
     window.setTimeout(() => setStatus(text), 50);
   };
-  const copy = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      say('초대 링크를 복사했어요');
-    } catch {
-      // 복사를 막은 브라우저: 예전 화면처럼 링크를 보여 주고 직접 복사하게 한다 (AuthScreens copyInvite)
-      window.prompt('아래 링크를 길게 눌러 복사해 주세요', url);
-    }
-  };
-  const sendInvite = async () => {
-    setInviting(true);
-    try {
-      const url = inviteUrl ?? `${window.location.origin}/i/${((await backend.currentInvite()) ?? (await backend.newInvite())).token}`;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: '우리두리', url });
-        } catch (err) {
-          // 사용자가 닫은 것은 그대로, 공유가 막혔으면 복사로
-          if ((err as Error)?.name !== 'AbortError') await copy(url);
-        }
-      } else await copy(url);
-    } catch {
-      say('초대 링크를 보내지 못했어요');
-    } finally {
-      setInviting(false);
-    }
-  };
+  const { sendInvite, inviting } = useInviteShare(alone, say);
 
   const front = page?.front ?? null;
   const others = page?.others ?? [];

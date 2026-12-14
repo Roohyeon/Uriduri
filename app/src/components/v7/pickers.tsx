@@ -1,5 +1,7 @@
 // 시안 design/uriduri/ui/src/components/pickers.tsx를 옮긴 것. 값은 밖에서 받는다(설정·처음 설정에서 쓴다).
 import { useState } from 'react';
+import { todayIso, type IsoDate } from '../../lib/dates';
+import { clampYmd, wheelBounds, WHEEL_MIN_YEAR, type Ymd } from '../../lib/settings';
 import type { Gender } from '../../services';
 
 export function GenderPicker({ value, onChange }: { value: Gender; onChange: (g: Gender) => void }) {
@@ -23,22 +25,22 @@ export function GenderPicker({ value, onChange }: { value: Gender; onChange: (g:
 }
 
 /* 년·월·일 휠 — 가운데 줄이 고른 값.
-   손가락으로는 위아래 줄을 눌러 고르고, 키보드로는 칸에 초점을 두고 위·아래 화살표로 바꾼다. */
+   손가락으로는 위아래 줄을 눌러 고르고, 키보드로는 칸에 초점을 두고 위·아래 화살표로 바꾼다.
+   미래 날짜와 그 달에 없는 날(2월 31일)은 고를 수 없다 (lib/settings.ts wheelBounds) */
 type Col = { label: string; min: number; max: number; unit: string };
 const FADE = ['opacity-30', 'opacity-60', '', 'opacity-60', 'opacity-30'];
 
-export function DateWheel({ initial = [2025, 10, 25], onChange }: { initial?: [number, number, number]; onChange?: (v: [number, number, number]) => void }) {
-  const thisYear = new Date().getFullYear();
-  const [vals, setVals] = useState<[number, number, number]>(initial);
-  const daysIn = new Date(vals[0], vals[1], 0).getDate(); // 없는 날(2월 31일)을 고르지 못하게
+export function DateWheel({ initial = [2025, 10, 25], today = todayIso(), onChange }: { initial?: Ymd; today?: IsoDate; onChange?: (v: Ymd) => void }) {
+  const [minYear] = useState(() => Math.min(WHEEL_MIN_YEAR, initial[0]));
+  const [vals, setVals] = useState<Ymd>(() => clampYmd(initial, today, minYear));
+  const b = wheelBounds(vals, today, minYear);
   const cols: Col[] = [
-    { label: '년', min: 2015, max: thisYear, unit: '년' },
-    { label: '월', min: 1, max: 12, unit: '월' },
-    { label: '일', min: 1, max: daysIn, unit: '일' },
+    { label: '년', min: b.year[0], max: b.year[1], unit: '년' },
+    { label: '월', min: b.month[0], max: b.month[1], unit: '월' },
+    { label: '일', min: b.day[0], max: b.day[1], unit: '일' },
   ];
   const set = (ci: number, v: number) => {
-    const next = vals.map((x, i) => (i === ci ? Math.min(cols[ci].max, Math.max(cols[ci].min, v)) : x)) as [number, number, number];
-    next[2] = Math.min(next[2], new Date(next[0], next[1], 0).getDate());
+    const next = clampYmd(vals.map((x, i) => (i === ci ? v : x)) as Ymd, today, minYear);
     setVals(next);
     onChange?.(next);
   };

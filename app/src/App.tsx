@@ -1,7 +1,7 @@
 // 앱 틀 (v7, 2026-12-11): 로그인·방 상태에 따라 갈 화면을 정하고, 주소에 맞는 화면을 그린다.
 // - 1차 화면: 홈 · Dear Diary(+새 기록) · 캘린더 · 설정 · 처음 들어오는 길 (prd v7 4장)
 // - 1차에 없는 화면(찜 목록, 스티커 다이어리, 기사 글 상세)은 주소·메뉴에서만 뺐다. 코드는 screens/에 그대로 있다.
-// - 처음 들어오는 길과 설정은 v7 화면을 만들 때까지 예전 화면을 쓴다 (만드는 순서 4·5번).
+// - 처음 들어오는 길은 v7 화면을 만들 때까지 예전 화면을 쓴다 (만드는 순서 5번). 설정은 v7 (2026-12-14).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InkFilterDefs } from './components/Receipt';
 import { Button, Notice } from './components/ui';
@@ -10,7 +10,6 @@ import { todayIso } from './lib/dates';
 import { backend, onboarded, pendingAnniversary, pendingInvite, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
 import type { Receipt } from './data';
 import { AnniversaryScreen, GenderScreen, InviteScreen, LoginScreen, NicknameScreen, NoRoomScreen, RoomCreatedScreen } from './screens/AuthScreens';
-import { SettingsScreen } from './screens/SettingsScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { IntroScreen, LandingScreen } from './screens/IntroScreens';
 import { NavContext, type Nav } from './components/v7/nav';
@@ -18,6 +17,7 @@ import { HomeScreen } from './screens/v7/HomeScreen';
 import { CalendarScreen } from './screens/v7/CalendarScreen';
 import { DiaryScreen } from './screens/v7/DiaryScreen';
 import { ComposeScreen } from './screens/v7/ComposeScreen';
+import { SettingsScreen } from './screens/v7/SettingsScreen';
 
 export type { Nav };
 
@@ -58,7 +58,7 @@ function guard(route: Route, s: Session): Route | null {
   return null;
 }
 
-const V7_SCREENS: Route['name'][] = ['news', 'calendar', 'diaryDay', 'compose'];
+const V7_SCREENS: Route['name'][] = ['news', 'calendar', 'diaryDay', 'compose', 'settings'];
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname, todayIso()));
@@ -178,8 +178,10 @@ export default function App() {
           {route.name === 'calendar' && <CalendarScreen who={who} roomCreatedAt={sess.room.createdAt} />}
           {route.name === 'diaryDay' && <DiaryScreen date={route.date} who={who} />}
           {route.name === 'compose' && <ComposeScreen date={route.date} />}
+          {route.name === 'settings' && <SettingsScreen user={sess.user} profile={sess.profile} room={sess.room} onChanged={refreshSession} />}
         </div>
-        {devSwitch && <DevPersonSwitch partnerName={partner?.nickname} place="top" />}
+        {/* 하단 메뉴가 있는 화면은 위에, 설정은 ‹ 버튼을 가리지 않게 아래에 */}
+        {devSwitch && <DevPersonSwitch partnerName={partner?.nickname} place={route.name === 'settings' ? 'bottom' : 'top'} />}
       </NavContext.Provider>
     );
   }
@@ -196,9 +198,6 @@ export default function App() {
         {route.name === 'anniversary' && <AnniversaryScreen nav={navigate} loggedIn={!!sess.user} />}
         {route.name === 'noroom' && sess.profile && <NoRoomScreen profile={sess.profile} nav={navigate} onCreated={refreshSession} onSignedOut={refreshSession} />}
         {route.name === 'created' && <RoomCreatedScreen nav={navigate} />}
-        {route.name === 'settings' && sess.room && sess.profile && sess.user && (
-          <SettingsScreen user={sess.user} profile={sess.profile} room={sess.room} records={[]} nav={navigate} onChanged={async () => void (await refreshSession())} />
-        )}
         {route.name === 'notfound' && <NotFound onHome={() => navigate({ name: 'news' }, { replace: true })} />}
       </div>
       {devSwitch && <DevPersonSwitch partnerName={partner?.nickname} />}

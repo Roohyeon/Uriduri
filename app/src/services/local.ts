@@ -542,6 +542,7 @@ export function createLocalBackend(): Backend {
       // ② 방과 딸린 것 모두 (DB에서는 cascade)
       const fresh = load();
       const ids = new Set(recs.map((r) => r.id));
+      const partners = fresh.members.filter((m) => m.roomId === room.id && m.userId !== me()).map((m) => m.userId);
       fresh.members.filter((m) => m.roomId === room.id && m.userId !== me()).forEach((m) => {
         if (fresh.profiles[m.userId]) fresh.profiles[m.userId].roomDeletedNotice = true; // R13: 상대에게 한 번 안내
       });
@@ -552,6 +553,13 @@ export function createLocalBackend(): Backend {
       delete fresh.rooms[room.id];
       delete fresh.homeItems[room.id];
       const v7Photos = wipeRoomV7(fresh, room.id); // v7 기록·하트·답글·1면·할 일
+      // v7 (prd 6-5): 상대도 다음에 열면 로그인 화면이다 → 상대의 로그인을 끊는다 (기기 안 흉내: A-kakao → 'uriduri.local.session.A').
+      // 방을 지우기 전에 끊는다: 거꾸로면 상대 창이 잠깐 '방 없음' 화면으로 갔다가 로그인이 끊겨 오류가 난다
+      for (const id of partners) {
+        const [person, provider] = id.split('-');
+        const key = `uriduri.local.session.${person}`;
+        if (localStorage.getItem(key) === provider) localStorage.removeItem(key);
+      }
       save(fresh);
       for (const path of v7Photos) await removeEntryPhoto(path);
     },

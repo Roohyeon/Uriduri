@@ -166,12 +166,13 @@ export function PrimaryButton({ children, onClick, disabled, busy, className = '
     </button>
   );
 }
-export function DangerButton({ children, onClick, disabled }: BtnProps) {
+export function DangerButton({ children, onClick, disabled, busy }: BtnProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       className="flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-seal text-body font-semibold text-card disabled:cursor-default disabled:bg-ink disabled:opacity-35"
     >
       {children}
