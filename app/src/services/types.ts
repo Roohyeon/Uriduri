@@ -18,6 +18,8 @@ export type RoomInfo = {
   anniversary: IsoDate;
   joinNoticeSeen: boolean;
   members: Member[];
+  /** 방을 만든 시각 (캘린더 처음 달). 예전 방은 만든 사람이 들어온 시각 */
+  createdAt?: number;
 };
 
 export type DateSource = 'exif' | 'today' | 'manual';

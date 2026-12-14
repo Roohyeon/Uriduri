@@ -217,6 +217,8 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
     },
 
     async listTodos() {
+      await slow();
+      failIf('load');
       const db = load();
       const rid = roomId(db);
       return Object.values(db.todos).filter((t) => t.roomId === rid);

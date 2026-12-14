@@ -14,8 +14,8 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { IntroScreen, LandingScreen } from './screens/IntroScreens';
 import { NavContext, type Nav } from './components/v7/nav';
-import { PlaceholderScreen } from './components/v7/ui';
 import { HomeScreen } from './screens/v7/HomeScreen';
+import { CalendarScreen } from './screens/v7/CalendarScreen';
 import { DiaryScreen } from './screens/v7/DiaryScreen';
 import { ComposeScreen } from './screens/v7/ComposeScreen';
 
@@ -175,7 +175,7 @@ export default function App() {
       <NavContext.Provider value={navigate}>
         <div ref={screenRef} key={key} className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
           {route.name === 'news' && <HomeScreen partner={partner} />}
-          {route.name === 'calendar' && <PlaceholderScreen title="Calendar" tab="calendar" />}
+          {route.name === 'calendar' && <CalendarScreen who={who} roomCreatedAt={sess.room.createdAt} />}
           {route.name === 'diaryDay' && <DiaryScreen date={route.date} who={who} />}
           {route.name === 'compose' && <ComposeScreen date={route.date} />}
         </div>

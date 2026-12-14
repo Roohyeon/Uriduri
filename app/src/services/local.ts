@@ -259,6 +259,7 @@ export function createLocalBackend(): Backend {
         anniversary: room.anniversary,
         joinNoticeSeen: room.joinNoticeSeen,
         members: membersOf(db, room.id).map((m) => ({ id: m.userId, nickname: db.profiles[m.userId]?.nickname ?? '', gender: db.profiles[m.userId]?.gender })),
+        createdAt: Math.min(...db.members.filter((m) => m.roomId === room.id).map((m) => m.joinedAt)), // 만든 사람이 들어온 시각 = 방을 만든 시각
       };
     },
     async createRoom(anniversary) {

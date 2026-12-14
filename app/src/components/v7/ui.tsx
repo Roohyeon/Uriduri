@@ -205,14 +205,17 @@ export function NamePill({ who, name }: { who?: 'female' | 'male'; name: string 
 /* 판·창이 열리면 뒤 화면은 누르거나 키보드로 갈 수 없게(inert) 하고, 초점을 판·창으로 옮긴다. 닫히면 연 버튼으로 돌려준다. */
 function useModal() {
   const ref = useRef<HTMLDivElement>(null);
+  // 연 자리는 처음 그릴 때 적어 둔다 (안의 칸이 autoFocus로 먼저 포커스를 가져가도 닫을 때 돌아갈 곳을 잃지 않게)
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
     const box = ref.current;
     const parent = box?.parentElement;
     if (!box || !parent) return;
     const others = [...parent.children].filter((el) => el !== box && !el.hasAttribute('data-dim')) as HTMLElement[];
     others.forEach((el) => (el.inert = true));
-    const before = document.activeElement as HTMLElement | null;
-    box.focus({ preventScroll: true });
+    const before = opener;
+    // 안의 칸이 먼저 포커스를 받았으면(autoFocus) 그대로 둔다
+    if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
     return () => {
       others.forEach((el) => (el.inert = false));
       if (before && before.isConnected) before.focus({ preventScroll: true });
