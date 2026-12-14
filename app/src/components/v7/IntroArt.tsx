@@ -30,11 +30,12 @@ function Hatch({ id }: { id: string }) {
         <line x1="0" y1="1.5" x2="4" y2="1.5" stroke="currentColor" strokeWidth="0.5" />
       </pattern>
       {/* 연필 느낌 (2026-12-14 사용자 요청: 딱딱하지 않게):
-          1) 낮은 주파수 노이즈로 선을 살짝 흔들어 손으로 그은 듯하게
+          1) 낮은 주파수 노이즈로 선을 아주 살짝만 흔들고
           2) 높은 주파수 노이즈로 종이 결처럼 군데군데 옅게 (흑연 가루 느낌) */}
       <filter id={`${id}-pencil`} x="-3%" y="-3%" width="106%" height="106%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4" result="warp" />
-        <feDisplacementMap in="SourceGraphic" in2="warp" scale="3" xChannelSelector="R" yChannelSelector="G" result="wob" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="4" result="warp" />
+        {/* 흔들림은 아주 조금만 (2026-12-14 사용자 요청: 삐뚤빼뚤하지 않게 올곧게) */}
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="0.6" xChannelSelector="R" yChannelSelector="G" result="wob" />
         <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="9" result="grain" />
         <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.3 0 0 0 1.5" result="tooth" />
         <feComposite in="wob" in2="tooth" operator="in" />
