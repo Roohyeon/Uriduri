@@ -131,12 +131,22 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const isFront = (id: string) => dayWeek?.front?.entryId === id;
 
   /* ───────── 동작 ───────── */
+  // 하트·1면·지우기 저장이 실패하면 하단 메뉴 위에 오류 한 줄을 4초 보여 준다 (2026-12-14 사용자 요청)
+  // saveErr: 0이면 숨김, 실패할 때마다 1씩 늘려 같은 글이라도 새로 그려 다시 읽어 준다
+  const [saveErr, setSaveErr] = useState(0);
+  const errTimer = useRef<number | undefined>(undefined);
+  const showSaveErr = () => {
+    setSaveErr((n) => n + 1);
+    window.clearTimeout(errTimer.current);
+    errTimer.current = window.setTimeout(() => setSaveErr(0), 4000);
+  };
+  useEffect(() => () => window.clearTimeout(errTimer.current), []);
   const run = async (job: () => Promise<unknown>, done?: string) => {
     try {
       await job();
       if (done) setStatus(done);
     } catch {
-      setStatus('저장하지 못했어요');
+      showSaveErr();
     }
     await reload();
   };
@@ -339,6 +349,10 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
         )}
       </main>
 
+      {/* 저장 실패 알림: 미리 두고 글만 바꾼다. 읽기 판이 열려 있어도 보이고 읽히게 판 위(z-40), inert 제외(data-dim) */}
+      <div role="alert" data-dim className="pointer-events-none absolute right-4 bottom-[calc(172px+env(safe-area-inset-bottom))] left-4 z-40 flex justify-center">
+        {saveErr > 0 && <p key={saveErr} className="m-0 rounded-full bg-card px-4 py-2 text-label font-semibold text-seal-ink shadow-card">저장하지 못했어요. 다시 해 주세요</p>}
+      </div>
       {!writing && <BottomNav active="diary" />}
 
       {ui.kind === 'sheet' && uiEntry && (

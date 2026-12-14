@@ -31,13 +31,17 @@ export function HomeScreen({ partner }: { partner?: Member }) {
   /* ───────── 데이터: Dear Diary의 이번 주 기록을 읽기만 한다 ───────── */
   const [page, setPage] = useState<HomePage<Entry> | null>(null);
   const [loadErr, setLoadErr] = useState(false);
+  // 늦게 온 지난주 응답이 새 주(월요일 0시 넘김)를 덮지 않게, 지금 보는 주의 응답만 받는다
+  const mondayRef = useRef(monday);
+  mondayRef.current = monday;
   const reload = useCallback(async () => {
     try {
       const week = await backend.listWeek(monday);
+      if (mondayRef.current !== monday) return;
       setPage(homePage(week, monday));
       setLoadErr(false);
     } catch {
-      setLoadErr(true);
+      if (mondayRef.current === monday) setLoadErr(true);
     }
   }, [monday]);
   useEffect(() => {
@@ -84,29 +88,49 @@ export function HomeScreen({ partner }: { partner?: Member }) {
   const rootRef = useRef<HTMLDivElement>(null);
   useSwipe(rootRef, { onRight: () => nav({ name: 'calendar' }) });
 
+  // 초대 링크는 혼자일 때 미리 받아 둔다: 공유 창은 누른 직후에만 열려서, 누른 뒤 기다리면 막힐 수 있다
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!alone) return;
+    let off = false;
+    backend
+      .currentInvite()
+      .then(async (inv) => inv ?? (await backend.newInvite()))
+      .then((inv) => !off && setInviteUrl(`${window.location.origin}/i/${inv.token}`))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [alone]);
   const [inviting, setInviting] = useState(false);
+  const say = (text: string) => {
+    // 같은 글이 또 와도 다시 읽어 주게 한 번 비우고 넣는다
+    setStatus(undefined);
+    window.setTimeout(() => setStatus(text), 50);
+  };
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      say('초대 링크를 복사했어요');
+    } catch {
+      // 복사를 막은 브라우저: 예전 화면처럼 링크를 보여 주고 직접 복사하게 한다 (AuthScreens copyInvite)
+      window.prompt('아래 링크를 길게 눌러 복사해 주세요', url);
+    }
+  };
   const sendInvite = async () => {
     setInviting(true);
     try {
-      const inv = (await backend.currentInvite()) ?? (await backend.newInvite());
-      const url = `${window.location.origin}/i/${inv.token}`;
+      const url = inviteUrl ?? `${window.location.origin}/i/${((await backend.currentInvite()) ?? (await backend.newInvite())).token}`;
       if (navigator.share) {
         try {
           await navigator.share({ title: '우리두리', url });
         } catch (err) {
-          if ((err as Error)?.name !== 'AbortError') throw err;
+          // 사용자가 닫은 것은 그대로, 공유가 막혔으면 복사로
+          if ((err as Error)?.name !== 'AbortError') await copy(url);
         }
-      } else {
-        try {
-          await navigator.clipboard.writeText(url);
-          setStatus('초대 링크를 복사했어요');
-        } catch {
-          // 복사를 막은 브라우저: 예전 화면처럼 링크를 보여 주고 직접 복사하게 한다 (AuthScreens copyInvite)
-          window.prompt('아래 링크를 길게 눌러 복사해 주세요', url);
-        }
-      }
+      } else await copy(url);
     } catch {
-      setStatus('초대 링크를 보내지 못했어요');
+      say('초대 링크를 보내지 못했어요');
     } finally {
       setInviting(false);
     }
@@ -156,7 +180,7 @@ export function HomeScreen({ partner }: { partner?: Member }) {
 
           {!alone && page && front && (
             <article className="relative">
-              <Photo src={photoOf(front)} label={front.title} className="aspect-[4/3] w-full rounded-paper" />
+              <Photo src={photoOf(front)} className="aspect-[4/3] w-full rounded-paper" />
               <h2 className="mt-3 mb-0 font-serif text-title font-bold break-words [text-wrap:balance]">{front.title}</h2>
               {front.body && <p className="clamp-4 mt-2 mb-0 text-content tracking-[0.03em] break-words whitespace-pre-line">{front.body}</p>}
               {/* 기사 전체를 누를 수 있게: 버튼이 기사 위를 덮고, 제목은 버튼 밖에 둔다 */}
