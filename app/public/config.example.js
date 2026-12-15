@@ -4,5 +4,6 @@
 window.APP_CONFIG = {
   SUPABASE_URL: '',      // Supabase > Project Settings > Data API > Project URL
   SUPABASE_ANON_KEY: '', // Supabase > Project Settings > API Keys > anon public (또는 publishable) 키
+  VAPID_PUBLIC_KEY: '',  // 알림용 공개 키 (비밀 쪽은 Supabase > Edge Functions > Secrets에만)
 };
 // 카카오·구글 로그인 키는 여기 넣지 않습니다. Supabase 관리 화면(Authentication > Providers)에 넣습니다.

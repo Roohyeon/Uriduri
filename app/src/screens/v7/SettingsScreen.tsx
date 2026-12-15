@@ -1,7 +1,7 @@
 // 설정 (prd v7 6-5, dev/uriduri/prompts/04-설정.md, 시안 screens/Settings.tsx)
 // 옅은 종이 바탕 위 둥근 흰 상자 묶음. 제호 아래 선 없음. 하단 메뉴 없음.
 // ME(닉네임·성별) · US(사귄 날, 혼자면 초대 링크) · ACCOUNT(로그인 방식·로그아웃) · 맨 아래 작게 방 지우기·탈퇴
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNav } from '../../components/v7/nav';
 import { DateWheel, GenderPicker } from '../../components/v7/pickers';
 import { DangerButton, Dialog, IconButton, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
@@ -10,6 +10,7 @@ import { todayIso } from '../../lib/dates';
 import { CALENDAR_START_NAMES, getCalendarStart, setCalendarStart, type CalendarStart } from '../../lib/calendarStart';
 import { deleteConfirmed, isoToYmd, sinceText, ymdToIso, type Ymd } from '../../lib/settings';
 import { clip, countChars, isValidText, LIMITS } from '../../lib/text';
+import { disablePush, enablePush, pushOn, pushSupport } from '../../services/push';
 import { backend, clearPending, forgetProvider, PROVIDER_NAMES, type Gender, type Profile, type RoomInfo, type User } from '../../services';
 
 const GENDER_NAMES: Record<Gender, string> = { female: '여자', male: '남자' };
@@ -75,6 +76,8 @@ export function SettingsScreen({ user, profile, room, onChanged }: { user: User;
         <Group label="CALENDAR">
           <Row name="한 주 시작" value={CALENDAR_START_NAMES[weekStart]} onClick={() => setOpen('weekStart')} />
         </Group>
+        {/* 알림 (2026-12-15 대표 결정, prd 6-3-1). 이 휴대폰에만. 켤 수 없는 브라우저(또는 서버 준비 전)에는 줄이 없다 */}
+        <PushGroup />
         <Group label="ACCOUNT">
           {/* 누를 수 없는 줄: 버튼이 아닌 글자 (2차 리뷰) */}
           <div className="flex h-14 items-center px-4">
@@ -138,6 +141,63 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
       </h2>
       <div className="overflow-hidden rounded-sheet bg-card shadow-box [&>*+*]:border-t [&>*+*]:border-line-soft">{children}</div>
     </section>
+  );
+}
+
+function PushGroup() {
+  const support = pushSupport();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<'denied' | 'fail' | null>(null);
+  useEffect(() => {
+    if (support === 'ok') void pushOn().then(setOn, () => setOn(false));
+  }, [support]);
+  if (support === 'no') return null;
+  const flip = async () => {
+    if (busy || on === null) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      if (on) {
+        await disablePush();
+        setOn(false);
+      } else if ((await enablePush()) === 'on') setOn(true);
+      else setErr('denied');
+    } catch {
+      setErr('fail');
+    }
+    setBusy(false);
+  };
+  return (
+    <Group label="NOTIFICATIONS">
+      {support === 'needInstall' ? (
+        /* 아이폰은 홈 화면에 추가한 앱에서만 켤 수 있다 (안내 문구 예외, 2026-12-15 대표 결정) */
+        <div className="flex min-h-14 items-center gap-3 px-4 py-2 opacity-50">
+          <span className="shrink-0 text-body">알림</span>
+          <span className="min-w-0 flex-1 text-right text-label text-ink-soft">홈 화면에 추가하면 켤 수 있어요</span>
+        </div>
+      ) : (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!!on}
+          aria-busy={busy || undefined}
+          disabled={on === null || busy}
+          onClick={() => void flip()}
+          className="flex h-14 w-full cursor-pointer items-center gap-2 px-4 text-left disabled:cursor-default"
+        >
+          <span className="flex-1 text-body">알림</span>
+          <span aria-hidden="true" className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-ink' : 'bg-line-soft'} ${busy ? 'opacity-50' : ''}`}>
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-card shadow-card transition-[left] ${on ? 'left-[22px]' : 'left-0.5'}`} />
+          </span>
+        </button>
+      )}
+      {err && (
+        <p role="alert" className="m-0 px-4 py-3 text-label text-seal-ink">
+          {err === 'denied' ? '휴대폰 설정에서 우리두리 알림을 허락해 주세요' : '저장하지 못했어요. 다시 해 주세요'}
+        </p>
+      )}
+    </Group>
   );
 }
 

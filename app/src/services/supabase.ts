@@ -6,6 +6,7 @@ import { isValidReply, isValidTitle, DIARY_LIMITS } from '../lib/diary';
 import { addDays, isIsoDate, type IsoDate } from '../lib/dates';
 import { INVITE_TTL_MS } from '../lib/invite';
 import { isValidEnd } from '../lib/calendar';
+import { disablePush, notifyPartner } from './push';
 import { countChars, isValidText, LIMITS } from '../lib/text';
 import { entryPhotoUrl, putEntryPhoto, removeEntryPhoto, removeEntryPhotos } from './entryPhotos';
 import { sb } from './sbClient';
@@ -143,6 +144,7 @@ export function createSupabaseBackend(): Backend {
       await new Promise<never>(() => {}); // 페이지가 떠날 때까지 기다린다 (버튼은 계속 '도는 중')
     },
     async signOut() {
+      await disablePush().catch(() => {}); // 로그아웃한 휴대폰으로는 알림이 가지 않게
       await db().auth.signOut({ scope: 'local' });
     },
 
@@ -263,6 +265,7 @@ export function createSupabaseBackend(): Backend {
         await removeEntryPhoto(photoPath).catch(() => {}); // 기록이 안 생겼으면 올린 사진도 치운다
         fail(res.error);
       }
+      notifyPartner('entry', id);
       return toEntry(res.data as EntryRow);
     },
     async updateEntry(id, patch) {
@@ -312,6 +315,7 @@ export function createSupabaseBackend(): Backend {
         return false;
       }
       ok(await db().from('hearts').insert({ entry_id: entryId, room_id: e.room_id, user_id: me }));
+      notifyPartner('heart', entryId);
       return true;
     },
     async addReply(entryId, text) {
@@ -319,6 +323,7 @@ export function createSupabaseBackend(): Backend {
       const me = await uid();
       const e = await getEntry(entryId);
       const row = ok(await db().from('entry_replies').insert({ entry_id: entryId, room_id: e.room_id, author_id: me, text: text.trim() }).select('*').single());
+      notifyPartner('reply', (row as ReplyRow).id);
       return toReply(row as ReplyRow);
     },
     async updateReply(id, text) {
@@ -334,9 +339,11 @@ export function createSupabaseBackend(): Backend {
     },
     async proposeFront(entryId) {
       ok(await db().rpc('propose_front', { entry_id: entryId }));
+      notifyPartner('front_ask', entryId);
     },
     async answerFront(entryId, yes) {
       ok(await db().rpc('answer_front', { entry_id: entryId, yes }));
+      if (yes) notifyPartner('front_ok', entryId);
     },
     async getFront(monday): Promise<Front | null> {
       const rid = await roomId();
@@ -382,6 +389,7 @@ export function createSupabaseBackend(): Backend {
           .select('*')
           .single(),
       );
+      notifyPartner('todo', (row as TodoRow).id);
       return toTodo(row as TodoRow);
     },
     async updateTodo(id, patch) {

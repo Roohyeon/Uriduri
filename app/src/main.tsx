@@ -25,6 +25,11 @@ async function devReset() {
   window.history.replaceState(null, '', url);
 }
 
+// 알림 일꾼 (prd 6-3-1). 못 부르는 브라우저는 알림만 없다
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
 void devReset().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
