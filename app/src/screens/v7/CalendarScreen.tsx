@@ -213,6 +213,9 @@ export function CalendarScreen({
   // 달력을 좌우로 밀면 달만 바뀐다 (세로 스크롤은 그대로)
   const gridRef = useRef<HTMLDivElement>(null);
   useSwipe(gridRef, { onLeft: () => move(1), onRight: () => move(-1) });
+  // 달력 밖(달 이름 줄·할 일 목록)에서 왼쪽으로 밀면 홈으로. 홈에서 오른쪽으로 밀면 캘린더의 반대 (2026-12-15 사용자 요청)
+  const mainRef = useRef<HTMLElement>(null);
+  useSwipe(mainRef, { onLeft: () => nav({ name: "news" }), from: (t) => !gridRef.current?.contains(t) });
 
   const cells = monthCells(ym, getCalendarStart());
   const isThisMonth = ym === thisYm;
@@ -222,6 +225,7 @@ export function CalendarScreen({
     <Screen>
       <Masthead title="Calendar" />
       <main
+        ref={mainRef}
         className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 ${NAV_CLEARANCE} [&>*]:shrink-0`}
         aria-busy={loading || undefined}
       >
