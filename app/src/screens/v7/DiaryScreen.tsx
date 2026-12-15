@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { backend, type DiaryWeek, type Entry, type Gender, type Member, type PreparedPhoto, type Reply } from '../../services';
 import { preparePhoto } from '../../services/photos';
 import { todayIso, type IsoDate } from '../../lib/dates';
-import { clampDay, datelineEn, dayCellLabel, dayThread, fmtTime, isValidReply, isValidTitle, mondayOf, weekDays, DIARY_LIMITS, WEEK_EN } from '../../lib/diary';
+import { clampDay, datelineEn, dayCellLabel, fmtTime, isValidReply, isValidTitle, mondayOf, weekDays, DIARY_LIMITS, WEEK_EN } from '../../lib/diary';
 import { addDays } from '../../lib/dates';
 import { countChars } from '../../lib/text';
 import { useSwipe } from '../../lib/useSwipe';
@@ -17,11 +17,11 @@ export type Who = { me: string; meName: string; meGender?: Gender; partner?: Mem
 
 type Ui =
   | { kind: 'none' }
-  | { kind: 'sheet'; id: string }
+  | { kind: 'sheet'; id: string; edit?: string } // edit: 판 안에서 고치는 내 답글
   | { kind: 'menu'; id: string }
   | { kind: 'delete'; id: string }
-  | { kind: 'replyMenu'; id: string }
-  | { kind: 'deleteReply'; id: string };
+  | { kind: 'replyMenu'; id: string; from: string } // from: 돌아갈 기록(판)
+  | { kind: 'deleteReply'; id: string; from: string };
 
 export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const nav = useNav();
@@ -66,7 +66,6 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const dayWeek = weeks[mondayOf(picked)];
   const loading = !dayWeek;
   const dayEntries = useMemo(() => (dayWeek?.entries ?? []).filter((e) => e.date === picked), [dayWeek, picked]);
-  const thread = useMemo(() => dayThread(dayEntries, dayWeek?.replies ?? []), [dayEntries, dayWeek]);
   const entryById = (id: string): Entry | undefined => Object.values(weeks).flatMap((w) => w.entries).find((e) => e.id === id);
 
   /* 사진 주소 */
@@ -87,14 +86,10 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const [ui, setUi] = useState<Ui>({ kind: 'none' });
   const close = () => setUi({ kind: 'none' });
   const [editing, setEditing] = useState<string | null>(null);
-  const [replyTo, setReplyTo] = useState<string | null>(null);
-  const [replyEdit, setReplyEdit] = useState<string | null>(null); // 고치는 내 답글
-  const [replyText, setReplyText] = useState(''); // 하트를 눌러도 남는다 (화면 위쪽에 둔다)
-  const [replyErr, setReplyErr] = useState(false);
   const [status, setStatus] = useState<string | undefined>();
   const [posted] = useState(() => flash.peekPosted());
   useEffect(() => flash.clearPosted(), []);
-  const writing = !!replyTo || !!editing;
+  const writing = !!editing;
 
   useEffect(() => {
     if (loading) setStatus('불러오는 중');
@@ -115,7 +110,7 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
       shown.current = true;
       el.scrollTop += card.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
     } else el.scrollTop = el.scrollHeight;
-  }, [loading, picked, replyTo, showId]);
+  }, [loading, picked, showId]);
 
   const pick = (d: IsoDate) => nav({ name: 'diaryDay', date: d });
   const moveWeek = (n: number) => setWs((w) => {
@@ -163,15 +158,8 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
     });
     void run(() => backend.toggleHeart(id));
   };
-  const openReply = (entryId: string) => {
-    if (replyTo !== entryId) {
-      setReplyText('');
-      setReplyEdit(null);
-    }
-    setReplyErr(false);
-    setReplyTo(entryId);
-    close();
-  };
+  // 답글은 기록 판 안에서만 보고 쓴다 (2026-12-15 사용자 결정) → 답글 아이콘도 판을 연다
+  const openReply = (entryId: string) => setUi({ kind: 'sheet', id: entryId });
   const sendReply = async (entryId: string, text: string, editId: string | null) => {
     if (!isValidReply(text)) return false;
     try {
@@ -189,7 +177,6 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
 
   const uiEntry = ui.kind === 'sheet' || ui.kind === 'menu' || ui.kind === 'delete' ? entryById(ui.id) : undefined;
   const uiReply = ui.kind === 'replyMenu' || ui.kind === 'deleteReply' ? dayWeek?.replies.find((r) => r.id === ui.id) : undefined;
-  const replyEntry = replyTo ? entryById(replyTo) : undefined;
 
   const card = (e: Entry) => {
     const mine = e.authorId === who.me;
@@ -286,52 +273,12 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
         )}
 
         <div className="flex flex-col gap-3">
-          {thread.map((t) =>
-            t.kind === 'entry' ? (
-              card(t.entry)
-            ) : (
-              <Bubble
-                key={t.reply.id}
-                reply={t.reply}
-                name={nameOf(t.reply.authorId)}
-                mine={t.reply.authorId === who.me}
-                to={entryById(t.reply.entryId)?.title}
-                onMenu={() => setUi({ kind: 'replyMenu', id: t.reply.id })}
-              />
-            ),
-          )}
+          {dayEntries.map((e) => card(e))}
         </div>
 
         <div className="min-h-4 flex-1" />
 
-        {replyEntry ? (
-          <ReplyBar
-            title={replyEntry.title}
-            liked={heartsOf(replyEntry.id).some((h) => h.userId === who.me)}
-            hearts={heartsOf(replyEntry.id).length}
-            onHeart={() => toggleHeart(replyEntry.id)}
-            text={replyText}
-            editing={!!replyEdit}
-            error={replyErr}
-            onText={(v) => {
-              setReplyText(v);
-              setReplyErr(false);
-            }}
-            onClose={() => {
-              setReplyTo(null);
-              setReplyEdit(null);
-              setReplyText('');
-            }}
-            onSend={async () => {
-              const ok = await sendReply(replyEntry.id, replyText, replyEdit);
-              if (ok) {
-                setReplyText('');
-                setReplyTo(null);
-                setReplyEdit(null);
-              } else setReplyErr(true);
-            }}
-          />
-        ) : editing || loading ? null : (
+        {editing || loading ? null : (
           /* 지난 날에도 쓸 수 있다: 보고 있던 날의 기록이 된다 (2026-12-14 사용자 결정). 지난 날은 '이날 기록 남기기' */
           <button
             type="button"
@@ -357,6 +304,7 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
 
       {ui.kind === 'sheet' && uiEntry && (
         <ReadSheet
+          key={`${uiEntry.id}-${ui.kind === 'sheet' ? (ui.edit ?? '') : ''}`}
           entry={uiEntry}
           photo={photoOf(uiEntry)}
           name={nameOf(uiEntry.authorId)}
@@ -364,10 +312,13 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
           liked={heartsOf(uiEntry.id).some((h) => h.userId === who.me)}
           hearts={heartsOf(uiEntry.id).length}
           replies={repliesOf(uiEntry.id)}
+          editReply={ui.kind === 'sheet' && ui.edit ? repliesOf(uiEntry.id).find((r) => r.id === ui.edit) : undefined}
           nameOf={nameOf}
           me={who.me}
           onHeart={() => toggleHeart(uiEntry.id)}
-          onSend={(text) => sendReply(uiEntry.id, text, null)}
+          onSend={(text, editId) => sendReply(uiEntry.id, text, editId)}
+          onReplyMenu={(id) => setUi({ kind: 'replyMenu', id, from: uiEntry.id })}
+          onStopEdit={() => setUi({ kind: 'sheet', id: uiEntry.id })}
           onClose={close}
         />
       )}
@@ -379,7 +330,6 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
               label: '고치기',
               onClick: () => {
                 setEditing(uiEntry.id);
-                setReplyTo(null);
                 close();
               },
             },
@@ -421,26 +371,20 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
           rows={[
             {
               label: '고치기',
-              onClick: () => {
-                setReplyTo(uiReply.entryId);
-                setReplyEdit(uiReply.id);
-                setReplyText(uiReply.text);
-                setReplyErr(false);
-                close();
-              },
+              onClick: () => setUi({ kind: 'sheet', id: ui.from, edit: uiReply.id }),
             },
-            { label: '지우기', onClick: () => setUi({ kind: 'deleteReply', id: uiReply.id }) },
+            { label: '지우기', onClick: () => setUi({ kind: 'deleteReply', id: uiReply.id, from: ui.from }) },
           ]}
-          onClose={close}
+          onClose={() => setUi({ kind: 'sheet', id: ui.from })}
         />
       )}
       {ui.kind === 'deleteReply' && uiReply && (
         <Dialog title="답글을 지울까요?">
-          <SoftButton onClick={close}>취소</SoftButton>
+          <SoftButton onClick={() => setUi({ kind: 'sheet', id: ui.from })}>취소</SoftButton>
           <PrimaryButton
             onClick={() => {
               const id = uiReply.id;
-              close();
+              setUi({ kind: 'sheet', id: ui.from });
               void run(() => backend.deleteReply(id), '지웠어요');
             }}
           >
@@ -647,7 +591,7 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
         <input
           ref={file}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
@@ -723,62 +667,6 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
 }
 
 /* ---------- 답글 ---------- */
-function ReplyBar({ title, liked, hearts, onHeart, text, editing, error, onText, onClose, onSend }: { title: string; liked: boolean; hearts: number; onHeart: () => void; text: string; editing: boolean; error: boolean; onText: (v: string) => void; onClose: () => void; onSend: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className="mt-4 flex shrink-0 flex-col rounded-card bg-card px-3 pt-1 pb-2 shadow-card">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-tiny font-semibold text-ink-soft">
-          {title} 기사에 {editing ? '답글 고치기' : '답글'}
-        </span>
-        <button type="button" aria-label="답글 그만 쓰기" onClick={onClose} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-end">
-          <Icon name="close" size={18} />
-        </button>
-      </div>
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSend();
-        }}
-      >
-        <HeartButton liked={liked} hearts={hearts} onClick={onHeart} />
-        <label className="sr-only" htmlFor="reply-in">
-          답글
-        </label>
-        <input
-          ref={input}
-          id="reply-in"
-          maxLength={DIARY_LIMITS.reply}
-          value={text}
-          onChange={(e) => onText(e.target.value)}
-          placeholder="한 줄 답글"
-          enterKeyHint="send"
-          autoComplete="off"
-          className="field field-box h-11 min-w-0 flex-1 bg-transparent text-input placeholder:text-ink-soft"
-        />
-        <span className="text-tiny font-semibold text-ink-soft tnum">
-          {countChars(text)}/{DIARY_LIMITS.reply}
-        </span>
-        <button
-          type="submit"
-          aria-label="보내기"
-          disabled={!isValidReply(text)}
-          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-paper disabled:cursor-default disabled:opacity-35"
-        >
-          <Icon name="up" size={20} />
-        </button>
-      </form>
-      {error && (
-        <p role="alert" className="m-0 mt-1 text-label text-seal-ink">
-          보내지 못했어요. 다시 눌러 주세요
-        </p>
-      )}
-    </div>
-  );
-}
-
 function MenuSheet({ label, rows, onClose }: { label: string; rows: { label: string; onClick?: () => void; disabled?: boolean }[]; onClose: () => void }) {
   return (
     <Sheet label={label} onClose={onClose} className="pb-safe">
@@ -803,10 +691,13 @@ function ReadSheet({
   liked,
   hearts,
   replies,
+  editReply,
   nameOf,
   me,
   onHeart,
   onSend,
+  onReplyMenu,
+  onStopEdit,
   onClose,
 }: {
   entry: Entry;
@@ -816,13 +707,16 @@ function ReadSheet({
   liked: boolean;
   hearts: number;
   replies: Reply[];
+  editReply?: Reply;
   nameOf: (id: string) => string;
   me: string;
   onHeart: () => void;
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string, editId: string | null) => Promise<boolean>;
+  onReplyMenu: (id: string) => void;
+  onStopEdit: () => void;
   onClose: () => void;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(editReply?.text ?? '');
   const [err, setErr] = useState(false);
   const [full, setFull] = useState(false);
   return (
@@ -850,7 +744,7 @@ function ReadSheet({
         </div>
         <div className="mt-1 flex flex-col gap-2">
           {replies.map((r) => (
-            <Bubble key={r.id} reply={r} name={nameOf(r.authorId)} mine={r.authorId === me} inSheet />
+            <Bubble key={r.id} reply={r} name={nameOf(r.authorId)} mine={r.authorId === me} inSheet onMenu={() => onReplyMenu(r.id)} />
           ))}
         </div>
       </div>
@@ -859,14 +753,24 @@ function ReadSheet({
         className="pb-safe flex shrink-0 flex-col border-t border-line-soft px-4 pt-2"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await onSend(text)) setText('');
-          else setErr(true);
+          if (await onSend(text, editReply?.id ?? null)) {
+            setText('');
+            if (editReply) onStopEdit();
+          } else setErr(true);
         }}
       >
         {err && (
           <p role="alert" className="m-0 mb-1 text-label text-seal-ink">
             보내지 못했어요. 다시 눌러 주세요
           </p>
+        )}
+        {editReply && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-tiny font-semibold text-ink-soft">답글 고치기</span>
+            <button type="button" aria-label="답글 그만 고치기" onClick={onStopEdit} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-end">
+              <Icon name="close" size={18} />
+            </button>
+          </div>
         )}
         <div className="flex items-center gap-2">
           <HeartButton liked={liked} hearts={hearts} onClick={onHeart} />

@@ -2,7 +2,7 @@
 // 기준: prd v7 6-2, 핸드오프 5·7장, 시안 design/uriduri/ui/src/screens/Compose.tsx, 02-Dear-Diary 5장
 import { useEffect, useRef, useState } from 'react';
 import { backend, type PreparedPhoto } from '../../services';
-import { preparePhoto } from '../../services/photos';
+import { isHeic, preparePhoto } from '../../services/photos';
 import { todayIso } from '../../lib/dates';
 import { clampDay, DIARY_LIMITS, isValidTitle } from '../../lib/diary';
 import { countChars } from '../../lib/text';
@@ -91,7 +91,7 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
         <input
           ref={file}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
@@ -101,10 +101,18 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
             const job = preparePhoto(f); // 줄이고 다시 그려 위치 정보를 지운다
             const entry = { job, url: URL.createObjectURL(f) };
             setPhoto(entry);
-            job.catch(() => {
-              setPhotoErr(true);
-              setPhoto((cur) => (cur === entry ? null : cur));
-            });
+            job.then(
+              async (p) => {
+                // 브라우저가 원본을 못 보여 주는 사진(갤럭시 HEIC 등)은 바꾼 사진으로 미리 보기
+                if (!(await isHeic(f))) return;
+                const url = URL.createObjectURL(p.blob);
+                setPhoto((cur) => (cur === entry ? { job, url } : (URL.revokeObjectURL(url), cur)));
+              },
+              () => {
+                setPhotoErr(true);
+                setPhoto((cur) => (cur === entry ? null : cur));
+              },
+            );
           }}
         />
         {photoErr && (
