@@ -50,7 +50,7 @@ export function loginKind(ctx: { invited: boolean; hadLogin: boolean; signingUp:
   return ctx.hadLogin && !ctx.signingUp ? 'relogin' : 'first';
 }
 
-export type LinkResult = 'join' | 'home' | 'bad-link' | 'room-full' | 'has-room';
+export type LinkResult = 'join' | 'home' | 'bad-link' | 'room-full' | 'has-room' | 'can-switch';
 
 /** 로그인한 뒤 초대 링크 상태 → 할 일. 못 쓰는 링크는 가운데 창 */
 export function linkResult(s: InviteStatus): LinkResult {
@@ -61,6 +61,16 @@ export function linkResult(s: InviteStatus): LinkResult {
     case 'full': return 'room-full';
     default: return 'bad-link'; // 24시간 지남 · 이미 씀 · 새 링크로 바뀜 · 없음
   }
+}
+
+/**
+ * 이미 내 방이 있는데 상대 링크를 열었을 때 (prd 6-4, 2026-12-15).
+ * ifFree: 내 방이 없다고 치면 그 링크 상태. 못 쓰는 링크면 그 창이 먼저, 쓸 수 있고 내 방에 나 혼자면 [내 방 지우고 들어가기]
+ */
+export function clashResult(ifFree: InviteStatus | undefined, alone: boolean | undefined): LinkResult {
+  const r = ifFree ? linkResult(ifFree) : 'has-room';
+  if (r === 'bad-link' || r === 'room-full') return r;
+  return r === 'join' && alone ? 'can-switch' : 'has-room';
 }
 
 export const LINK_DIALOG: Record<'bad-link' | 'room-full' | 'has-room', { title: string; button: string }> = {

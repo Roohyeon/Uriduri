@@ -207,7 +207,13 @@ export function createLocalBackend(): Backend {
       memberCount: roomId ? membersOf(db, roomId).length : 0,
     });
     const creator = roomId ? db.rooms[roomId]?.createdBy : undefined;
-    return { status, creatorNickname: creator ? db.profiles[creator]?.nickname : undefined };
+    const res: PeekResult = { status, creatorNickname: creator ? db.profiles[creator]?.nickname : undefined };
+    if (status === 'other_room') {
+      const mine = myRoomId(db)!;
+      res.ifFree = inviteStatus(inv, { now: Date.now(), userId: me(), memberCount: roomId ? membersOf(db, roomId).length : 0 });
+      res.alone = membersOf(db, mine).length === 1;
+    }
+    return res;
   };
 
   return {
@@ -304,6 +310,12 @@ export function createLocalBackend(): Backend {
       db.members.push({ roomId: inv.roomId, userId: me(), joinedAt: Date.now() });
       save(db);
       return res;
+    },
+    async switchRoomByInvite(token) {
+      const res = peek(load(), token);
+      if (res.status !== 'other_room' || res.ifFree !== 'ok' || !res.alone) return res;
+      await this.deleteRoom('삭제');
+      return this.acceptInvite(token);
     },
     async setAnniversary(date) {
       if (!isIsoDate(date)) throw new BackendError('invalid', '사귄 날');

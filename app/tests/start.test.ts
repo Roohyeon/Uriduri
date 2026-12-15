@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linkResult, loginKind, nextStep, prevStep, resumeStep, slideDir, stepDots } from '../src/lib/start.ts';
+import { clashResult, linkResult, loginKind, nextStep, prevStep, resumeStep, slideDir, stepDots } from '../src/lib/start.ts';
 import { INVITE_TTL_MS, inviteStatus } from '../src/lib/invite.ts';
 
 test('단계 점: 방 만드는 사람 4개, 초대받은 사람 3개', () => {
@@ -57,4 +57,13 @@ test('못 쓰는 링크 창: 시각을 바꿔 24시간 지난 링크 · 이미 �
   assert.equal(linkResult(inviteStatus(inv, { ...ctx, memberCount: 2 })), 'room-full');
   assert.equal(linkResult(inviteStatus(inv, { ...ctx, userRoomId: 'r2' })), 'has-room');
   assert.equal(linkResult(inviteStatus(inv, { ...ctx, userRoomId: 'r1' })), 'home');
+});
+
+test('둘이 각자 방을 만들었을 때: 나 혼자면 지우고 들어가기, 못 쓰는 링크면 그 창 먼저 (prd 6-4)', () => {
+  assert.equal(clashResult('ok', true), 'can-switch');
+  assert.equal(clashResult('ok', false), 'has-room');
+  assert.equal(clashResult('expired', true), 'bad-link');
+  assert.equal(clashResult('used', false), 'bad-link');
+  assert.equal(clashResult('full', true), 'room-full');
+  assert.equal(clashResult(undefined, true), 'has-room');
 });

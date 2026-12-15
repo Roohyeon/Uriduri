@@ -11,7 +11,7 @@ import { useInviteShare } from '../../components/v7/useInviteShare';
 import { todayIso } from '../../lib/dates';
 import type { Route } from '../../lib/route';
 import { isoToYmd, ymdToIso } from '../../lib/settings';
-import { LINK_DIALOG, linkResult, loginKind, nextStep, prevStep, slideDir, stepDots, type LinkResult, type SetupStep } from '../../lib/start';
+import { clashResult, LINK_DIALOG, linkResult, loginKind, nextStep, prevStep, slideDir, stepDots, type LinkResult, type SetupStep } from '../../lib/start';
 import { clip, countChars, isValidText, LIMITS } from '../../lib/text';
 import {
   backend,
@@ -611,6 +611,7 @@ function InviteCheck({ token, onEnter }: { token: string; onEnter: Enter }) {
       try {
         const peek = await backend.peekInvite(token);
         let r = linkResult(peek.status);
+        if (r === 'has-room') r = clashResult(peek.ifFree, peek.alone); // 둘이 각자 방을 만든 경우 (prd 6-4)
         if (r === 'join') r = linkResult((await backend.acceptInvite(token)).status);
         if (r === 'home') {
           clearPending();
@@ -638,6 +639,30 @@ function InviteCheck({ token, onEnter }: { token: string; onEnter: Enter }) {
     return () => window.clearTimeout(t);
   }, [state.r]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // [내 방 지우고 들어가기] → 확인 창 → 내 빈 방을 지우고 상대 방으로 (prd 6-4, 2026-12-15)
+  const [asking, setAsking] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchErr, setSwitchErr] = useState('');
+  const switchRoom = async () => {
+    setSwitching(true);
+    setSwitchErr('');
+    try {
+      const r = linkResult((await backend.switchRoomByInvite(token)).status);
+      if (r === 'join') {
+        clearPending();
+        setAsking(false);
+        setState((s) => ({ ...s, r: 'join' }));
+      } else {
+        setAsking(false);
+        setState((s) => ({ ...s, r: r === 'has-room' ? 'has-room' : r === 'room-full' ? 'room-full' : 'bad-link' }));
+      }
+    } catch {
+      setSwitchErr('들어가지 못했어요. 다시 해 주세요');
+    } finally {
+      setSwitching(false);
+    }
+  };
+
   if (state.r === 'checking') return <Screen><Status text="확인하는 중" /></Screen>;
   if (state.r === 'join' || state.r === 'home') {
     return (
@@ -655,7 +680,7 @@ function InviteCheck({ token, onEnter }: { token: string; onEnter: Enter }) {
       </Screen>
     );
   }
-  const d = LINK_DIALOG[state.r];
+  const d = LINK_DIALOG[state.r === 'can-switch' ? 'has-room' : state.r];
   const out = () => {
     clearPending();
     // 처음으로: 로그인은 되어 있으니 방이 없으면 새 방 만들기(사귄 날)로. 우리 방으로: 홈
@@ -664,9 +689,23 @@ function InviteCheck({ token, onEnter }: { token: string; onEnter: Enter }) {
   return (
     <div className="relative h-full">
       <LoginLayout kind="invited" back={() => {}} err="" busy={null} onLogin={() => {}} />
-      <Dialog title={d.title}>
-        <PrimaryButton onClick={out}>{d.button}</PrimaryButton>
-      </Dialog>
+      {state.r === 'can-switch' && asking ? (
+        <Dialog title={`내 방과 기록을 지우고 ${state.name ? `${state.name} 님의` : '이'} 방에 들어갈까요?`} error={switchErr}>
+          <SoftButton onClick={() => !switching && setAsking(false)}>취소</SoftButton>
+          <PrimaryButton onClick={switchRoom} busy={switching}>들어가기</PrimaryButton>
+        </Dialog>
+      ) : (
+        <Dialog title={d.title}>
+          {state.r === 'can-switch' ? (
+            <div className="flex w-full flex-col gap-2">
+              <PrimaryButton onClick={() => setAsking(true)}>내 방 지우고 들어가기</PrimaryButton>
+              <SoftButton onClick={out}>{d.button}</SoftButton>
+            </div>
+          ) : (
+            <PrimaryButton onClick={out}>{d.button}</PrimaryButton>
+          )}
+        </Dialog>
+      )}
     </div>
   );
 }

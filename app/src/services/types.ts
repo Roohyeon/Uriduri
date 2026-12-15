@@ -87,7 +87,13 @@ export type EventRec = { kind: EventKind; userId: string; at: number; sessionId?
 /** 도장 찍기 입력 — 찍는 사람은 로그인한 나 */
 export type StampInput = Omit<StampRec, 'userId'>;
 
-export type PeekResult = { status: InviteStatus; creatorNickname?: string };
+export type PeekResult = {
+  status: InviteStatus;
+  creatorNickname?: string;
+  /** status가 other_room일 때만: 내 방이 없다고 치면 이 링크 상태, 내 방에 나 혼자인지 (prd 6-4, 2026-12-15) */
+  ifFree?: InviteStatus;
+  alone?: boolean;
+};
 export type Invite = { token: string; expiresAt: number };
 
 export interface Backend extends BackendV7 {
@@ -111,6 +117,9 @@ export interface Backend extends BackendV7 {
   newInvite(): Promise<Invite>;
   peekInvite(token: string): Promise<PeekResult>;
   acceptInvite(token: string): Promise<PeekResult>;
+  /** 둘이 각자 방을 만들었을 때: 나 혼자인 내 방(기록·사진 포함)을 지우고 이 링크의 방으로 들어간다.
+      내 방에 상대가 있거나 링크를 못 쓰면 아무것도 지우지 않고 그 상태를 돌려준다 (prd 6-4, 2026-12-15) */
+  switchRoomByInvite(token: string): Promise<PeekResult>;
   setAnniversary(date: IsoDate): Promise<void>;
   markJoinNoticeSeen(): Promise<void>;
 
