@@ -7,11 +7,11 @@ import { InkFilterDefs } from './components/Receipt';
 import { Button, Notice } from './components/ui';
 import { parseRoute, routePath, routeTitle, type Route } from './lib/route';
 import { todayIso } from './lib/dates';
-import { backend, lastProvider, pendingInvite, pendingStep, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
+import { backend, lastProvider, loginFailed, loginReturn, pendingInvite, pendingStep, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
 import type { Receipt } from './data';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { resumeStep } from './lib/start';
-import { GenderStep, InviteScreen, LandingScreen, LoginStep, NicknameStep, OnboardingScreen, RoomCreatedScreen, SinceStep } from './screens/v7/StartScreens';
+import { afterLogin, GenderStep, InviteScreen, LandingScreen, LoginStep, NicknameStep, OnboardingScreen, RoomCreatedScreen, SinceStep } from './screens/v7/StartScreens';
 import { NavContext, type Nav } from './components/v7/nav';
 import { HomeScreen } from './screens/v7/HomeScreen';
 import { CalendarScreen } from './screens/v7/CalendarScreen';
@@ -115,13 +115,22 @@ export default function App() {
   const bootUp = useCallback(() => {
     setBoot(true);
     refreshSession()
-      .then((s) => {
+      .then(async (s) => {
+        // 서버 모드: 카카오·구글에서 돌아왔으면 로그인 직후 할 일(닉네임 저장·방 만들기)을 마치고 그 화면으로 (2026-12-15).
+        // 끝날 때까지 boot를 켜 두어 중간에 닉네임 단계로 튀지 않게 한다
+        const back = loginReturn.take();
+        if (back && s.user) {
+          const to = await afterLogin(back);
+          s = await loadSession();
+          setSess(s);
+          navigate(to, { replace: true });
+        } else if (back) loginFailed.set();
         setBootErr(false);
         setSplash((v) => (v === 'wait' ? (s.user || parseRoute(window.location.pathname).name === 'invite' ? 'done' : 'show') : v));
       })
       .catch(() => setBootErr(true))
       .finally(() => setBoot(false));
-  }, [refreshSession]);
+  }, [refreshSession, loadSession, navigate]);
   useEffect(() => {
     bootUp();
   }, [bootUp]);

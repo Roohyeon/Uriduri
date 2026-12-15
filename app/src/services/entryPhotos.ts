@@ -1,34 +1,25 @@
-// 기록 사진 저장 (v7). 대표 결정: 사진만 지금 Supabase Storage — 비공개 버킷 + 서명된 URL.
-// - public/config.js에 SUPABASE_URL·SUPABASE_ANON_KEY가 있으면 Supabase Storage 버킷 'entry-photos'에 올린다.
-// - 아직 비어 있으면(지금 상태) 이 브라우저(IndexedDB 'uriduri-entries')에 둔다. 화면은 차이를 모른다.
+// 기록 사진 저장 (v7). 대표 결정: 비공개 버킷 + 서명된 URL.
+// - public/config.js에 Supabase 주소·공개용 키가 있으면(서버 연결, 2026-12-15) Storage 버킷 'entry-photos'에
+//   **로그인한 사람의 토큰으로** 올린다. 버킷 규칙: 경로 첫 칸(방 id)이 내 방일 때만 보기·올리기·지우기.
+// - 비어 있으면 이 브라우저(IndexedDB 'uriduri-entries')에 둔다. 화면은 차이를 모른다.
 // 사진은 올리기 전에 photos.ts preparePhoto로 줄이고 다시 그려 위치 정보를 지운다.
+import { accessToken, sb, supabaseKey, supabaseUrl, usingSupabase } from './sbClient';
 
-type Config = { SUPABASE_URL?: string; SUPABASE_ANON_KEY?: string };
-const cfg = (): Config => ((globalThis as unknown as { APP_CONFIG?: Config }).APP_CONFIG ?? {});
+export { usingSupabase };
 export const BUCKET = 'entry-photos';
 const SIGN_SECONDS = 60 * 60;
 
-export function usingSupabase(): boolean {
-  const c = cfg();
-  return !!(c.SUPABASE_URL && c.SUPABASE_ANON_KEY);
-}
-
-// ───────── Supabase Storage (REST) ─────────
-// 로그인은 아직 기기 안 흉내라 사용자 토큰이 없다. 공개용 키로 부르므로 버킷 정책이 이 키를 허락해야 한다.
-// 서버(DB)로 옮길 때 로그인 토큰으로 바꾼다.
-function headers(extra: Record<string, string> = {}): Record<string, string> {
-  const key = cfg().SUPABASE_ANON_KEY!;
-  return { apikey: key, Authorization: `Bearer ${key}`, ...extra };
-}
-const base = () => `${cfg().SUPABASE_URL!.replace(/\/+$/, '')}/storage/v1`;
+// ───────── Supabase Storage ─────────
 const enc = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
-/** fetch는 올리는 진행을 알려 주지 않아서 XMLHttpRequest로 올린다 (진행 0~100) */
-function sbPut(path: string, blob: Blob, onProgress?: (pct: number) => void): Promise<void> {
+/** supabase-js는 올리는 진행을 알려 주지 않아서 XMLHttpRequest로 올린다 (진행 0~100) */
+async function sbPut(path: string, blob: Blob, onProgress?: (pct: number) => void): Promise<void> {
+  const token = await accessToken();
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${base()}/object/${BUCKET}/${enc(path)}`);
-    Object.entries(headers({ 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true' })).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.open('POST', `${supabaseUrl()}/storage/v1/object/${BUCKET}/${enc(path)}`);
+    const h: Record<string, string> = { apikey: supabaseKey(), Authorization: `Bearer ${token}`, 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true' };
+    Object.entries(h).forEach(([k, v]) => xhr.setRequestHeader(k, v));
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
     };
@@ -38,21 +29,21 @@ function sbPut(path: string, blob: Blob, onProgress?: (pct: number) => void): Pr
   });
 }
 async function sbSign(path: string): Promise<string> {
-  const res = await fetch(`${base()}/object/sign/${BUCKET}/${enc(path)}`, {
-    method: 'POST',
-    headers: headers({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ expiresIn: SIGN_SECONDS }),
-  });
-  if (!res.ok) throw new Error(`사진 주소 실패 ${res.status}`);
-  const { signedURL } = (await res.json()) as { signedURL: string };
-  return `${base()}${signedURL.startsWith('/') ? '' : '/'}${signedURL}`;
+  const { data, error } = await sb().storage.from(BUCKET).createSignedUrl(path, SIGN_SECONDS);
+  if (error || !data) throw new Error('사진 주소 실패');
+  return data.signedUrl;
 }
-async function sbRemove(path: string): Promise<void> {
-  await fetch(`${base()}/object/${BUCKET}`, {
-    method: 'DELETE',
-    headers: headers({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ prefixes: [path] }),
-  });
+/** 사진 여러 장 지우기 (방 지우기·탈퇴). 실패하면 던진다 — 방은 남겨 두고 다시 하게 */
+export async function removeEntryPhotos(paths: string[]): Promise<void> {
+  paths.forEach(forget);
+  if (!usingSupabase()) {
+    for (const p of paths) await run('readwrite', (s) => s.delete(p)).catch(() => {});
+    return;
+  }
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await sb().storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) throw new Error('사진 지우기 실패');
+  }
 }
 
 // ───────── 이 브라우저 (IndexedDB) ─────────
@@ -112,8 +103,10 @@ export async function entryPhotoUrl(path: string): Promise<string> {
 
 export async function removeEntryPhoto(path: string): Promise<void> {
   forget(path);
-  if (usingSupabase()) await sbRemove(path).catch(() => {});
-  else await run('readwrite', (s) => s.delete(path)).catch(() => {});
+  if (usingSupabase()) {
+    const { error } = await sb().storage.from(BUCKET).remove([path]);
+    if (error) throw new Error('사진 지우기 실패');
+  } else await run('readwrite', (s) => s.delete(path)).catch(() => {});
 }
 
 /** 이 브라우저의 기록 사진을 전부 지운다 (개발용 초기화) */

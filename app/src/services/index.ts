@@ -1,8 +1,40 @@
-// 화면은 여기의 backend만 부른다. 묶음 5에서 Supabase 구현으로 바꿔 끼운다.
+// 화면은 여기의 backend만 부른다.
+// public/config.js에 Supabase 주소·공개용 키가 있으면 서버(supabase.ts), 비어 있으면 이 기기 안(local.ts, 개발·테스트용 A·B 흉내).
 import { createLocalBackend, localPerson } from './local';
-import type { Backend } from './types';
+import { usingSupabase } from './sbClient';
+import { createSupabaseBackend, LOGIN_RETURN_KEY } from './supabase';
+import type { Backend, Provider } from './types';
 
-export const backend: Backend = createLocalBackend();
+export const backend: Backend = usingSupabase() ? createSupabaseBackend() : createLocalBackend();
+
+/** 카카오·구글 화면에 다녀오는 중 (서버 모드). 돌아오면 App이 이어서 로그인을 마친다 */
+export const loginReturn = {
+  take: (): Provider | null => {
+    try {
+      const v = localStorage.getItem(LOGIN_RETURN_KEY);
+      localStorage.removeItem(LOGIN_RETURN_KEY);
+      return v === 'kakao' || v === 'google' ? v : null;
+    } catch {
+      return null;
+    }
+  },
+};
+/** 다녀왔는데 로그인이 안 됐을 때(취소·오류) 로그인 화면에 지금 있는 실패 문구를 한 번 띄운다 */
+const LOGIN_FAILED = 'uriduri.loginFailed';
+export const loginFailed = {
+  set: () => {
+    try { sessionStorage.setItem(LOGIN_FAILED, '1'); } catch { /* 없음 */ }
+  },
+  take: (): boolean => {
+    try {
+      const v = sessionStorage.getItem(LOGIN_FAILED) === '1';
+      sessionStorage.removeItem(LOGIN_FAILED);
+      return v;
+    } catch {
+      return false;
+    }
+  },
+};
 export * from './types';
 
 /** 이 기기에서 마지막으로 쓴 로그인 방식 (R1, D28) — 로그인 방식과 상관없이 기기에 남긴다 */

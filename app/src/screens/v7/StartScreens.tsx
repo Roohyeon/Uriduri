@@ -17,6 +17,7 @@ import {
   backend,
   clearPending,
   lastProvider,
+  loginFailed,
   onboarded,
   pendingAnniversary,
   pendingGender,
@@ -483,6 +484,35 @@ function LoginLayout({ kind, back, err, busy, onLogin }: { kind: 'first' | 'invi
   );
 }
 
+/** 로그인 직후 할 일: 로그인 전에 적은 닉네임·성별을 계정에 저장하고, 갈 화면을 정한다.
+ *  기기 안 모드는 로그인 버튼 바로 뒤에, 서버 모드는 카카오·구글에서 돌아왔을 때 App이 부른다 (2026-12-15) */
+export async function afterLogin(p: Provider): Promise<Route> {
+  rememberProvider(p);
+  // 로그인 전에 적은 닉네임·성별을 계정에 저장. 이미 계정에 있으면 그대로 둔다
+  let prof = await backend.getProfile();
+  const nick = pendingNickname.get();
+  if (!prof && nick && isValidText(nick, LIMITS.nickname)) {
+    await backend.saveNickname(nick);
+    prof = await backend.getProfile();
+  }
+  const g = pendingGender.get();
+  if (prof && !prof.gender && g) await backend.saveGender(g);
+  const invite = pendingInvite.get();
+  let to: Route = { name: 'news' }; // 방이 있으면 홈. 정보가 모자라면 App이 그 단계로 보낸다
+  if (invite) to = { name: 'invite', token: invite };
+  else if (prof) {
+    const since = pendingAnniversary.get();
+    if (since && !(await backend.getMyRoom())) {
+      await backend.createRoom(since);
+      to = { name: 'created' };
+    }
+  }
+  // 초대 토큰은 방에 들어갈 때까지 남긴다. 나머지는 계정에 저장했으니 비운다
+  clearPending();
+  if (invite) pendingInvite.set(invite);
+  return to;
+}
+
 export function LoginStep({ onEnter }: { onEnter: Enter }) {
   const nav = useNav();
   const token = pendingInvite.get();
@@ -493,35 +523,17 @@ export function LoginStep({ onEnter }: { onEnter: Enter }) {
     if (kind !== 'relogin') pendingStep.set('login');
   }, [kind]);
 
+  // 서버 모드에서 카카오·구글에 다녀왔는데 로그인이 안 됐으면(취소·오류) 지금 있는 실패 문구를 띄운다
+  useEffect(() => {
+    if (loginFailed.take()) setErr('로그인하지 못했어요. 다시 눌러 주세요');
+  }, []);
+
   const login = async (p: Provider) => {
     setBusy(p);
     setErr('');
     try {
-      await backend.signIn(p);
-      rememberProvider(p);
-      // 로그인 전에 적은 닉네임·성별을 계정에 저장. 이미 계정에 있으면 그대로 둔다
-      let prof = await backend.getProfile();
-      const nick = pendingNickname.get();
-      if (!prof && nick && isValidText(nick, LIMITS.nickname)) {
-        await backend.saveNickname(nick);
-        prof = await backend.getProfile();
-      }
-      const g = pendingGender.get();
-      if (prof && !prof.gender && g) await backend.saveGender(g);
-      const invite = pendingInvite.get();
-      let to: Route = { name: 'news' }; // 방이 있으면 홈. 정보가 모자라면 App이 그 단계로 보낸다
-      if (invite) to = { name: 'invite', token: invite };
-      else if (prof) {
-        const since = pendingAnniversary.get();
-        if (since && !(await backend.getMyRoom())) {
-          await backend.createRoom(since);
-          to = { name: 'created' };
-        }
-      }
-      // 초대 토큰은 방에 들어갈 때까지 남긴다. 나머지는 계정에 저장했으니 비운다
-      clearPending();
-      if (invite) pendingInvite.set(invite);
-      await onEnter(to);
+      await backend.signIn(p); // 서버 모드는 여기서 카카오·구글 화면으로 떠난다. 돌아오면 App이 afterLogin을 부른다
+      await onEnter(await afterLogin(p));
     } catch {
       setErr('로그인하지 못했어요. 다시 눌러 주세요');
       setBusy(null);
