@@ -87,7 +87,10 @@ Deno.serve(async (req) => {
     const t = (await admin.from('todos').select('author_id').eq('id', id).eq('room_id', room).maybeSingle()).data;
     if (t && t.author_id === me) [to, path] = [await others(), '/calendar'];
   }
-  if (!to.length) return json({ sent: 0 });
+  if (!to.length) {
+    console.log('notify skip', kind); // 보낼 사람이 없음(내 기록에 내가 한 일 등)
+    return json({ sent: 0, reason: 'no_target' });
+  }
 
   const nick = ((await admin.from('profiles').select('nickname').eq('id', me).maybeSingle()).data?.nickname as string | undefined) ?? '상대';
   const payload = JSON.stringify({ title: '우리두리', body: `${nick} 님이 ${TEXT[kind]}`, url: path, tag: `${kind}-${id}` });
@@ -95,6 +98,8 @@ Deno.serve(async (req) => {
   const subs = (await admin.from('push_subscriptions').select('endpoint, p256dh, auth_key').in('user_id', to)).data ?? [];
   webpush.setVapidDetails(SITE, pub, priv);
   let sent = 0;
+  const errors: string[] = [];
+  if (!subs.length) console.log('notify no_subscription', kind); // 상대 휴대폰에서 알림을 아직 켜지 않음
   await Promise.all(
     subs.map(async (s) => {
       try {
@@ -102,10 +107,14 @@ Deno.serve(async (req) => {
         sent++;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
+        const msg = `${code ?? ''} ${(e as { body?: string }).body ?? (e as Error).message ?? e}`.slice(0, 300);
+        errors.push(msg);
+        console.error('notify send fail', msg); // Supabase > Edge Functions > notify > Logs에서 본다
         // 휴대폰에서 알림을 끊었거나 앱을 지웠으면 주소를 치운다
         if (code === 404 || code === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
       }
     }),
   );
-  return json({ sent });
+  console.log('notify', kind, 'subs', subs.length, 'sent', sent);
+  return json({ sent, subs: subs.length, errors });
 });
