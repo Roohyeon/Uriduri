@@ -2,6 +2,7 @@
 // 사진만 entryPhotos.ts (Supabase Storage 또는 이 브라우저).
 import { answer, dropEntry, isValidReply, isValidTitle, mondayOf, propose, DIARY_LIMITS } from '../lib/diary';
 import { addDays, isIsoDate } from '../lib/dates';
+import { isValidEnd } from '../lib/calendar';
 import { countChars, isValidText } from '../lib/text';
 import { entryPhotoUrl, putEntryPhoto, removeEntryPhoto } from './entryPhotos';
 import { BackendError, type BackendV7, type Entry, type Front, type FrontProposal, type Heart, type Reply, type Todo } from './types';
@@ -222,11 +223,22 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       const rid = roomId(db);
       return Object.values(db.todos).filter((t) => t.roomId === rid);
     },
-    async addTodo(text, date) {
+    async addTodo(text, date, more) {
       if (!isValidText(text, TODO_MAX)) throw new BackendError('invalid', '할 일');
       if (!isIsoDate(date)) throw new BackendError('invalid', '날짜');
+      if (more?.endDate && (!isIsoDate(more.endDate) || !isValidEnd(date, more.endDate))) throw new BackendError('invalid', '끝나는 날');
       const db = load();
-      const t: Todo = { id: uid(), roomId: roomId(db), authorId: me(), text: text.trim(), date, done: false, createdAt: Date.now() };
+      const t: Todo = {
+        id: uid(),
+        roomId: roomId(db),
+        authorId: me(),
+        text: text.trim(),
+        date,
+        ...(more?.endDate ? { endDate: more.endDate } : {}),
+        ...(more?.shared ? { shared: true } : {}),
+        done: false,
+        createdAt: Date.now(),
+      };
       db.todos[t.id] = t;
       save(db);
       return t;
@@ -236,19 +248,27 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       if (patch.date !== undefined && !isIsoDate(patch.date)) throw new BackendError('invalid', '날짜');
       const db = load();
       const t = db.todos[id];
-      if (!t || t.authorId !== me()) throw new BackendError('forbidden', '적은 사람만');
-      db.todos[id] = {
+      // 공통은 둘 다, 아니면 적은 사람만. 공통 켜고 끄기는 적은 사람만
+      if (!t || (t.authorId !== me() && !t.shared) || (patch.shared !== undefined && t.authorId !== me())) throw new BackendError('forbidden', '적은 사람만');
+      const next: Todo = {
         ...t,
         ...(patch.text !== undefined ? { text: patch.text.trim() } : {}),
         ...(patch.date !== undefined ? { date: patch.date } : {}),
         ...(patch.done !== undefined ? { done: patch.done, doneAt: patch.done ? Date.now() : undefined } : {}),
+        ...(patch.shared !== undefined ? { shared: patch.shared } : {}),
       };
+      if (patch.endDate !== undefined) {
+        if (patch.endDate) next.endDate = patch.endDate;
+        else delete next.endDate;
+      }
+      if (next.endDate && (!isIsoDate(next.endDate) || !isValidEnd(next.date, next.endDate))) throw new BackendError('invalid', '끝나는 날');
+      db.todos[id] = next;
       save(db);
     },
     async deleteTodo(id) {
       const db = load();
       const t = db.todos[id];
-      if (!t || t.authorId !== me()) throw new BackendError('forbidden', '적은 사람만');
+      if (!t || (t.authorId !== me() && !t.shared)) throw new BackendError('forbidden', '적은 사람만');
       delete db.todos[id];
       save(db);
     },

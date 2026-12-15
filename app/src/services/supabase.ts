@@ -5,6 +5,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { isValidReply, isValidTitle, DIARY_LIMITS } from '../lib/diary';
 import { addDays, isIsoDate, type IsoDate } from '../lib/dates';
 import { INVITE_TTL_MS } from '../lib/invite';
+import { isValidEnd } from '../lib/calendar';
 import { countChars, isValidText, LIMITS } from '../lib/text';
 import { entryPhotoUrl, putEntryPhoto, removeEntryPhoto, removeEntryPhotos } from './entryPhotos';
 import { sb } from './sbClient';
@@ -47,8 +48,19 @@ const toEntry = (r: EntryRow): Entry => ({
 });
 type ReplyRow = { id: string; entry_id: string; author_id: string; text: string; created_at: string; updated_at: string | null };
 const toReply = (r: ReplyRow): Reply => ({ id: r.id, entryId: r.entry_id, authorId: r.author_id, text: r.text, at: ms(r.created_at)!, updatedAt: ms(r.updated_at) });
-type TodoRow = { id: string; room_id: string; author_id: string; text: string; date: string; done: boolean; done_at: string | null; created_at: string };
-const toTodo = (r: TodoRow): Todo => ({ id: r.id, roomId: r.room_id, authorId: r.author_id, text: r.text, date: r.date as IsoDate, done: r.done, doneAt: ms(r.done_at), createdAt: ms(r.created_at)! });
+type TodoRow = { id: string; room_id: string; author_id: string; text: string; date: string; end_date?: string | null; shared?: boolean; done: boolean; done_at: string | null; created_at: string };
+const toTodo = (r: TodoRow): Todo => ({
+  id: r.id,
+  roomId: r.room_id,
+  authorId: r.author_id,
+  text: r.text,
+  date: r.date as IsoDate,
+  ...(r.end_date ? { endDate: r.end_date as IsoDate } : {}),
+  ...(r.shared ? { shared: true } : {}),
+  done: r.done,
+  doneAt: ms(r.done_at),
+  createdAt: ms(r.created_at)!,
+});
 
 // ───────── 오류 ─────────
 // 서버 함수가 raise exception 'has_room' 처럼 던진 말은 그대로 오류 코드로. 연결 문제는 'network'
@@ -358,17 +370,24 @@ export function createSupabaseBackend(): Backend {
       const rid = await roomId();
       return (ok(await db().from('todos').select('*').eq('room_id', rid)) as TodoRow[]).map(toTodo);
     },
-    async addTodo(text, date) {
+    async addTodo(text, date, more) {
       if (!isValidText(text, TODO_MAX)) throw new BackendError('invalid', '할 일');
       if (!isIsoDate(date)) throw new BackendError('invalid', '날짜');
+      if (more?.endDate && (!isIsoDate(more.endDate) || !isValidEnd(date, more.endDate))) throw new BackendError('invalid', '끝나는 날');
       const [me, rid] = await Promise.all([uid(), roomId()]);
-      const row = ok(await db().from('todos').insert({ room_id: rid, author_id: me, text: text.trim(), date }).select('*').single());
+      const row = ok(
+        await db()
+          .from('todos')
+          .insert({ room_id: rid, author_id: me, text: text.trim(), date, ...(more?.endDate ? { end_date: more.endDate } : {}), ...(more?.shared ? { shared: true } : {}) })
+          .select('*')
+          .single(),
+      );
       return toTodo(row as TodoRow);
     },
     async updateTodo(id, patch) {
       if (patch.text !== undefined && !isValidText(patch.text, TODO_MAX)) throw new BackendError('invalid', '할 일');
       if (patch.date !== undefined && !isIsoDate(patch.date)) throw new BackendError('invalid', '날짜');
-      const me = await uid();
+      if (patch.endDate && !isIsoDate(patch.endDate)) throw new BackendError('invalid', '끝나는 날');
       const rows = ok(
         await db()
           .from('todos')
@@ -376,16 +395,17 @@ export function createSupabaseBackend(): Backend {
             ...(patch.text !== undefined ? { text: patch.text.trim() } : {}),
             ...(patch.date !== undefined ? { date: patch.date } : {}),
             ...(patch.done !== undefined ? { done: patch.done, done_at: patch.done ? new Date().toISOString() : null } : {}),
+            ...(patch.endDate !== undefined ? { end_date: patch.endDate || null } : {}),
+            ...(patch.shared !== undefined ? { shared: patch.shared } : {}),
           })
           .eq('id', id)
-          .eq('author_id', me)
           .select('id'),
       );
+      // 누가 고칠 수 있는지는 서버 규칙이 정한다(적은 사람, 또는 공통이면 둘 다). 못 고치면 바뀐 줄이 없다
       if (!rows?.length) throw new BackendError('forbidden', '적은 사람만');
     },
     async deleteTodo(id) {
-      const me = await uid();
-      const rows = ok(await db().from('todos').delete().eq('id', id).eq('author_id', me).select('id'));
+      const rows = ok(await db().from('todos').delete().eq('id', id).select('id'));
       if (!rows?.length) throw new BackendError('forbidden', '적은 사람만');
     },
 

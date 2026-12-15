@@ -208,7 +208,9 @@ export type FrontProposal = { entryId: string; proposedBy: string; week: IsoDate
 /** 그 주 1면 (주 = 월요일 날짜) */
 export type Front = { week: IsoDate; entryId: string; at: number };
 /** 할 일: 적은 사람만 체크·고치기·지우기 */
-export type Todo = { id: string; roomId: string; authorId: string; text: string; date: IsoDate; done: boolean; doneAt?: number; createdAt: number };
+/** endDate: 연속 일정의 끝나는 날(없으면 하루). shared: 공통 — 둘 다 체크·고치기·지우기 (2026-12-15) */
+export type Todo = { id: string; roomId: string; authorId: string; text: string; date: IsoDate; endDate?: IsoDate; shared?: boolean; done: boolean; doneAt?: number; createdAt: number };
+export type TodoMore = { endDate?: IsoDate | null; shared?: boolean };
 
 /** 한 주(월~일)의 기록과 딸린 것 */
 export type DiaryWeek = {
@@ -252,7 +254,7 @@ export interface BackendV7 {
   onChange(cb: () => void): () => void;
 
   listTodos(): Promise<Todo[]>;
-  addTodo(text: string, date: IsoDate): Promise<Todo>;
-  updateTodo(id: string, patch: { text?: string; date?: IsoDate; done?: boolean }): Promise<void>;
+  addTodo(text: string, date: IsoDate, more?: TodoMore): Promise<Todo>;
+  updateTodo(id: string, patch: { text?: string; date?: IsoDate; done?: boolean } & TodoMore): Promise<void>;
   deleteTodo(id: string): Promise<void>;
 }

@@ -35,8 +35,11 @@ import {
   monthCells,
   monthOf,
   monthTitleEn,
+  nightsText,
+  todoBands,
   todoDateText,
   todoDays,
+  todoEnd,
   todoGroups,
   type YearMonth,
 } from "../../lib/calendar";
@@ -44,7 +47,7 @@ import { addDays, todayIso, toIso, type IsoDate } from "../../lib/dates";
 import { getCalendarStart, weekHeads } from "../../lib/calendarStart";
 import { clip, countChars, isValidText } from "../../lib/text";
 import { useSwipe } from "../../lib/useSwipe";
-import { backend, type Entry, type Todo } from "../../services";
+import { backend, type Entry, type Todo, type TodoMore } from "../../services";
 import type { Who } from "./DiaryScreen";
 
 /** 보던 달은 이 화면의 기록(history.state)에 둔다: 뒤로 가기로 돌아오면 그 달, 다른 탭에서 하단 메뉴로 새로 들어오면 이번 달 */
@@ -218,6 +221,15 @@ export function CalendarScreen({
   useSwipe(mainRef, { onLeft: () => nav({ name: "news" }), from: (t) => !gridRef.current?.contains(t) });
 
   const cells = monthCells(ym, getCalendarStart());
+  // 연속 일정 띠 (2026-12-15 대표 결정): 줄마다 조각. 띠가 지나는 칸은 점을 띠 위로 올린다
+  const bands = useMemo(() => todoBands(todos ?? [], cells), [todos, cells.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bandLanes = new Map<IsoDate, number>();
+  for (const b of bands)
+    for (let c = b.from; c <= b.to; c++) {
+      const iso = cells[b.row * 7 + c]!;
+      bandLanes.set(iso, Math.max(bandLanes.get(iso) ?? 0, b.lane + 1));
+    }
+  const canEdit = (t: Todo) => t.authorId === who.me || !!t.shared;
   const isThisMonth = ym === thisYm;
   const [y, m] = ym.split("-").map(Number);
 
@@ -304,7 +316,7 @@ export function CalendarScreen({
             ))}
           </div>
           {Array.from({ length: cells.length / 7 }, (_, r) => (
-            <div key={r} className="grid grid-cols-7 gap-1">
+            <div key={r} className="relative grid grid-cols-7 gap-1">
               {cells.slice(r * 7, r * 7 + 7).map((iso, i) => {
                 if (!iso) return <span key={i} aria-hidden="true" />;
                 if (loading)
@@ -316,12 +328,13 @@ export function CalendarScreen({
                 const future = iso > today;
                 const isToday = iso === today;
                 const dot = dots.has(iso);
+                const lanes = bandLanes.get(iso) ?? 0;
                 return (
                   <button
                     key={i}
                     type="button"
                     aria-disabled={future || undefined}
-                    aria-label={dayCellName(iso, n, dot, today)}
+                    aria-label={dayCellName(iso, n, dot || lanes > 0, today)}
                     aria-current={isToday ? "date" : undefined}
                     onClick={() =>
                       !future && nav({ name: "diaryDay", date: iso })
@@ -347,7 +360,7 @@ export function CalendarScreen({
                     </span>
                     {/* 기록이 있거나 할 일이 있으면 같은 점 하나 (2026-12-14 사용자 요청: 투두 표시로 통일, 개수 표시 뺌) */}
                     {(dot || n > 0) && (
-                      <span aria-hidden="true" className="absolute inset-x-0 bottom-1 flex justify-center">
+                      <span aria-hidden="true" className="absolute inset-x-0 bottom-1 flex justify-center" style={lanes ? { bottom: 4 + lanes * 5 } : undefined}>
                         {/* 사진 위 점은 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장 실제 사진 확인) */}
                         <span className={`h-1 w-1 rounded-full ${n ? "bg-card ring-[1.5px] ring-ink/75" : "bg-ink"}`} />
                       </span>
@@ -355,6 +368,22 @@ export function CalendarScreen({
                   </button>
                 );
               })}
+              {!loading &&
+                bands
+                  .filter((b) => b.row === r)
+                  .map((b) => (
+                    /* 띠: 칸 아래쪽에 가는 줄. 이어지는 쪽은 모서리를 둥글리지 않는다. 사진 위에서도 보이게 흰 테두리 */
+                    <span
+                      key={`${b.id}-${r}`}
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute h-[3px] bg-ink ring-1 ring-card ${b.openLeft ? "" : "rounded-l-full"} ${b.openRight ? "" : "rounded-r-full"}`}
+                      style={{
+                        bottom: 3 + b.lane * 5,
+                        left: `calc((100% - 24px) / 7 * ${b.from} + ${b.from * 4}px + ${b.openLeft ? 0 : 3}px)`,
+                        width: `calc((100% - 24px) / 7 * ${b.to - b.from + 1} + ${(b.to - b.from) * 4}px - ${(b.openLeft ? 0 : 3) + (b.openRight ? 0 : 3)}px)`,
+                      }}
+                    />
+                  ))}
             </div>
           ))}
         </div>
@@ -387,6 +416,7 @@ export function CalendarScreen({
               ym={ym}
               today={today}
               mine
+              canEdit={canEdit}
               onToggle={(t) => void toggle(t)}
               onEdit={(t) => setUi({ kind: "edit", id: t.id })}
             />
@@ -396,6 +426,9 @@ export function CalendarScreen({
               list={groups.partner}
               ym={ym}
               today={today}
+              canEdit={canEdit}
+              onToggle={(t) => void toggle(t)}
+              onEdit={(t) => setUi({ kind: "edit", id: t.id })}
             />
           </section>
         )}
@@ -421,8 +454,9 @@ export function CalendarScreen({
         <TodoSheet
           today={today}
           onClose={close}
-          onSave={async (text, date) => {
-            await backend.addTodo(text, date);
+          canShare
+          onSave={async (text, date, more) => {
+            await backend.addTodo(text, date, more);
             close();
             say("할 일을 적었어요");
             await reload();
@@ -434,9 +468,10 @@ export function CalendarScreen({
           edit={editing}
           today={today}
           onClose={close}
+          canShare={editing.authorId === who.me}
           onDelete={() => setUi({ kind: "delete", id: editing.id })}
-          onSave={async (text, date) => {
-            await backend.updateTodo(editing.id, { text, date });
+          onSave={async (text, date, more) => {
+            await backend.updateTodo(editing.id, { text, date, ...more });
             close();
             say("고쳤어요");
             await reload();
@@ -464,6 +499,7 @@ function TodoGroup({
   ym,
   today,
   mine = false,
+  canEdit,
   onToggle,
   onEdit,
 }: {
@@ -473,6 +509,8 @@ function TodoGroup({
   ym: YearMonth;
   today: IsoDate;
   mine?: boolean;
+  /** 적은 사람, 또는 공통이면 둘 다 (2026-12-15) */
+  canEdit: (t: Todo) => boolean;
   onToggle?: (t: Todo) => void;
   onEdit?: (t: Todo) => void;
 }) {
@@ -483,10 +521,11 @@ function TodoGroup({
       <ul className="m-0 mt-1 list-none p-0">
         {list.map((t, i) => {
           const date = todoDateText(t, ym, today);
+          const can = canEdit(t);
           const box = (
             <span
               aria-hidden="true"
-              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] ${t.done ? "border-ink bg-ink text-paper" : mine ? "border-ink" : "border-ink-soft"}`}
+              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] ${t.done ? "border-ink bg-ink text-paper" : mine || can ? "border-ink" : "border-ink-soft"}`}
             >
               {t.done && <Icon name="check" size={12} />}
             </span>
@@ -494,6 +533,12 @@ function TodoGroup({
           const body = (
             <>
               <span className="min-w-0 flex-1 break-words">{t.text}</span>
+              {/* 공통: 날짜 왼쪽에 (2026-12-15 대표 결정) */}
+              {t.shared && (
+                <span className="shrink-0 rounded-full border border-ink-soft/80 px-1.5 text-tiny font-semibold text-ink-soft no-underline">
+                  공통
+                </span>
+              )}
               <span
                 className={`shrink-0 text-small tnum ${date.late || t.done ? "text-ink-soft" : "font-semibold"}`}
               >
@@ -507,7 +552,7 @@ function TodoGroup({
               key={t.id}
               className={`flex min-h-11 items-center gap-1 ${i === 0 ? "" : "border-t border-dashed border-line-soft"}`}
             >
-              {mine ? (
+              {can ? (
                 <button
                   type="button"
                   role="checkbox"
@@ -519,16 +564,16 @@ function TodoGroup({
                   {box}
                 </button>
               ) : (
-                /* 상대 할 일은 보기만: 체크칸도 버튼이 아니다 */
+                /* 상대 할 일(공통 아님)은 보기만: 체크칸도 버튼이 아니다 */
                 <span className="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center">
                   {box}
                   <span className="sr-only">{t.done ? "끝냄" : "아직"}</span>
                 </span>
               )}
-              {mine ? (
+              {can ? (
                 <button
                   type="button"
-                  aria-label={`${t.text}, ${date.text}, 고치기`}
+                  aria-label={`${t.text}${t.shared ? ", 공통" : ""}, ${date.text}, 고치기`}
                   onClick={() => onEdit?.(t)}
                   className={`cursor-pointer ${line}`}
                 >
@@ -549,20 +594,30 @@ function TodoGroup({
 function TodoSheet({
   edit,
   today,
+  canShare,
   onClose,
   onSave,
   onDelete,
 }: {
   edit?: Todo;
   today: IsoDate;
+  /** 공통 켜고 끄기: 새 할 일과 내가 적은 할 일만 */
+  canShare: boolean;
   onClose: () => void;
-  onSave: (text: string, date: IsoDate) => Promise<void>;
+  onSave: (text: string, date: IsoDate, more: TodoMore) => Promise<void>;
   onDelete?: () => void;
 }) {
   const tomorrow = addDays(today, 1);
   const [text, setText] = useState(edit?.text ?? "");
-  const [date, setDate] = useState<IsoDate>(edit?.date ?? today);
-  const [picking, setPicking] = useState(false);
+  const [date, setDateRaw] = useState<IsoDate>(edit?.date ?? today);
+  // 끝나는 날 (연속 일정, 2026-12-15). 시작 날을 그 뒤로 옮기면 빠진다
+  const [end, setEnd] = useState<IsoDate | null>(edit && todoEnd(edit) !== edit.date ? todoEnd(edit) : null);
+  const setDate = (d: IsoDate) => {
+    setDateRaw(d);
+    setEnd((e) => (e && e > d ? e : null));
+  };
+  const [shared, setShared] = useState(!!edit?.shared);
+  const [picking, setPicking] = useState<false | "start" | "end">(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   const pick =
@@ -595,7 +650,7 @@ function TodoSheet({
     if (!ok || busy) return;
     setBusy(true);
     try {
-      await onSave(text.trim(), date);
+      await onSave(text.trim(), date, { endDate: end, ...(canShare ? { shared } : {}) });
     } catch {
       setErr(true);
       setBusy(false);
@@ -653,11 +708,11 @@ function TodoSheet({
         {/* 달력 칩은 고르는 것이 아니라 작은 달력을 펴고 접는 버튼 (고른 날짜는 칩 글자로) */}
         <button
           type="button"
-          aria-expanded={picking}
+          aria-expanded={picking === "start"}
           aria-label={
             pick === "other" ? `${md(date)}, 날짜 고르기` : "날짜 고르기"
           }
-          onClick={() => setPicking((v) => !v)}
+          onClick={() => setPicking((v) => (v === "start" ? false : "start"))}
           className="flex h-11 cursor-pointer items-center"
         >
           <span
@@ -668,12 +723,67 @@ function TodoSheet({
         </button>
       </div>
       {/* 날짜 고르기: 시안에 없어서 같은 판 안에 이 달력과 같은 모양의 작은 달력을 날짜 버튼 아래에 편다. 오늘부터 다음 달까지 (2026-12-14 사용자 확인) */}
-      {picking && (
+      {picking === "start" && (
         <MiniMonth
           today={today}
+          min={today}
           value={date}
           onPick={(d) => {
             setDate(d);
+            setPicking(false);
+          }}
+        />
+      )}
+      {/* 끝나는 날 · 공통 (2026-12-15 대표 결정) */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-expanded={picking === "end"}
+          aria-label={end ? `끝나는 날 ${md(end)}, ${nightsText(date, end)}, 바꾸기` : "끝나는 날 고르기"}
+          onClick={() => setPicking((v) => (v === "end" ? false : "end"))}
+          className="flex h-11 cursor-pointer items-center"
+        >
+          <span
+            className={`flex h-9 items-center gap-1 rounded-full px-4 text-label font-semibold ${end ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
+          >
+            {end ? `~ ${md(end)} · ${nightsText(date, end)}` : "끝나는 날"}
+          </span>
+        </button>
+        {end && (
+          <button
+            type="button"
+            aria-label="끝나는 날 빼기"
+            onClick={() => {
+              setEnd(null);
+              setPicking(false);
+            }}
+            className="-ml-2 flex h-11 w-9 cursor-pointer items-center justify-center"
+          >
+            <Icon name="close" size={16} />
+          </button>
+        )}
+        {canShare && (
+          <button
+            type="button"
+            aria-pressed={shared}
+            onClick={() => setShared((v) => !v)}
+            className="flex h-11 cursor-pointer items-center"
+          >
+            <span
+              className={`flex h-9 items-center rounded-full px-4 text-label font-semibold ${shared ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
+            >
+              공통
+            </span>
+          </button>
+        )}
+      </div>
+      {picking === "end" && (
+        <MiniMonth
+          today={today}
+          min={addDays(date, 1)}
+          value={end ?? addDays(date, 1)}
+          onPick={(d) => {
+            setEnd(d);
             setPicking(false);
           }}
         />
@@ -699,16 +809,19 @@ function TodoSheet({
 
 function MiniMonth({
   today,
+  min,
   value,
   onPick,
 }: {
   today: IsoDate;
+  /** 고를 수 있는 첫날 (시작 날은 오늘, 끝나는 날은 시작 다음 날) */
+  min: IsoDate;
   value: IsoDate;
   onPick: (d: IsoDate) => void;
 }) {
-  const thisYm = monthOf(today);
+  const thisYm = monthOf(min);
   const [ym, setYm] = useState<YearMonth>(
-    value >= today && monthOf(value) <= addMonths(thisYm, 1)
+    value >= min && monthOf(value) <= addMonths(thisYm, 1)
       ? monthOf(value)
       : thisYm,
   );
@@ -755,7 +868,7 @@ function MiniMonth({
       <div role="group" aria-label="날짜 고르기" className="grid grid-cols-7">
         {cells.map((iso, i) => {
           if (!iso) return <span key={i} aria-hidden="true" />;
-          const past = iso < today;
+          const past = iso < min;
           const on = iso === value;
           return (
             <button

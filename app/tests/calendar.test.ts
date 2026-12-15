@@ -113,3 +113,48 @@ test('다음 달로 넘어가면 지난 못 한 일이 n일 지남으로 맨 위
   assert.deepEqual(g.mine.map((t) => t.id), ['oldLate', 'late', 'today', 'soon']);
   assert.equal(todoDateText(g.mine[0], '2027-01', jan).text, '46일 지남');
 });
+
+/* ───────── 연속 일정 (2026-12-15) ───────── */
+import { isValidEnd, nightsText, todoBands, todoEnd } from '../src/lib/calendar.ts';
+
+test('끝나는 날과 n박 n+1일', () => {
+  assert.equal(todoEnd({ date: '2026-12-20' }), '2026-12-20');
+  assert.equal(todoEnd({ date: '2026-12-20', endDate: '2026-12-22' }), '2026-12-22');
+  assert.equal(nightsText('2026-12-20', '2026-12-21'), '1박 2일');
+  assert.equal(nightsText('2026-12-20', '2026-12-22'), '2박 3일');
+  assert.equal(isValidEnd('2026-12-20', '2026-12-20'), false);
+  assert.equal(isValidEnd('2026-12-20', '2026-12-21'), true);
+  assert.equal(isValidEnd('2026-12-20', null), true);
+});
+
+test('연속 일정 날짜 글자: 범위 · 지남은 끝나는 날 기준', () => {
+  const today = '2026-12-14';
+  assert.deepEqual(todoDateText({ date: '2026-12-20', endDate: '2026-12-21', done: false }, '2026-12', today), { text: '12/20~12/21 · 1박 2일', late: false });
+  assert.deepEqual(todoDateText({ date: '2026-12-12', endDate: '2026-12-15', done: false }, '2026-12', today), { text: '12/12~12/15 · 3박 4일', late: false });
+  assert.deepEqual(todoDateText({ date: '2026-12-10', endDate: '2026-12-12', done: false }, '2026-12', today), { text: '2일 지남', late: true });
+});
+
+test('달을 넘는 연속 일정은 두 달 모두에 보인다, 점 대신 띠', () => {
+  const t = { id: 'trip', authorId: 'a', date: '2026-12-30', endDate: '2027-01-02', done: false, createdAt: 1 };
+  assert.equal(todosInView([t], '2026-12', '2026-12-14').length, 1);
+  assert.equal(todosInView([t], '2027-01', '2026-12-14').length, 1);
+  assert.equal(todoDays([t], '2026-12').size, 0);
+});
+
+test('띠: 주마다 조각, 이어짐 표시, 겹치면 다음 줄', () => {
+  const cells = monthCells('2026-12'); // 12/1은 화요일 → 첫 줄 [null, 1, 2, … 6]
+  const bands = todoBands(
+    [
+      { id: 'a', date: '2026-12-05', endDate: '2026-12-08', done: false },
+      { id: 'b', date: '2026-12-06', endDate: '2026-12-07', done: false },
+      { id: 'c', date: '2026-12-06', endDate: '2026-12-07', done: true },
+    ],
+    cells,
+  );
+  assert.deepEqual(bands, [
+    { id: 'a', row: 0, from: 5, to: 6, lane: 0, openLeft: false, openRight: true },
+    { id: 'b', row: 0, from: 6, to: 6, lane: 1, openLeft: false, openRight: true },
+    { id: 'a', row: 1, from: 0, to: 1, lane: 0, openLeft: true, openRight: false },
+    { id: 'b', row: 1, from: 0, to: 0, lane: 1, openLeft: true, openRight: false },
+  ]);
+});
