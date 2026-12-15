@@ -35,7 +35,6 @@ import {
   monthCells,
   monthOf,
   monthTitleEn,
-  nightsText,
   todoBands,
   todoDateText,
   todoDays,
@@ -739,14 +738,14 @@ function TodoSheet({
         <button
           type="button"
           aria-expanded={picking === "end"}
-          aria-label={end ? `끝나는 날 ${md(end)}, ${nightsText(date, end)}, 바꾸기` : "끝나는 날 고르기"}
+          aria-label={end ? `끝나는 날 ${md(end)}, 바꾸기` : "끝나는 날 고르기"}
           onClick={() => setPicking((v) => (v === "end" ? false : "end"))}
           className="flex h-11 cursor-pointer items-center"
         >
           <span
             className={`flex h-9 items-center gap-1 rounded-full px-4 text-label font-semibold ${end ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
           >
-            {end ? `~ ${md(end)} · ${nightsText(date, end)}` : "끝나는 날"}
+            {end ? `~ ${md(end)}` : "끝나는 날"}
           </span>
         </button>
         {end && (

@@ -75,11 +75,6 @@ type T = { authorId: string; date: IsoDate; endDate?: IsoDate; done: boolean; cr
 export const todoEnd = (t: { date: IsoDate; endDate?: IsoDate }): IsoDate => (t.endDate && t.endDate > t.date ? t.endDate : t.date);
 /** 끝나는 날이 맞는지: 없거나 시작 날 뒤 */
 export const isValidEnd = (date: IsoDate, end?: IsoDate | null): boolean => !end || end > date;
-/** '1박 2일' (하루짜리는 '') */
-export function nightsText(date: IsoDate, end: IsoDate): string {
-  const n = daysBetween(date, end);
-  return n > 0 ? `${n}박 ${n + 1}일` : '';
-}
 
 /** 보고 있는 달의 할 일(그 달에 걸친 연속 일정 포함). 이번 달을 볼 때는 지난달 이전의 못 한 일도 남긴다. 끝낸 일은 그 달을 보는 동안 남는다(임시 규칙) */
 export function todosInView<X extends T & { id?: string }>(todos: X[], ym: YearMonth, today: IsoDate, kept?: ReadonlySet<string>): X[] {
@@ -102,14 +97,14 @@ export function todoGroups<X extends T & { id?: string }>(todos: X[], ym: YearMo
 }
 
 /** 날짜 자리: 'n일 지남'(흐리게) · '오늘' · '내일' · 그 달이면 '12일' · 다른 달이면 '11월 30일' (시안 dateText)
- *  연속 일정: '12/20~12/21 · 1박 2일', 지남은 끝나는 날 기준 */
+ *  연속 일정: '12/20~12/21' ('n박 n일'은 넣지 않음, 2026-12-15 대표 결정), 지남은 끝나는 날 기준 */
 export function todoDateText(t: { date: IsoDate; endDate?: IsoDate; done: boolean }, ym: YearMonth, today: IsoDate): { text: string; late: boolean } {
   const end = todoEnd(t);
   if (end !== t.date) {
     const late = daysBetween(today, end);
     if (!t.done && late < 0) return { text: `${-late}일 지남`, late: true };
     const md = (d: IsoDate) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-    return { text: `${md(t.date)}~${md(end)} · ${nightsText(t.date, end)}`, late: false };
+    return { text: `${md(t.date)}~${md(end)}`, late: false };
   }
   const diff = daysBetween(today, t.date);
   if (!t.done && diff < 0) return { text: `${-diff}일 지남`, late: true };

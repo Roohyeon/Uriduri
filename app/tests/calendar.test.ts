@@ -115,13 +115,11 @@ test('다음 달로 넘어가면 지난 못 한 일이 n일 지남으로 맨 위
 });
 
 /* ───────── 연속 일정 (2026-12-15) ───────── */
-import { isValidEnd, nightsText, todoBands, todoEnd } from '../src/lib/calendar.ts';
+import { isValidEnd, todoBands, todoEnd } from '../src/lib/calendar.ts';
 
-test('끝나는 날과 n박 n+1일', () => {
+test('끝나는 날', () => {
   assert.equal(todoEnd({ date: '2026-12-20' }), '2026-12-20');
   assert.equal(todoEnd({ date: '2026-12-20', endDate: '2026-12-22' }), '2026-12-22');
-  assert.equal(nightsText('2026-12-20', '2026-12-21'), '1박 2일');
-  assert.equal(nightsText('2026-12-20', '2026-12-22'), '2박 3일');
   assert.equal(isValidEnd('2026-12-20', '2026-12-20'), false);
   assert.equal(isValidEnd('2026-12-20', '2026-12-21'), true);
   assert.equal(isValidEnd('2026-12-20', null), true);
@@ -129,8 +127,8 @@ test('끝나는 날과 n박 n+1일', () => {
 
 test('연속 일정 날짜 글자: 범위 · 지남은 끝나는 날 기준', () => {
   const today = '2026-12-14';
-  assert.deepEqual(todoDateText({ date: '2026-12-20', endDate: '2026-12-21', done: false }, '2026-12', today), { text: '12/20~12/21 · 1박 2일', late: false });
-  assert.deepEqual(todoDateText({ date: '2026-12-12', endDate: '2026-12-15', done: false }, '2026-12', today), { text: '12/12~12/15 · 3박 4일', late: false });
+  assert.deepEqual(todoDateText({ date: '2026-12-20', endDate: '2026-12-21', done: false }, '2026-12', today), { text: '12/20~12/21', late: false });
+  assert.deepEqual(todoDateText({ date: '2026-12-12', endDate: '2026-12-15', done: false }, '2026-12', today), { text: '12/12~12/15', late: false });
   assert.deepEqual(todoDateText({ date: '2026-12-10', endDate: '2026-12-12', done: false }, '2026-12', today), { text: '2일 지남', late: true });
 });
 
