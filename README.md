@@ -45,11 +45,12 @@ npm run build    # 빌드
 ```
 
 **키 넣기:** `app/public/config.example.js`를 `config.js`로 복사하고 **공개용 키만** 넣어요.
-배포(Vercel)에서는 환경 변수 `URIDURI_SUPABASE_URL`, `URIDURI_SUPABASE_ANON_KEY`로 빌드할 때 자동으로 만들어요.
+배포(Vercel)에서는 환경 변수 `URIDURI_SUPABASE_URL`, `URIDURI_SUPABASE_ANON_KEY`, `URIDURI_VAPID_PUBLIC_KEY`(알림용 공개 키)로 빌드할 때 자동으로 만들어요.
 
 - `config.js`는 git에 올리지 않아요.
 - 비밀 키(service_role)는 코드·git 어디에도 두지 않아요.
 - 카카오·구글 로그인 키는 Supabase 관리 화면에만 넣어요.
+- 알림용 비밀 키(`VAPID_PRIVATE_KEY`)는 Supabase > Edge Functions > Secrets에만 넣어요. 알림을 보내는 함수는 `app/supabase/functions/notify`.
 
 ## 기술
 
