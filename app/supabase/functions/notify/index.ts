@@ -21,6 +21,7 @@ const TEXT = {
   front_ask: '1면으로 하자고 해요',
   front_ok: '1면을 받아 줬어요',
   todo: '할 일을 적었어요',
+  test: '', // 알림을 켜면 그 휴대폰으로 한 번 (내게만)
 } as const;
 type Kind = keyof typeof TEXT;
 
@@ -46,11 +47,11 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: 'invalid' }, 400);
   }
-  if (!(kind in TEXT) || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'invalid' }, 400);
+  if (!(kind in TEXT) || (kind !== 'test' && !/^[0-9a-f-]{36}$/i.test(id))) return json({ error: 'invalid' }, 400);
 
   const { data: mem } = await admin.from('room_members').select('room_id').eq('user_id', me).maybeSingle();
-  if (!mem) return json({ sent: 0 });
-  const room = mem.room_id as string;
+  if (!mem && kind !== 'test') return json({ sent: 0 });
+  const room = (mem?.room_id ?? '') as string;
 
   const others = async (): Promise<string[]> =>
     ((await admin.from('room_members').select('user_id').eq('room_id', room).neq('user_id', me)).data ?? []).map((r) => r.user_id as string);
@@ -62,7 +63,9 @@ Deno.serve(async (req) => {
   // 정말 이 사람이 한 일인지 확인하고 받을 사람과 열 화면을 정한다
   let to: string[] = [];
   let path = '/';
-  if (kind === 'entry') {
+  if (kind === 'test') {
+    [to, path] = [[me], '/settings'];
+  } else if (kind === 'entry') {
     const e = await entry(id);
     if (e && e.author_id === me) [to, path] = [await others(), `/diary/${e.date}`];
   } else if (kind === 'heart') {
@@ -93,7 +96,8 @@ Deno.serve(async (req) => {
   }
 
   const nick = ((await admin.from('profiles').select('nickname').eq('id', me).maybeSingle()).data?.nickname as string | undefined) ?? '상대';
-  const payload = JSON.stringify({ title: '우리두리', body: `${nick} 님이 ${TEXT[kind]}`, url: path, tag: `${kind}-${id}` });
+  const body = kind === 'test' ? '알림이 켜졌어요' : `${nick} 님이 ${TEXT[kind]}`;
+  const payload = JSON.stringify({ title: '우리두리', body, url: path, tag: `${kind}-${id}` });
 
   const subs = (await admin.from('push_subscriptions').select('endpoint, p256dh, auth_key').in('user_id', to)).data ?? [];
   webpush.setVapidDetails(SITE, pub, priv);

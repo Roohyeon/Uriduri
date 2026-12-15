@@ -3,7 +3,7 @@
 // 보내기: 기록·하트·답글·1면·할 일을 저장한 뒤 서버 함수 notify를 부른다. 누구에게 무엇을 보낼지는 서버가 정한다.
 import { sb, usingSupabase, vapidPublicKey } from './sbClient';
 
-export type PushKind = 'entry' | 'heart' | 'reply' | 'front_ask' | 'front_ok' | 'todo';
+export type PushKind = 'entry' | 'heart' | 'reply' | 'front_ask' | 'front_ok' | 'todo' | 'test';
 
 /** ok: 켤 수 있음 · needInstall: 아이폰인데 홈 화면 앱으로 열지 않음 · no: 이 브라우저는 안 됨(또는 서버 준비 전) */
 export type PushSupport = 'ok' | 'needInstall' | 'no';
@@ -49,6 +49,7 @@ export async function enablePush(): Promise<'on' | 'denied'> {
   const j = sub.toJSON();
   const { error } = await sb().rpc('save_push', { endpoint: sub.endpoint, p256dh: j.keys?.p256dh ?? '', auth_key: j.keys?.auth ?? '' });
   if (error) throw error;
+  notifyPartner('test', ''); // 켜면 이 휴대폰으로 '알림이 켜졌어요' 한 번 (2026-12-15 대표 결정)
   return 'on';
 }
 
