@@ -16,6 +16,7 @@ import {
   MenuSheet,
   NAV_CLEARANCE,
   NamePill,
+  NewMark,
   Photo,
   PrimaryButton,
   Screen,
@@ -45,6 +46,7 @@ import {
   todoTimeText,
   type YearMonth,
 } from "../../lib/calendar";
+import { useNewMarks } from "../../lib/useNewMarks";
 import { todayIso, toIso, type IsoDate } from "../../lib/dates";
 import { getCalendarStart, weekHeads } from "../../lib/calendarStart";
 import { clip, countChars, isValidText } from "../../lib/text";
@@ -154,6 +156,7 @@ export function CalendarScreen({
     () => todoGroups(todos ?? [], ym, today, who.me, kept),
     [todos, ym, today, who.me, kept],
   );
+  const fresh = useNewMarks(who.me, ym, groups.partner);
 
   /* 칸 사진 */
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -467,6 +470,7 @@ export function CalendarScreen({
               name={who.partner?.nickname ?? "상대"}
               gender={who.partner?.gender}
               list={groups.partner}
+              fresh={fresh}
               ym={ym}
               today={today}
               canEdit={canEdit}
@@ -558,6 +562,7 @@ function TodoGroup({
   ym,
   today,
   mine = false,
+  fresh,
   canEdit,
   onToggle,
   onEdit,
@@ -568,6 +573,8 @@ function TodoGroup({
   ym: YearMonth;
   today: IsoDate;
   mine?: boolean;
+  /** NEW를 붙일 것 (상대가 새로 적은 것) */
+  fresh?: ReadonlySet<string>;
   /** 적은 사람, 또는 공통이면 둘 다 (2026-12-15) */
   canEdit: (t: Todo) => boolean;
   onToggle?: (t: Todo) => void;
@@ -592,7 +599,10 @@ function TodoGroup({
           );
           const body = (
             <>
-              <span className="min-w-0 flex-1 break-words">{t.text}</span>
+              <span className="min-w-0 flex-1 break-words">
+                {t.text}
+                {fresh?.has(t.id) && <NewMark className="ml-1 -translate-y-1.5 align-middle" />}
+              </span>
               {/* 공통: 날짜 왼쪽에 (2026-12-15 대표 결정) */}
               {t.shared && (
                 <span className="shrink-0 rounded-full border border-together px-1.5 text-tiny font-semibold text-together no-underline">
@@ -639,7 +649,7 @@ function TodoGroup({
               {can ? (
                 <button
                   type="button"
-                  aria-label={`${t.text}${t.shared ? ", 공통" : ""}${t.hidden ? ", 상대에게 숨김" : ""}, ${date.text}${time ? ` ${time}` : ""}, 메뉴`}
+                  aria-label={`${fresh?.has(t.id) ? "새로 적음, " : ""}${t.text}${t.shared ? ", 공통" : ""}${t.hidden ? ", 상대에게 숨김" : ""}, ${date.text}${time ? ` ${time}` : ""}, 메뉴`}
                   onClick={() => onEdit?.(t)}
                   className={`cursor-pointer ${line}`}
                 >

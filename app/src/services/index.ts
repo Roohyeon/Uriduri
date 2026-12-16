@@ -4,6 +4,7 @@ import { createLocalBackend, localPerson } from './local';
 import { usingSupabase } from './sbClient';
 import { createSupabaseBackend, LOGIN_RETURN_KEY } from './supabase';
 import type { Backend, Profile, Provider, RoomInfo, User } from './types';
+import { startMarks } from '../lib/useNewMarks';
 import { peekView, putView, setViewOwner } from './viewCache';
 
 export const backend: Backend = usingSupabase() ? createSupabaseBackend() : createLocalBackend();
@@ -33,6 +34,7 @@ export const lastSession = {
   set: (s: Seen) => {
     const full = !!(s.user && s.profile?.gender && s.room);
     setViewOwner(full ? `${s.user!.id}/${s.room!.id}` : null);
+    if (full) startMarks(s.user!.id);
     if (full) putView('session', viewer(), s, true);
   },
 };

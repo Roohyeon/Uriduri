@@ -8,10 +8,11 @@ import { todayIso, type IsoDate } from '../../lib/dates';
 import { clampDay, datelineEn, dayCellLabel, fmtTime, isValidReply, isValidTitle, mondayOf, weekDays, DIARY_LIMITS, WEEK_EN } from '../../lib/diary';
 import { addDays } from '../../lib/dates';
 import { countChars } from '../../lib/text';
+import { useNewMarks } from '../../lib/useNewMarks';
 import { useSwipe } from '../../lib/useSwipe';
 import { PhotoInput, type PhotoInputHandle } from '../../components/v7/PhotoInput';
 import { useNav } from '../../components/v7/nav';
-import { BottomNav, Busy, Dateline, Dialog, Icon, MainHeader, MenuSheet, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
+import { BottomNav, Busy, Dateline, Dialog, Icon, MainHeader, MenuSheet, NAV_CLEARANCE, NewMark, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
 import { flash } from './diaryFlash';
 
 export type Who = { me: string; meName: string; meGender?: Gender; partner?: Member };
@@ -77,6 +78,7 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const dayWeek = weeks[mondayOf(picked)];
   const loading = !dayWeek;
   const dayEntries = useMemo(() => (dayWeek?.entries ?? []).filter((e) => e.date === picked), [dayWeek, picked]);
+  const newOnes = useNewMarks(who.me, picked, dayEntries);
   const entryById = (id: string): Entry | undefined => Object.values(weeks).flatMap((w) => w.entries).find((e) => e.id === id);
 
   /* 사진 주소 */
@@ -240,6 +242,7 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
       <PartnerCard
         key={e.id}
         {...common}
+        isNew={newOnes.has(e.id)}
         replies={repliesOf(e.id).length}
         requested={!!prop && prop.proposedBy === who.me}
         onReply={() => openReply(e.id)}
@@ -556,11 +559,12 @@ function PartnerCard({
   ask,
   lifted,
   onOpen,
+  isNew,
   replies,
   requested,
   onReply,
   onFront,
-}: CardProps & { replies: number; requested: boolean; onReply: () => void; onFront: () => void }) {
+}: CardProps & { isNew: boolean; replies: number; requested: boolean; onReply: () => void; onFront: () => void }) {
   return (
     <article data-entry={entry.id} className="mr-[25%] flex flex-col" aria-label={`${name}의 기록`}>
       {front && <FrontLabel />}
@@ -569,7 +573,10 @@ function PartnerCard({
         <span className="text-tiny font-semibold text-ink-soft">{fmtTime(entry.createdAt)}</span>
       </div>
       {ask && <AskBand {...ask} />}
-      <OpenCard entry={entry} photo={photo} onOpen={onOpen} className={`bg-card ${lifted ? 'shadow-lift' : 'shadow-card'}`} />
+      <div className="relative">
+        <OpenCard entry={entry} photo={photo} onOpen={onOpen} className={`bg-card ${lifted ? 'shadow-lift' : 'shadow-card'}`} />
+        {isNew && <NewMark className="absolute -top-1.5 -right-1.5 z-[1]" />}
+      </div>
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`답글 ${replies}`} onClick={onReply} className="flex h-11 min-w-11 cursor-pointer items-center gap-1 pr-2 text-small tnum">
           <Icon name="reply" />

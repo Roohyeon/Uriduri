@@ -220,6 +220,15 @@ export function NamePill({ who, name }: { who?: 'female' | 'male'; name: string 
   );
 }
 
+/** 상대가 새로 적은 것의 모서리 (2026-12-16 대표 요청) */
+export function NewMark({ className = '' }: { className?: string }) {
+  return (
+    <span lang="en" className={`pointer-events-none inline-flex h-[15px] items-center rounded-full bg-ink px-1.5 text-[9px] leading-none font-bold text-paper ${className}`}>
+      NEW
+    </span>
+  );
+}
+
 /* ---------- 떠 있는 판과 창 ---------- */
 /* 판·창이 열리면 뒤 화면은 누르거나 키보드로 갈 수 없게(inert) 하고, 초점을 판·창으로 옮긴다. 닫히면 연 버튼으로 돌려준다. */
 function useModal() {
