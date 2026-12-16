@@ -527,7 +527,7 @@ export function CalendarScreen({
           today={today}
           gender={editing.authorId === who.me ? who.meGender : who.partner?.gender}
           onClose={close}
-          onBack={() => setUi({ kind: "menu", id: editing.id })}
+          onBack={close}
           canShare={editing.authorId === who.me}
           onSave={async (text, date, more) => {
             await backend.updateTodo(editing.id, { text, date, ...more });
@@ -677,7 +677,7 @@ function TodoSheet({
   /** 공통·숨기기 켜고 끄기: 새 할 일과 내가 적은 할 일만 */
   canShare: boolean;
   onClose: () => void;
-  /** 수정일 때만: 저장 옆 [이전] → 수정·숨기기·삭제 메뉴로 (2026-12-16 대표 요청) */
+  /** 수정일 때만: 저장 옆 [이전] → 저장하지 않고 캘린더로 (2026-12-16 대표 요청) */
   onBack?: () => void;
   onSave: (text: string, date: IsoDate, more: TodoMore) => Promise<void>;
 }) {
