@@ -496,6 +496,7 @@ export function CalendarScreen({
       {ui.kind === "add" && (
         <TodoSheet
           today={today}
+          gender={who.meGender}
           onClose={close}
           canShare
           onSave={async (text, date, more) => {
@@ -524,6 +525,7 @@ export function CalendarScreen({
         <TodoSheet
           edit={editing}
           today={today}
+          gender={editing.authorId === who.me ? who.meGender : who.partner?.gender}
           onClose={close}
           onBack={() => setUi({ kind: "menu", id: editing.id })}
           canShare={editing.authorId === who.me}
@@ -662,6 +664,7 @@ const dayText = (iso: IsoDate) =>
 function TodoSheet({
   edit,
   today,
+  gender,
   canShare,
   onClose,
   onBack,
@@ -669,6 +672,8 @@ function TodoSheet({
 }: {
   edit?: Todo;
   today: IsoDate;
+  /** 적은 사람: 작은 달력의 기간 색을 닉네임 알약과 같게 */
+  gender?: "female" | "male";
   /** 공통·숨기기 켜고 끄기: 새 할 일과 내가 적은 할 일만 */
   canShare: boolean;
   onClose: () => void;
@@ -724,13 +729,15 @@ function TodoSheet({
     }
   };
 
-  /* 시안 1 (2026-12-16 대표 선택): 연한 칸 안에 한 줄씩, 오른쪽에 값이나 스위치 */
+  /* 점선 네모 두 개 + 글자 앞 아이콘 (2026-12-16 대표 선택) */
+  const BOX = "mt-4 rounded-[3px] border border-dashed border-ink-soft px-3.5 py-0.5";
   const row = (which: "start" | "end") => {
     const name = which === "start" ? "시작" : "종료";
     const day = which === "start" ? start : end;
     const on = picking === which;
     return (
-      <div className="flex min-h-[50px] items-center border-t border-line-soft">
+      <div className="flex min-h-[50px] items-center">
+        <span className="w-[31px] shrink-0">{which === "start" && <Icon name="calendar" size={21} />}</span>
         <span className="flex-1 text-body font-semibold">{name}</span>
         <button
           type="button"
@@ -757,26 +764,38 @@ function TodoSheet({
                 if (start === end && v < from) setFrom(shiftHour(v, -1));
               }
             }}
-            className="field ml-3 h-11 min-w-0 bg-transparent text-right text-input font-medium tnum"
+            // 컴퓨터에서도 글자를 누르면 시간 고르기가 열리게 (휴대폰은 원래 열린다)
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                /* 지원하지 않으면 직접 적는다 */
+              }
+            }}
+            className="field -mr-[7px] ml-3 h-11 min-w-0 cursor-pointer bg-transparent text-right text-input font-medium tnum [&::-webkit-calendar-picker-indicator]:hidden"
           />
         )}
       </div>
     );
   };
-  const toggle = (label: string, on: boolean, purple: boolean, first: boolean, onClick: () => void) => (
+  /* 공통 · 상대에게 숨기기: 둘 중 하나만. 켜진 것을 다시 누르면 꺼진다 (둘 다 아닐 수도 있어서) */
+  const radio = (icon: string, label: string, on: boolean, purple: boolean, onClick: () => void) => (
     <button
       type="button"
-      role="switch"
+      role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`flex min-h-[50px] w-full cursor-pointer items-center text-left text-body font-semibold ${first ? "" : "border-t border-line-soft"}`}
+      className={`flex min-h-[50px] w-full cursor-pointer items-center text-left text-body font-semibold ${purple ? "text-together" : ""}`}
     >
-      <span className={`flex-1 ${purple ? "text-together" : ""}`}>{label}</span>
+      <span className="w-[31px] shrink-0">
+        <Icon name={icon} size={21} />
+      </span>
+      <span className="flex-1">{label}</span>
       <span
         aria-hidden="true"
-        className={`flex h-7 w-[46px] items-center rounded-full p-0.5 transition-colors ${on ? (purple ? "bg-together" : "bg-ink") : "bg-rule"}`}
+        className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] ${on ? (purple ? "border-together" : "border-ink") : "border-ink-soft"}`}
       >
-        <span className={`h-6 w-6 rounded-full bg-card transition-transform ${on ? "translate-x-[18px]" : ""}`} />
+        {on && <span className={`h-3 w-3 rounded-full ${purple ? "bg-together" : "bg-ink"}`} />}
       </span>
     </button>
   );
@@ -817,29 +836,47 @@ function TodoSheet({
             {countChars(text)}/{TODO_MAX}
           </span>
         </div>
-        <div className="mt-3.5 rounded-card bg-paper-deep px-3.5">
-          {toggle("종일", allDay, false, true, () => setAllDay((v) => !v))}
+        <div className={BOX}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allDay}
+            onClick={() => setAllDay((v) => !v)}
+            className="flex min-h-[50px] w-full cursor-pointer items-center text-left text-body font-semibold"
+          >
+            <span className="w-[31px] shrink-0">
+              <Icon name="clock" size={21} />
+            </span>
+            <span className="flex-1">종일</span>
+            <span
+              aria-hidden="true"
+              className={`flex h-7 w-[46px] items-center rounded-full p-0.5 transition-colors ${allDay ? "bg-ink" : "bg-rule"}`}
+            >
+              <span className={`h-6 w-6 rounded-full bg-card transition-transform ${allDay ? "translate-x-[18px]" : ""}`} />
+            </span>
+          </button>
           {row("start")}
           {row("end")}
+          {picking && (
+            <MiniMonth
+              key={picking}
+              today={today}
+              min={edit && edit.date < today ? edit.date : today}
+              value={picking === "start" ? start : end}
+              from={start}
+              to={end}
+              gender={gender}
+              onPick={pickDay}
+            />
+          )}
         </div>
-        {picking && (
-          <MiniMonth
-            key={picking}
-            today={today}
-            min={edit && edit.date < today ? edit.date : today}
-            value={picking === "start" ? start : end}
-            from={start}
-            to={end}
-            onPick={pickDay}
-          />
-        )}
         {canShare && (
-          <div className="mt-3.5 rounded-card bg-paper-deep px-3.5">
-            {toggle("공통", shared, true, true, () => {
+          <div role="radiogroup" aria-label="공통이나 상대에게 숨기기" className={BOX}>
+            {radio("people", "공통", shared, true, () => {
               setShared((v) => !v);
               setHidden(false);
             })}
-            {toggle("상대에게 숨기기", hidden, false, false, () => {
+            {radio("eyeOff", "상대에게 숨기기", hidden, false, () => {
               setHidden((v) => !v);
               setShared(false);
             })}
@@ -867,6 +904,7 @@ function MiniMonth({
   value,
   from,
   to,
+  gender,
   onPick,
 }: {
   today: IsoDate;
@@ -874,9 +912,10 @@ function MiniMonth({
   min: IsoDate;
   /** 처음에 보여 줄 달의 날 */
   value: IsoDate;
-  /** 고른 기간: 양 끝은 진하게, 사이는 이어서 칠한다 */
+  /** 고른 기간: 적은 사람의 닉네임 알약 색으로 이어서 칠한다 (2026-12-16 대표 선택) */
   from: IsoDate;
   to: IsoDate;
+  gender?: "female" | "male";
   onPick: (d: IsoDate) => void;
 }) {
   const thisYm = monthOf(min);
@@ -888,7 +927,7 @@ function MiniMonth({
   );
   const cells = monthCells(ym, getCalendarStart());
   return (
-    <div className="mt-2 rounded-card bg-paper-deep p-2">
+    <div className="pb-2">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -930,7 +969,6 @@ function MiniMonth({
         {cells.map((iso, i) => {
           if (!iso) return <span key={i} aria-hidden="true" />;
           const past = iso < min;
-          const on = iso === from || iso === to;
           const inside = iso >= from && iso <= to;
           return (
             <button
@@ -940,16 +978,16 @@ function MiniMonth({
               aria-pressed={inside}
               aria-label={dayCellName(iso, 0, [], today)}
               onClick={() => onPick(iso)}
-              className="relative flex h-11 cursor-pointer items-center justify-center disabled:cursor-default"
+              className="relative flex h-10 cursor-pointer items-center justify-center disabled:cursor-default"
             >
-              {inside && from !== to && (
+              {inside && (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-1.5 h-8 bg-ink/10 ${iso === from ? "left-1/2" : "left-0"} ${iso === to ? "right-1/2" : "right-0"}`}
+                  className={`absolute top-1.5 h-7 ${gender === "male" ? "bg-pill-blue" : "bg-pill-pink"} ${iso === from ? "left-1.5 rounded-l-full" : "left-0"} ${iso === to ? "right-1.5 rounded-r-full" : "right-0"}`}
                 />
               )}
               <span
-                className={`relative flex h-8 w-8 items-center justify-center rounded-full text-label tnum ${past ? "opacity-35" : ""} ${on ? "bg-ink font-semibold text-paper" : iso === today ? "font-semibold ring-1 ring-ink" : ""}`}
+                className={`relative text-label tnum ${past ? "opacity-35" : ""} ${inside ? "font-bold" : ""}`}
               >
                 {+iso.slice(8, 10)}
               </span>
