@@ -9,6 +9,7 @@ import { clampDay, datelineEn, dayCellLabel, fmtTime, isValidReply, isValidTitle
 import { addDays } from '../../lib/dates';
 import { countChars } from '../../lib/text';
 import { useSwipe } from '../../lib/useSwipe';
+import { PhotoInput, type PhotoInputHandle } from '../../components/v7/PhotoInput';
 import { useNav } from '../../components/v7/nav';
 import { BottomNav, Busy, Dateline, Dialog, Icon, MainHeader, MenuSheet, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
 import { flash } from './diaryFlash';
@@ -591,7 +592,7 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
   const [next, setNext] = useState<{ photo: PreparedPhoto; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<PhotoInputHandle>(null);
   useEffect(() => () => {
     if (next) URL.revokeObjectURL(next.url);
   }, [next]);
@@ -603,18 +604,12 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
       </div>
       <div className="flex flex-col rounded-card bg-card p-2 shadow-lift">
         {/* 사진을 누르면 다른 사진으로 바꾼다 */}
-        <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.click()} className="block w-full cursor-pointer rounded-photo">
+        <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.open()} className="block w-full cursor-pointer rounded-photo">
           <Photo src={next?.url ?? photo} className="aspect-square w-full rounded-photo" />
         </button>
-        <input
-          ref={file}
-          type="file"
-          accept="image/*,.heic,.heif"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
+        <PhotoInput
+          handle={file}
+          onPick={async (f) => {
             try {
               const p = await preparePhoto(f);
               setNext({ photo: p, url: URL.createObjectURL(p.blob) });

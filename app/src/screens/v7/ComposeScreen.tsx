@@ -6,6 +6,7 @@ import { isHeic, preparePhoto } from '../../services/photos';
 import { todayIso } from '../../lib/dates';
 import { clampDay, DIARY_LIMITS, isValidTitle, mondayOf } from '../../lib/diary';
 import { countChars } from '../../lib/text';
+import { PhotoInput, type PhotoInputHandle } from '../../components/v7/PhotoInput';
 import { useNav } from '../../components/v7/nav';
 import { Dialog, Icon, IconButton, Photo, PrimaryButton, Screen, SoftButton, Status } from '../../components/v7/ui';
 import { flash } from './diaryFlash';
@@ -23,7 +24,7 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
   const [failed, setFailed] = useState(false);
   const [photoErr, setPhotoErr] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<PhotoInputHandle>(null);
   // 주소의 날짜가 틀렸거나 오늘 뒤면 고친 주소로 바꿔 둔다 (Dear Diary와 같게)
   useEffect(() => {
     if (date !== wanted) nav({ name: 'compose', date }, { replace: true });
@@ -78,28 +79,22 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4">
         {photo ? (
           /* 사진이 있으면 사진 전체가 "사진 바꾸기" 버튼 (2026-12-11 사용자 결정) */
-          <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.click()} className="block w-full shrink-0 cursor-pointer rounded-card">
+          <button type="button" aria-label="사진 바꾸기" onClick={() => file.current?.open()} className="block w-full shrink-0 cursor-pointer rounded-card">
             <Photo src={photo.url} className="aspect-square w-full rounded-card" />
           </button>
         ) : (
           <button
             type="button"
-            onClick={() => file.current?.click()}
+            onClick={() => file.current?.open()}
             aria-label="사진 고르기"
             className="flex aspect-square w-full shrink-0 cursor-pointer items-center justify-center rounded-card border border-dashed border-ink-soft text-ink-soft"
           >
             <Icon name="camera" size={28} />
           </button>
         )}
-        <input
-          ref={file}
-          type="file"
-          accept="image/*,.heic,.heif"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
+        <PhotoInput
+          handle={file}
+          onPick={(f) => {
             setPhotoErr(false);
             const job = preparePhoto(f); // 줄이고 다시 그려 위치 정보를 지운다
             const entry = { job, url: URL.createObjectURL(f) };
