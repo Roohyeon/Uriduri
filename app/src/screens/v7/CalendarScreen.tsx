@@ -702,7 +702,6 @@ function TodoSheet({
     if (picking === "end" && d >= start) {
       setEnd(d);
       fixTimes(start, d);
-      setPicking(false);
       return;
     }
     const e = picking === "start" && end > d ? end : d;
@@ -778,24 +777,21 @@ function TodoSheet({
       </div>
     );
   };
-  /* 공통 · 상대에게 숨기기: 둘 중 하나만. 켜진 것을 다시 누르면 꺼진다 (둘 다 아닐 수도 있어서) */
-  const radio = (icon: string, label: string, on: boolean, purple: boolean, onClick: () => void) => (
+  /* 공통 · 상대에게 숨기기: 할 일 목록과 같은 체크칸. 함께 켤 수는 없어서 하나를 켜면 다른 하나는 꺼진다 */
+  const check = (label: string, on: boolean, onClick: () => void) => (
     <button
       type="button"
-      role="radio"
+      role="checkbox"
       aria-checked={on}
       onClick={onClick}
-      className={`flex min-h-[50px] w-full cursor-pointer items-center text-left text-body font-semibold ${purple ? "text-together" : ""}`}
+      className="flex min-h-[50px] w-full cursor-pointer items-center text-left text-body font-semibold"
     >
-      <span className="w-[31px] shrink-0">
-        <Icon name={icon} size={21} />
-      </span>
       <span className="flex-1">{label}</span>
       <span
         aria-hidden="true"
-        className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] ${on ? (purple ? "border-together" : "border-ink") : "border-ink-soft"}`}
+        className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] border-ink ${on ? "bg-ink text-paper" : ""}`}
       >
-        {on && <span className={`h-3 w-3 rounded-full ${purple ? "bg-together" : "bg-ink"}`} />}
+        {on && <Icon name="check" size={12} />}
       </span>
     </button>
   );
@@ -837,6 +833,19 @@ function TodoSheet({
           </span>
         </div>
         <div className={BOX}>
+          {/* 달력은 종일 위에. 종료를 골라도 닫히지 않고, 날짜를 다시 누르면 닫힌다 (2026-12-16 대표 요청) */}
+          {picking && (
+            <MiniMonth
+              key={picking}
+              today={today}
+              min={edit && edit.date < today ? edit.date : today}
+              value={picking === "start" ? start : end}
+              from={start}
+              to={end}
+              gender={gender}
+              onPick={pickDay}
+            />
+          )}
           <button
             type="button"
             role="switch"
@@ -857,26 +866,14 @@ function TodoSheet({
           </button>
           {row("start")}
           {row("end")}
-          {picking && (
-            <MiniMonth
-              key={picking}
-              today={today}
-              min={edit && edit.date < today ? edit.date : today}
-              value={picking === "start" ? start : end}
-              from={start}
-              to={end}
-              gender={gender}
-              onPick={pickDay}
-            />
-          )}
         </div>
         {canShare && (
-          <div role="radiogroup" aria-label="공통이나 상대에게 숨기기" className={BOX}>
-            {radio("people", "공통", shared, true, () => {
+          <div className={BOX}>
+            {check("공통", shared, () => {
               setShared((v) => !v);
               setHidden(false);
             })}
-            {radio("eyeOff", "상대에게 숨기기", hidden, false, () => {
+            {check("상대에게 숨기기", hidden, () => {
               setHidden((v) => !v);
               setShared(false);
             })}
