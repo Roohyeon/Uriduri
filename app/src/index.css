@@ -1703,6 +1703,10 @@ html[data-slide="prev"]::view-transition-new(root) { animation-name: slide-in-fr
   --color-photo-empty: #e6e7e9;
   --color-pill-pink: #f6d3dc;
   --color-pill-blue: #cfe0f3;
+  /* 달력 칸 일정: 흰 글자가 읽히는 진한 분홍·파랑, 공통은 보라 (2026-12-16 대표 요청) */
+  --color-band-pink: #b5486c;
+  --color-band-blue: #3a6ba5;
+  --color-together: #6d3fb0;
   --color-seal: #b8372a;
   --color-seal-ink: #a92e21;
   /* 로그인 버튼 공식 모양 (2026-12-14 사용자 결정): 카카오 노랑 + 85% 검정 글자, 구글 흰 바탕 + 회색 테두리 */
@@ -1782,6 +1786,8 @@ html[data-slide="prev"]::view-transition-new(root) { animation-name: slide-in-fr
   padding-bottom: max(34px, env(safe-area-inset-bottom));
 }
 
+/* 화면 틀: 넘친 것은 자르고, 판 안의 입력칸에 초점이 가도 뒤 화면이 밀리지 않게 (clip은 스크롤되지 않는다, 2026-12-16) */
+.frame-clip { overflow: hidden; overflow: clip; }
 .tnum { font-variant-numeric: tabular-nums; }
 .clamp-2,
 .clamp-4 {

@@ -10,7 +10,7 @@ import { addDays } from '../../lib/dates';
 import { countChars } from '../../lib/text';
 import { useSwipe } from '../../lib/useSwipe';
 import { useNav } from '../../components/v7/nav';
-import { BottomNav, Busy, Dateline, Dialog, Icon, MainHeader, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
+import { BottomNav, Busy, Dateline, Dialog, Icon, MainHeader, MenuSheet, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
 import { flash } from './diaryFlash';
 
 export type Who = { me: string; meName: string; meGender?: Gender; partner?: Member };
@@ -685,22 +685,6 @@ function EditCard({ entry, photo, name, onCancel, onSave }: { entry: Entry; phot
 }
 
 /* ---------- 답글 ---------- */
-function MenuSheet({ label, rows, onClose }: { label: string; rows: { label: string; onClick?: () => void; disabled?: boolean }[]; onClose: () => void }) {
-  return (
-    <Sheet label={label} onClose={onClose} className="pb-safe">
-      <ul className="m-0 list-none px-4 py-0">
-        {rows.map((r, i) => (
-          <li key={r.label} className={i > 0 ? 'border-t border-line-soft' : ''}>
-            <button type="button" disabled={r.disabled} onClick={r.onClick} className="flex h-14 w-full cursor-pointer items-center text-body font-semibold disabled:cursor-default disabled:opacity-35">
-              {r.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Sheet>
-  );
-}
-
 function ReadSheet({
   entry,
   photo,

@@ -2,7 +2,7 @@
 // 사진만 entryPhotos.ts (Supabase Storage 또는 이 브라우저).
 import { answer, dropEntry, isValidReply, isValidTitle, mondayOf, propose, DIARY_LIMITS } from '../lib/diary';
 import { addDays, isIsoDate } from '../lib/dates';
-import { isValidEnd } from '../lib/calendar';
+import { isValidEnd, isValidTimes } from '../lib/calendar';
 import { countChars, isValidText } from '../lib/text';
 import { entryPhotoUrl, peekEntryPhotoUrl, putEntryPhoto, removeEntryPhoto } from './entryPhotos';
 import { BackendError, type BackendV7, type Entry, type Front, type FrontProposal, type Heart, type Reply, type Todo } from './types';
@@ -222,12 +222,13 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       failIf('load');
       const db = load();
       const rid = roomId(db);
-      return Object.values(db.todos).filter((t) => t.roomId === rid);
+      return Object.values(db.todos).filter((t) => t.roomId === rid && (t.authorId === me() || !t.hidden)); // 숨긴 일은 적은 사람만
     },
     async addTodo(text, date, more) {
       if (!isValidText(text, TODO_MAX)) throw new BackendError('invalid', '할 일');
       if (!isIsoDate(date)) throw new BackendError('invalid', '날짜');
       if (more?.endDate && (!isIsoDate(more.endDate) || !isValidEnd(date, more.endDate))) throw new BackendError('invalid', '끝나는 날');
+      if (!isValidTimes(date, more?.endDate, more?.startTime, more?.endTime) || (more?.hidden && more.shared)) throw new BackendError('invalid', '시간');
       const db = load();
       const t: Todo = {
         id: uid(),
@@ -236,7 +237,9 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
         text: text.trim(),
         date,
         ...(more?.endDate ? { endDate: more.endDate } : {}),
+        ...(more?.startTime && more.endTime ? { startTime: more.startTime, endTime: more.endTime } : {}),
         ...(more?.shared ? { shared: true } : {}),
+        ...(more?.hidden ? { hidden: true } : {}),
         done: false,
         createdAt: Date.now(),
       };
@@ -250,19 +253,23 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       const db = load();
       const t = db.todos[id];
       // 공통은 둘 다, 아니면 적은 사람만. 공통 켜고 끄기는 적은 사람만
-      if (!t || (t.authorId !== me() && !t.shared) || (patch.shared !== undefined && t.authorId !== me())) throw new BackendError('forbidden', '적은 사람만');
+      if (!t || (t.authorId !== me() && !t.shared) || ((patch.shared !== undefined || patch.hidden !== undefined) && t.authorId !== me())) throw new BackendError('forbidden', '적은 사람만');
       const next: Todo = {
         ...t,
         ...(patch.text !== undefined ? { text: patch.text.trim() } : {}),
         ...(patch.date !== undefined ? { date: patch.date } : {}),
         ...(patch.done !== undefined ? { done: patch.done, doneAt: patch.done ? Date.now() : undefined } : {}),
         ...(patch.shared !== undefined ? { shared: patch.shared } : {}),
+        ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
+        ...(patch.startTime !== undefined ? { startTime: patch.startTime ?? undefined } : {}),
+        ...(patch.endTime !== undefined ? { endTime: patch.endTime ?? undefined } : {}),
       };
       if (patch.endDate !== undefined) {
         if (patch.endDate) next.endDate = patch.endDate;
         else delete next.endDate;
       }
       if (next.endDate && (!isIsoDate(next.endDate) || !isValidEnd(next.date, next.endDate))) throw new BackendError('invalid', '끝나는 날');
+      if (!isValidTimes(next.date, next.endDate, next.startTime, next.endTime) || (next.hidden && next.shared)) throw new BackendError('invalid', '시간');
       db.todos[id] = next;
       save(db);
     },

@@ -212,7 +212,7 @@ export default function App() {
   }
   if (splash === 'show')
     return (
-      <div className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
+      <div className="relative mx-auto h-dvh max-w-[430px] frame-clip bg-paper">
         <LandingScreen onDone={endSplash} />
       </div>
     );
@@ -228,7 +228,7 @@ export default function App() {
     return (
       <NavContext.Provider value={navigate}>
         {/* Dear Diary는 날짜를 바꿔도 새로 켜지 않고 내용만 바꾼다 (2026-12-16) */}
-        <div ref={screenRef} key={route.name === 'diaryDay' ? 'diary' : key} className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
+        <div ref={screenRef} key={route.name === 'diaryDay' ? 'diary' : key} className="relative mx-auto h-dvh max-w-[430px] frame-clip bg-paper">
           {route.name === 'news' && <HomeScreen partner={partner} />}
           {route.name === 'calendar' && <CalendarScreen who={who} roomCreatedAt={sess.room.createdAt} />}
           {route.name === 'diaryDay' && <DiaryScreen date={route.date} who={who} />}
@@ -246,7 +246,7 @@ export default function App() {
     const loggedIn = !!sess.user;
     return (
       <NavContext.Provider value={navigate}>
-        <div ref={screenRef} key={key} className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
+        <div ref={screenRef} key={key} className="relative mx-auto h-dvh max-w-[430px] frame-clip bg-paper">
           {route.name === 'intro' && <OnboardingScreen />}
           {route.name === 'nickname' && <NicknameStep loggedIn={loggedIn} onEnter={enter} />}
           {route.name === 'gender' && <GenderStep loggedIn={loggedIn} onEnter={enter} />}

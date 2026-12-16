@@ -69,12 +69,35 @@ export function dayCellName(iso: IsoDate, count: number, todos: string[], today:
 
 export const TODO_MAX = 30; // prd 6-3
 
-type T = { authorId: string; date: IsoDate; endDate?: IsoDate; done: boolean; createdAt: number };
+type T = { authorId: string; date: IsoDate; endDate?: IsoDate; startTime?: string; done: boolean; createdAt: number };
 
 /** 끝나는 날 (하루짜리는 시작 날) — 연속 일정 2026-12-15 */
 export const todoEnd = (t: { date: IsoDate; endDate?: IsoDate }): IsoDate => (t.endDate && t.endDate > t.date ? t.endDate : t.date);
 /** 끝나는 날이 맞는지: 없거나 시작 날 뒤 */
 export const isValidEnd = (date: IsoDate, end?: IsoDate | null): boolean => !end || end > date;
+
+/** 시간이 맞는지: 둘 다 없거나(종일) 둘 다 있고, 하루짜리면 끝이 시작보다 앞서지 않는다 (2026-12-16) */
+export function isValidTimes(date: IsoDate, end: IsoDate | null | undefined, start?: string | null, stop?: string | null): boolean {
+  if (!start && !stop) return true;
+  const ok = (t?: string | null) => !!t && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  return ok(start) && ok(stop) && ((!!end && end > date) || stop! >= start!);
+}
+/** 한 시간 뒤·앞 (하루를 넘지 않게) */
+export function shiftHour(t: string, n: 1 | -1): string {
+  const m = Math.min(23 * 60 + 59, Math.max(0, +t.slice(0, 2) * 60 + +t.slice(3) + n * 60));
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+/** 시간 글자: '오후 7:00~9:00', 오전·오후가 다르면 '오전 11:00~오후 1:00'. 종일이면 '' */
+export function todoTimeText(t: { startTime?: string; endTime?: string }): string {
+  if (!t.startTime || !t.endTime) return '';
+  const half = (s: string) => (+s.slice(0, 2) < 12 ? '오전' : '오후');
+  const hm = (s: string) => `${+s.slice(0, 2) % 12 || 12}:${s.slice(3, 5)}`;
+  const a = `${half(t.startTime)} ${hm(t.startTime)}`;
+  if (t.startTime === t.endTime) return a;
+  return `${a}~${half(t.startTime) === half(t.endTime) ? '' : `${half(t.endTime)} `}${hm(t.endTime)}`;
+}
+/** 같은 날 안의 순서: 종일 → 시간 순 */
+const byTime = (a: { startTime?: string }, b: { startTime?: string }) => (a.startTime ?? '').localeCompare(b.startTime ?? '');
 
 /** 보고 있는 달의 할 일(그 달에 걸친 연속 일정 포함). 이번 달을 볼 때는 지난달 이전의 못 한 일도 남긴다. 끝낸 일은 그 달을 보는 동안 남는다(임시 규칙) */
 export function todosInView<X extends T & { id?: string }>(todos: X[], ym: YearMonth, today: IsoDate, kept?: ReadonlySet<string>): X[] {
@@ -87,7 +110,7 @@ export function todosInView<X extends T & { id?: string }>(todos: X[], ym: YearM
 
 /** 묶음 안의 순서: 지난 못 한 일(오래된 순) → 앞으로 할 일(가까운 순) → 끝낸 일(맨 아래) */
 export function sortTodos<X extends T>(list: X[]): X[] {
-  return [...list].sort((a, b) => Number(a.done) - Number(b.done) || (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
+  return [...list].sort((a, b) => Number(a.done) - Number(b.done) || (a.date < b.date ? -1 : a.date > b.date ? 1 : byTime(a, b) || a.createdAt - b.createdAt));
 }
 
 /** 내 묶음(위)과 상대 묶음(아래). 같이 하는 일도 적은 사람 묶음 */
@@ -117,10 +140,10 @@ export function todoDateText(t: { date: IsoDate; endDate?: IsoDate; done: boolea
 export type Band = { id: string; row: number; from: number; to: number; lane: number; openLeft: boolean; openRight: boolean };
 
 /** 달력 칸의 일정 글자 (2026-12-16 대표 요청: 하루짜리·끝낸 일도, 겹치면 아래로 모두 쌓는다): 달력 줄(주)마다 조각. from·to는 0~6 칸, openLeft·openRight는 앞뒤 주로 이어짐 */
-export function todoBands(todos: { id: string; date: IsoDate; endDate?: IsoDate; createdAt?: number }[], cells: (IsoDate | null)[]): Band[] {
+export function todoBands(todos: { id: string; date: IsoDate; endDate?: IsoDate; startTime?: string; createdAt?: number }[], cells: (IsoDate | null)[]): Band[] {
   const days = (t: { date: IsoDate; endDate?: IsoDate }) => daysBetween(t.date, todoEnd(t));
-  // 먼저 시작한 것 → 긴 것 → 먼저 적은 것
-  const list = [...todos].sort((a, b) => daysBetween(b.date, a.date) || days(b) - days(a) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  // 먼저 시작한 것 → 긴 것 → 종일 → 시간 순 → 먼저 적은 것
+  const list = [...todos].sort((a, b) => daysBetween(b.date, a.date) || days(b) - days(a) || byTime(a, b) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
   const out: Band[] = [];
   for (let row = 0; row * 7 < cells.length; row++) {
     const week = cells.slice(row * 7, row * 7 + 7);

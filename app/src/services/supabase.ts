@@ -5,7 +5,7 @@ import { isAuthRetryableFetchError, type PostgrestError } from '@supabase/supaba
 import { isValidReply, isValidTitle, DIARY_LIMITS } from '../lib/diary';
 import { addDays, isIsoDate, type IsoDate } from '../lib/dates';
 import { INVITE_TTL_MS } from '../lib/invite';
-import { isValidEnd } from '../lib/calendar';
+import { isValidEnd, isValidTimes } from '../lib/calendar';
 import { disablePush, notifyPartner } from './push';
 import { countChars, isValidText, LIMITS } from '../lib/text';
 import { entryPhotoUrl, peekEntryPhotoUrl, putEntryPhoto, removeEntryPhoto, removeEntryPhotos } from './entryPhotos';
@@ -49,7 +49,7 @@ const toEntry = (r: EntryRow): Entry => ({
 });
 type ReplyRow = { id: string; entry_id: string; author_id: string; text: string; created_at: string; updated_at: string | null };
 const toReply = (r: ReplyRow): Reply => ({ id: r.id, entryId: r.entry_id, authorId: r.author_id, text: r.text, at: ms(r.created_at)!, updatedAt: ms(r.updated_at) });
-type TodoRow = { id: string; room_id: string; author_id: string; text: string; date: string; end_date?: string | null; shared?: boolean; done: boolean; done_at: string | null; created_at: string };
+type TodoRow = { id: string; room_id: string; author_id: string; text: string; date: string; end_date?: string | null; start_time?: string | null; end_time?: string | null; shared?: boolean; hidden?: boolean; done: boolean; done_at: string | null; created_at: string };
 const toTodo = (r: TodoRow): Todo => ({
   id: r.id,
   roomId: r.room_id,
@@ -57,7 +57,9 @@ const toTodo = (r: TodoRow): Todo => ({
   text: r.text,
   date: r.date as IsoDate,
   ...(r.end_date ? { endDate: r.end_date as IsoDate } : {}),
+  ...(r.start_time && r.end_time ? { startTime: r.start_time.slice(0, 5), endTime: r.end_time.slice(0, 5) } : {}),
   ...(r.shared ? { shared: true } : {}),
+  ...(r.hidden ? { hidden: true } : {}),
   done: r.done,
   doneAt: ms(r.done_at),
   createdAt: ms(r.created_at)!,
@@ -395,15 +397,16 @@ export function createSupabaseBackend(): Backend {
       if (!isValidText(text, TODO_MAX)) throw new BackendError('invalid', '할 일');
       if (!isIsoDate(date)) throw new BackendError('invalid', '날짜');
       if (more?.endDate && (!isIsoDate(more.endDate) || !isValidEnd(date, more.endDate))) throw new BackendError('invalid', '끝나는 날');
+      if (!isValidTimes(date, more?.endDate, more?.startTime, more?.endTime)) throw new BackendError('invalid', '시간');
       const [me, rid] = await Promise.all([uid(), roomId()]);
       const row = ok(
         await db()
           .from('todos')
-          .insert({ room_id: rid, author_id: me, text: text.trim(), date, ...(more?.endDate ? { end_date: more.endDate } : {}), ...(more?.shared ? { shared: true } : {}) })
+          .insert({ room_id: rid, author_id: me, text: text.trim(), date, ...(more?.endDate ? { end_date: more.endDate } : {}), ...(more?.startTime && more.endTime ? { start_time: more.startTime, end_time: more.endTime } : {}), ...(more?.shared ? { shared: true } : {}), ...(more?.hidden ? { hidden: true } : {}) })
           .select('*')
           .single(),
       );
-      notifyPartner('todo', (row as TodoRow).id);
+      if (!more?.hidden) notifyPartner('todo', (row as TodoRow).id); // 숨긴 일은 상대에게 알리지 않는다
       return toTodo(row as TodoRow);
     },
     async updateTodo(id, patch) {
@@ -418,7 +421,10 @@ export function createSupabaseBackend(): Backend {
             ...(patch.date !== undefined ? { date: patch.date } : {}),
             ...(patch.done !== undefined ? { done: patch.done, done_at: patch.done ? new Date().toISOString() : null } : {}),
             ...(patch.endDate !== undefined ? { end_date: patch.endDate || null } : {}),
+            ...(patch.startTime !== undefined ? { start_time: patch.startTime || null } : {}),
+            ...(patch.endTime !== undefined ? { end_time: patch.endTime || null } : {}),
             ...(patch.shared !== undefined ? { shared: patch.shared } : {}),
+            ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
           })
           .eq('id', id)
           .select('id'),

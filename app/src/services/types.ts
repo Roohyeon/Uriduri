@@ -209,8 +209,9 @@ export type FrontProposal = { entryId: string; proposedBy: string; week: IsoDate
 export type Front = { week: IsoDate; entryId: string; at: number };
 /** 할 일: 적은 사람만 체크·고치기·지우기 */
 /** endDate: 연속 일정의 끝나는 날(없으면 하루). shared: 공통 — 둘 다 체크·고치기·지우기 (2026-12-15) */
-export type Todo = { id: string; roomId: string; authorId: string; text: string; date: IsoDate; endDate?: IsoDate; shared?: boolean; done: boolean; doneAt?: number; createdAt: number };
-export type TodoMore = { endDate?: IsoDate | null; shared?: boolean };
+/** startTime·endTime: 'HH:MM', 없으면 종일. hidden: 상대에게만 안 보임 (2026-12-16) */
+export type Todo = { id: string; roomId: string; authorId: string; text: string; date: IsoDate; endDate?: IsoDate; startTime?: string; endTime?: string; shared?: boolean; hidden?: boolean; done: boolean; doneAt?: number; createdAt: number };
+export type TodoMore = { endDate?: IsoDate | null; startTime?: string | null; endTime?: string | null; shared?: boolean; hidden?: boolean };
 
 /** 한 주(월~일)의 기록과 딸린 것 */
 export type DiaryWeek = {

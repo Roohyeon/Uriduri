@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import { useNav } from "../../components/v7/nav";
 import {
@@ -14,6 +13,7 @@ import {
   Dialog,
   Icon,
   MainHeader,
+  MenuSheet,
   NAV_CLEARANCE,
   NamePill,
   Photo,
@@ -22,10 +22,11 @@ import {
   Sheet,
   SoftButton,
   Status,
-  TextButton,
 } from "../../components/v7/ui";
 import {
   TODO_MAX,
+  isValidTimes,
+  shiftHour,
   addMonths,
   dayCellName,
   entriesByDay,
@@ -39,9 +40,10 @@ import {
   todoDateText,
   todoEnd,
   todoGroups,
+  todoTimeText,
   type YearMonth,
 } from "../../lib/calendar";
-import { addDays, todayIso, toIso, type IsoDate } from "../../lib/dates";
+import { todayIso, toIso, type IsoDate } from "../../lib/dates";
 import { getCalendarStart, weekHeads } from "../../lib/calendarStart";
 import { clip, countChars, isValidText } from "../../lib/text";
 import { useSwipe } from "../../lib/useSwipe";
@@ -55,6 +57,7 @@ const savedYm = (): YearMonth | null =>
 type Ui =
   | { kind: "none" }
   | { kind: "add" }
+  | { kind: "menu"; id: string }
   | { kind: "edit"; id: string }
   | { kind: "delete"; id: string };
 
@@ -132,6 +135,12 @@ export function CalendarScreen({
   }, [ym, reload]);
   // 상대(다른 창)가 기록을 올리거나 할 일을 바꾸면 다시 그린다
   useEffect(() => backend.onChange(() => void reload()), [reload]);
+  // 다른 앱에서 돌아오면 다시 읽는다 (상대가 방금 숨긴 일정은 서버가 알려 주지 않는다, 2026-12-16)
+  useEffect(() => {
+    const onVis = () => document.visibilityState === "visible" && void reload();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [reload]);
 
   const monthEntries = entries[ym] ?? peekView<Entry[]>("month", ym);
   const loading = !monthEntries || !todos;
@@ -195,6 +204,16 @@ export function CalendarScreen({
     }
     await reload();
   };
+  const setHidden = async (t: Todo) => {
+    close();
+    try {
+      await backend.updateTodo(t.id, t.hidden ? { hidden: false } : { hidden: true, shared: false });
+      say(t.hidden ? "상대에게 보여요" : "상대에게 숨겼어요");
+    } catch {
+      showSaveErr();
+    }
+    await reload();
+  };
   const addRef = useRef<HTMLButtonElement>(null);
   const remove = async (id: string) => {
     close();
@@ -212,7 +231,7 @@ export function CalendarScreen({
     }, 0);
   };
   const editing =
-    ui.kind === "edit" || ui.kind === "delete"
+    ui.kind === "menu" || ui.kind === "edit" || ui.kind === "delete"
       ? todos?.find((t) => t.id === ui.id)
       : undefined;
 
@@ -383,7 +402,7 @@ export function CalendarScreen({
                         return (
                           <span
                             key={b.id}
-                            className={`clamp-2 px-[3px] py-px text-meta leading-[14px] tracking-[-0.02em] break-all ${gender === "male" ? "bg-pill-blue" : "bg-pill-pink"} ${b.openLeft ? "" : "rounded-l-[4px]"} ${b.openRight ? "" : "rounded-r-[4px]"} ${t.done ? "text-ink-soft line-through" : ""}`}
+                            className={`clamp-2 px-[3px] py-px text-[9px] leading-[12px] font-bold tracking-[-0.02em] break-all text-card ${gender === "male" ? "bg-band-blue" : "bg-band-pink"} ${b.openLeft ? "" : "rounded-l-[4px]"} ${b.openRight ? "" : "rounded-r-[4px]"} ${t.done ? "line-through" : ""}`}
                             style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1 }}
                           >
                             {t.text}
@@ -427,7 +446,7 @@ export function CalendarScreen({
               mine
               canEdit={canEdit}
               onToggle={(t) => void toggle(t)}
-              onEdit={(t) => setUi({ kind: "edit", id: t.id })}
+              onEdit={(t) => setUi({ kind: "menu", id: t.id })}
             />
             <TodoGroup
               name={who.partner?.nickname ?? "상대"}
@@ -437,7 +456,7 @@ export function CalendarScreen({
               today={today}
               canEdit={canEdit}
               onToggle={(t) => void toggle(t)}
-              onEdit={(t) => setUi({ kind: "edit", id: t.id })}
+              onEdit={(t) => setUi({ kind: "menu", id: t.id })}
             />
           </section>
         )}
@@ -472,13 +491,26 @@ export function CalendarScreen({
           }}
         />
       )}
+      {ui.kind === "menu" && editing && (
+        <MenuSheet
+          label="할 일 메뉴"
+          rows={[
+            { label: "수정", onClick: () => setUi({ kind: "edit", id: editing.id }) },
+            // 내가 적은 일만. 숨기면 공통은 꺼진다 (2026-12-16 대표 결정: 상대에게만 안 보임)
+            ...(editing.authorId === who.me
+              ? [{ label: editing.hidden ? "상대에게 보이기" : "상대에게 숨기기", onClick: () => void setHidden(editing) }]
+              : []),
+            { label: "삭제", onClick: () => setUi({ kind: "delete", id: editing.id }) },
+          ]}
+          onClose={close}
+        />
+      )}
       {ui.kind === "edit" && editing && (
         <TodoSheet
           edit={editing}
           today={today}
           onClose={close}
           canShare={editing.authorId === who.me}
-          onDelete={() => setUi({ kind: "delete", id: editing.id })}
           onSave={async (text, date, more) => {
             await backend.updateTodo(editing.id, { text, date, ...more });
             close();
@@ -488,11 +520,11 @@ export function CalendarScreen({
         />
       )}
       {ui.kind === "delete" && editing && (
-        /* 할 일 지우기 확인: 기록과 같은 '지울까요?' 창 (임시 규칙, 2차 리뷰 3.3.4) */
-        <Dialog title="지울까요?">
+        /* 할 일 지우기 확인: 기록과 같은 확인 창 (임시 규칙, 2차 리뷰 3.3.4) */
+        <Dialog title="삭제할까요?">
           <SoftButton onClick={close}>취소</SoftButton>
           <PrimaryButton onClick={() => void remove(editing.id)}>
-            지우기
+            삭제
           </PrimaryButton>
         </Dialog>
       )}
@@ -530,6 +562,7 @@ function TodoGroup({
       <ul className="m-0 mt-1 list-none p-0">
         {list.map((t, i) => {
           const date = todoDateText(t, ym, today);
+          const time = todoTimeText(t);
           const can = canEdit(t);
           const box = (
             <span
@@ -544,14 +577,20 @@ function TodoGroup({
               <span className="min-w-0 flex-1 break-words">{t.text}</span>
               {/* 공통: 날짜 왼쪽에 (2026-12-15 대표 결정) */}
               {t.shared && (
-                <span className="shrink-0 rounded-full border border-ink-soft/80 px-1.5 text-tiny font-semibold text-ink-soft no-underline">
+                <span className="shrink-0 rounded-full border border-together px-1.5 text-tiny font-semibold text-together no-underline">
                   공통
                 </span>
               )}
+              {t.hidden && (
+                <span className="shrink-0 text-ink-soft">
+                  <Icon name="eyeOff" size={16} />
+                </span>
+              )}
               <span
-                className={`shrink-0 text-small tnum ${date.late || t.done ? "text-ink-soft" : "font-semibold"}`}
+                className={`shrink-0 text-right text-small tnum ${date.late || t.done ? "text-ink-soft" : "font-semibold"}`}
               >
                 {date.text}
+                {time && <span className="block text-meta font-normal tracking-normal text-ink-soft">{time}</span>}
               </span>
             </>
           );
@@ -582,7 +621,7 @@ function TodoGroup({
               {can ? (
                 <button
                   type="button"
-                  aria-label={`${t.text}${t.shared ? ", 공통" : ""}, ${date.text}, 고치기`}
+                  aria-label={`${t.text}${t.shared ? ", 공통" : ""}${t.hidden ? ", 상대에게 숨김" : ""}, ${date.text}${time ? ` ${time}` : ""}, 메뉴`}
                   onClick={() => onEdit?.(t)}
                   className={`cursor-pointer ${line}`}
                 >
@@ -599,219 +638,217 @@ function TodoGroup({
   );
 }
 
-/* ---------- 할 일 판: 한 줄(30자) → 날짜 칩 [오늘] [내일] [달력] → [저장] ---------- */
+/* ---------- 할 일 판 (새로 적기와 수정이 같은 판, 2026-12-16 대표 요청): 한 줄(30자) → 시작·종료 → 종일 → 공통·숨기기 → [저장] ---------- */
+const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+const dayText = (iso: IsoDate) =>
+  `${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일 (${WEEKDAY[new Date(`${iso}T00:00:00Z`).getUTCDay()]})`;
+
 function TodoSheet({
   edit,
   today,
   canShare,
   onClose,
   onSave,
-  onDelete,
 }: {
   edit?: Todo;
   today: IsoDate;
-  /** 공통 켜고 끄기: 새 할 일과 내가 적은 할 일만 */
+  /** 공통·숨기기 켜고 끄기: 새 할 일과 내가 적은 할 일만 */
   canShare: boolean;
   onClose: () => void;
   onSave: (text: string, date: IsoDate, more: TodoMore) => Promise<void>;
-  onDelete?: () => void;
 }) {
-  const tomorrow = addDays(today, 1);
   const [text, setText] = useState(edit?.text ?? "");
-  const [date, setDateRaw] = useState<IsoDate>(edit?.date ?? today);
-  // 끝나는 날 (연속 일정, 2026-12-15). 시작 날을 그 뒤로 옮기면 빠진다
-  const [end, setEnd] = useState<IsoDate | null>(edit && todoEnd(edit) !== edit.date ? todoEnd(edit) : null);
-  const setDate = (d: IsoDate) => {
-    setDateRaw(d);
-    setEnd((e) => (e && e > d ? e : null));
-  };
+  const [start, setStart] = useState<IsoDate>(edit?.date ?? today);
+  const [end, setEnd] = useState<IsoDate>(edit ? todoEnd(edit) : today);
+  const [allDay, setAllDay] = useState(!edit?.startTime);
+  const [from, setFrom] = useState(edit?.startTime ?? "09:00");
+  const [to, setTo] = useState(edit?.endTime ?? "10:00");
   const [shared, setShared] = useState(!!edit?.shared);
+  const [hidden, setHidden] = useState(!!edit?.hidden);
   const [picking, setPicking] = useState<false | "start" | "end">(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
-  const pick =
-    date === today ? "today" : date === tomorrow ? "tomorrow" : "other";
-  const md = (iso: IsoDate) => `${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일`;
 
-  const chip = (
-    id: typeof pick,
-    label: ReactNode,
-    onClick: () => void,
-    aria?: string,
-  ) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={pick === id}
-      aria-label={aria}
-      onClick={onClick}
-      className="flex h-11 cursor-pointer items-center"
-    >
-      <span
-        className={`flex h-9 items-center gap-1 rounded-full px-4 text-label font-semibold ${pick === id ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
-      >
-        {label}
-      </span>
-    </button>
-  );
-  const ok = isValidText(text, TODO_MAX);
+  // 하루짜리에서 끝 시간이 시작보다 앞서지 않게 나머지 하나를 맞춘다
+  const fixTimes = (s: IsoDate, e: IsoDate) => {
+    if (s === e && to < from) setTo(shiftHour(from, 1));
+  };
+  // 시작을 고르면 이어서 종료를 고른다. 종료를 시작보다 앞으로 고르면 그날이 새 시작
+  const pickDay = (d: IsoDate) => {
+    if (picking === "end" && d >= start) {
+      setEnd(d);
+      fixTimes(start, d);
+      setPicking(false);
+      return;
+    }
+    const e = picking === "start" && end > d ? end : d;
+    setStart(d);
+    setEnd(e);
+    fixTimes(d, e);
+    setPicking("end");
+  };
+
+  const ok = isValidText(text, TODO_MAX) && (allDay || isValidTimes(start, end, from, to));
   const save = async () => {
     if (!ok || busy) return;
     setBusy(true);
     try {
-      await onSave(text.trim(), date, { endDate: end, ...(canShare ? { shared } : {}) });
+      await onSave(text.trim(), start, {
+        endDate: end > start ? end : null,
+        startTime: allDay ? null : from,
+        endTime: allDay ? null : to,
+        ...(canShare ? { shared, hidden } : {}),
+      });
     } catch {
       setErr(true);
       setBusy(false);
     }
   };
 
+  const row = (which: "start" | "end") => {
+    const name = which === "start" ? "시작" : "종료";
+    const day = which === "start" ? start : end;
+    const on = picking === which;
+    return (
+      <div className="flex min-h-11 items-center gap-2">
+        <span className="w-9 shrink-0 text-label font-semibold">{name}</span>
+        <button
+          type="button"
+          aria-expanded={on}
+          aria-label={`${name} 날짜 ${dayText(day)}, 바꾸기`}
+          onClick={() => setPicking(on ? false : which)}
+          className="flex h-11 cursor-pointer items-center"
+        >
+          <span
+            className={`flex h-9 items-center rounded-full px-3.5 text-label font-semibold whitespace-nowrap tnum ${on ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
+          >
+            {dayText(day)}
+          </span>
+        </button>
+        {!allDay && (
+          <input
+            type="time"
+            aria-label={`${name} 시간`}
+            value={which === "start" ? from : to}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (!v) return;
+              if (which === "start") {
+                setFrom(v);
+                if (start === end && to < v) setTo(shiftHour(v, 1));
+              } else {
+                setTo(v);
+                if (start === end && v < from) setFrom(shiftHour(v, -1));
+              }
+            }}
+            className="field field-box h-9 min-w-0 rounded-full border border-ink-soft/80 bg-paper-fill px-3 text-input font-semibold tnum"
+          />
+        )}
+      </div>
+    );
+  };
+  const toggle = (label: string, on: boolean, onColor: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className="flex h-11 cursor-pointer items-center"
+    >
+      <span
+        className={`flex h-9 items-center rounded-full border px-4 text-label font-semibold ${on ? onColor : "border-ink-soft/80 bg-paper-fill"}`}
+      >
+        {label}
+      </span>
+    </button>
+  );
+
   return (
     <Sheet
-      label={edit ? "할 일 고치기" : "할 일"}
+      label="할 일"
       onClose={onClose}
-      className="px-4 pb-safe"
+      className="max-h-[94%] pb-safe"
     >
-      <h2 className="mt-1 mb-4 text-body font-semibold">
-        {edit ? "할 일 고치기" : "할 일"}
-      </h2>
-      <div className="field-line flex items-center gap-2 border-b border-ink">
-        <label className="sr-only" htmlFor="todo-text">
-          할 일
-        </label>
-        <input
-          id="todo-text"
-          value={text}
-          // 새 할 일은 판이 열리면 바로 쓸 수 있게
-          autoFocus={!edit}
-          enterKeyHint="done"
-          // 키보드의 완료(Enter)로도 저장. 한글을 조합하는 중의 Enter는 넘긴다
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void save();
-            }
-          }}
-          autoComplete="off"
-          onChange={(e) => {
-            setText(clip(e.target.value.replace(/[\r\n]/g, ""), TODO_MAX));
-            setErr(false);
-          }}
-          className="field h-11 min-w-0 flex-1 bg-transparent text-input"
-        />
-        <span className="text-tiny font-semibold text-ink-soft tnum">
-          {countChars(text)}/{TODO_MAX}
-        </span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <div role="radiogroup" aria-label="날짜" className="flex gap-2">
-          {chip("today", "오늘", () => {
-            setDate(today);
-            setPicking(false);
-          })}
-          {chip("tomorrow", "내일", () => {
-            setDate(tomorrow);
-            setPicking(false);
-          })}
-        </div>
-        {/* 달력 칩은 고르는 것이 아니라 작은 달력을 펴고 접는 버튼 (고른 날짜는 칩 글자로) */}
-        <button
-          type="button"
-          aria-expanded={picking === "start"}
-          aria-label={
-            pick === "other" ? `${md(date)}, 날짜 고르기` : "날짜 고르기"
-          }
-          onClick={() => setPicking((v) => (v === "start" ? false : "start"))}
-          className="flex h-11 cursor-pointer items-center"
-        >
-          <span
-            className={`flex h-9 items-center gap-1 rounded-full px-4 text-label font-semibold ${pick === "other" ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
-          >
-            {pick === "other" ? md(date) : <Icon name="calendar" size={18} />}
-          </span>
-        </button>
-      </div>
-      {/* 날짜 고르기: 시안에 없어서 같은 판 안에 이 달력과 같은 모양의 작은 달력을 날짜 버튼 아래에 편다. 오늘부터 다음 달까지 (2026-12-14 사용자 확인) */}
-      {picking === "start" && (
-        <MiniMonth
-          today={today}
-          min={today}
-          value={date}
-          onPick={(d) => {
-            setDate(d);
-            setPicking(false);
-          }}
-        />
-      )}
-      {/* 끝나는 날 · 공통 (2026-12-15 대표 결정) */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          aria-expanded={picking === "end"}
-          aria-label={end ? `끝나는 날 ${md(end)}, 바꾸기` : "끝나는 날 고르기"}
-          onClick={() => setPicking((v) => (v === "end" ? false : "end"))}
-          className="flex h-11 cursor-pointer items-center"
-        >
-          <span
-            className={`flex h-9 items-center gap-1 rounded-full px-4 text-label font-semibold ${end ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
-          >
-            {end ? `~ ${md(end)}` : "끝나는 날"}
-          </span>
-        </button>
-        {end && (
-          <button
-            type="button"
-            aria-label="끝나는 날 빼기"
-            onClick={() => {
-              setEnd(null);
-              setPicking(false);
+      <div className="min-h-0 overflow-y-auto px-4">
+        <h2 className="mt-1 mb-4 text-body font-semibold">할 일</h2>
+        <div className="field-line flex items-center gap-2 border-b border-ink">
+          <label className="sr-only" htmlFor="todo-text">
+            할 일
+          </label>
+          <input
+            id="todo-text"
+            value={text}
+            // 새 할 일은 판이 열리면 바로 쓸 수 있게
+            autoFocus={!edit}
+            enterKeyHint="done"
+            // 키보드의 완료(Enter)로도 저장. 한글을 조합하는 중의 Enter는 넘긴다
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void save();
+              }
             }}
-            className="-ml-2 flex h-11 w-9 cursor-pointer items-center justify-center"
-          >
-            <Icon name="close" size={16} />
-          </button>
+            autoComplete="off"
+            onChange={(e) => {
+              setText(clip(e.target.value.replace(/[\r\n]/g, ""), TODO_MAX));
+              setErr(false);
+            }}
+            className="field h-11 min-w-0 flex-1 bg-transparent text-input"
+          />
+          <span className="text-tiny font-semibold text-ink-soft tnum">
+            {countChars(text)}/{TODO_MAX}
+          </span>
+        </div>
+        <div className="mt-3">
+          {row("start")}
+          {row("end")}
+        </div>
+        {picking && (
+          <MiniMonth
+            key={picking}
+            today={today}
+            min={edit && edit.date < today ? edit.date : today}
+            value={picking === "start" ? start : end}
+            from={start}
+            to={end}
+            onPick={pickDay}
+          />
         )}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={allDay}
+          onClick={() => setAllDay((v) => !v)}
+          className="flex h-11 cursor-pointer items-center gap-2 text-label font-semibold"
+        >
+          <span
+            aria-hidden="true"
+            className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] border-ink ${allDay ? "bg-ink text-paper" : ""}`}
+          >
+            {allDay && <Icon name="check" size={12} />}
+          </span>
+          종일
+        </button>
         {canShare && (
-          <button
-            type="button"
-            aria-pressed={shared}
-            onClick={() => setShared((v) => !v)}
-            className="flex h-11 cursor-pointer items-center"
-          >
-            <span
-              className={`flex h-9 items-center rounded-full px-4 text-label font-semibold ${shared ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
-            >
-              공통
-            </span>
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {toggle("공통", shared, "border-together bg-together text-card", () => {
+              setShared((v) => !v);
+              setHidden(false);
+            })}
+            {toggle("상대에게 숨기기", hidden, "border-ink bg-ink text-paper", () => {
+              setHidden((v) => !v);
+              setShared(false);
+            })}
+          </div>
         )}
+        {err && (
+          <p role="alert" className="m-0 mt-4 text-label text-seal-ink">
+            저장하지 못했어요. 다시 해 주세요
+          </p>
+        )}
+        <PrimaryButton className="mt-4 mb-4" disabled={!ok} busy={busy} onClick={save}>
+          저장
+        </PrimaryButton>
       </div>
-      {picking === "end" && (
-        <MiniMonth
-          today={today}
-          min={addDays(date, 1)}
-          value={end ?? addDays(date, 1)}
-          onPick={(d) => {
-            setEnd(d);
-            setPicking(false);
-          }}
-        />
-      )}
-      {err && (
-        <p role="alert" className="m-0 mt-4 text-label text-seal-ink">
-          저장하지 못했어요. 다시 해 주세요
-        </p>
-      )}
-      <PrimaryButton className="mt-6" disabled={!ok} busy={busy} onClick={save}>
-        저장
-      </PrimaryButton>
-      {edit && onDelete ? (
-        <TextButton onClick={onDelete} className="mt-2 mb-2 self-center">
-          지우기
-        </TextButton>
-      ) : (
-        <div className="h-4" />
-      )}
     </Sheet>
   );
 }
@@ -820,17 +857,24 @@ function MiniMonth({
   today,
   min,
   value,
+  from,
+  to,
   onPick,
 }: {
   today: IsoDate;
-  /** 고를 수 있는 첫날 (시작 날은 오늘, 끝나는 날은 시작 다음 날) */
+  /** 고를 수 있는 첫날 (오늘. 지난 일을 고칠 때는 그 시작 날) */
   min: IsoDate;
+  /** 처음에 보여 줄 달의 날 */
   value: IsoDate;
+  /** 고른 기간: 양 끝은 진하게, 사이는 이어서 칠한다 */
+  from: IsoDate;
+  to: IsoDate;
   onPick: (d: IsoDate) => void;
 }) {
   const thisYm = monthOf(min);
+  const lastYm = addMonths(monthOf(today), 1);
   const [ym, setYm] = useState<YearMonth>(
-    value >= min && monthOf(value) <= addMonths(thisYm, 1)
+    value >= min && monthOf(value) <= lastYm
       ? monthOf(value)
       : thisYm,
   );
@@ -857,7 +901,7 @@ function MiniMonth({
         <button
           type="button"
           aria-label="다음 달"
-          disabled={ym >= addMonths(thisYm, 1)}
+          disabled={ym >= lastYm}
           onClick={() => setYm(addMonths(ym, 1))}
           className="flex h-11 w-11 cursor-pointer items-center justify-center disabled:cursor-default disabled:opacity-35"
         >
@@ -878,19 +922,26 @@ function MiniMonth({
         {cells.map((iso, i) => {
           if (!iso) return <span key={i} aria-hidden="true" />;
           const past = iso < min;
-          const on = iso === value;
+          const on = iso === from || iso === to;
+          const inside = iso >= from && iso <= to;
           return (
             <button
               key={i}
               type="button"
               disabled={past}
-              aria-pressed={on}
+              aria-pressed={inside}
               aria-label={dayCellName(iso, 0, [], today)}
               onClick={() => onPick(iso)}
-              className="flex h-11 cursor-pointer items-center justify-center disabled:cursor-default"
+              className="relative flex h-11 cursor-pointer items-center justify-center disabled:cursor-default"
             >
+              {inside && from !== to && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-1.5 h-8 bg-ink/10 ${iso === from ? "left-1/2" : "left-0"} ${iso === to ? "right-1/2" : "right-0"}`}
+                />
+              )}
               <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-label tnum ${past ? "opacity-35" : ""} ${on ? "bg-ink font-semibold text-paper" : iso === today ? "font-semibold ring-1 ring-ink" : ""}`}
+                className={`relative flex h-8 w-8 items-center justify-center rounded-full text-label tnum ${past ? "opacity-35" : ""} ${on ? "bg-ink font-semibold text-paper" : iso === today ? "font-semibold ring-1 ring-ink" : ""}`}
               >
                 {+iso.slice(8, 10)}
               </span>

@@ -151,3 +151,28 @@ test('일정 글자: 주마다 조각, 이어짐 표시, 겹치면 모두 아래
     { id: 'b', row: 1, from: 0, to: 0, lane: 1, openLeft: true, openRight: false },
   ]);
 });
+
+/* ───────── 시간·종일 (2026-12-16) ───────── */
+import { isValidTimes, shiftHour, sortTodos, todoTimeText } from '../src/lib/calendar.ts';
+
+test('시간 글자: 종일은 없음, 오전·오후가 같으면 한 번만', () => {
+  assert.equal(todoTimeText({}), '');
+  assert.equal(todoTimeText({ startTime: '19:00', endTime: '21:30' }), '오후 7:00~9:30');
+  assert.equal(todoTimeText({ startTime: '11:00', endTime: '13:05' }), '오전 11:00~오후 1:05');
+  assert.equal(todoTimeText({ startTime: '00:00', endTime: '00:00' }), '오전 12:00');
+});
+
+test('시간이 맞는지: 둘 다 있거나 없고, 하루짜리는 끝이 앞서지 않는다', () => {
+  assert.equal(isValidTimes('2026-12-18', null), true);
+  assert.equal(isValidTimes('2026-12-18', null, '19:00', null), false);
+  assert.equal(isValidTimes('2026-12-18', null, '19:00', '18:00'), false);
+  assert.equal(isValidTimes('2026-12-18', '2026-12-19', '19:00', '09:00'), true);
+  assert.equal(isValidTimes('2026-12-18', null, '25:00', '26:00'), false);
+  assert.equal(shiftHour('23:30', 1), '23:59');
+  assert.equal(shiftHour('00:20', -1), '00:00');
+});
+
+test('같은 날은 종일 → 시간 순', () => {
+  const d = (id: string, startTime?: string) => ({ id, authorId: 'A', date: '2026-12-18', startTime, done: false, createdAt: 0 });
+  assert.deepEqual(sortTodos([d('late', '19:00'), d('early', '09:00'), d('all')]).map((t) => t.id), ['all', 'early', 'late']);
+});

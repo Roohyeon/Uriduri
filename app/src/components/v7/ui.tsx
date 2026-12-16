@@ -45,6 +45,7 @@ const PATHS: Record<string, ReactNode> = {
   ),
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  eyeOff: <path d="M3.5 10.5c2 3 5 4.7 8.5 4.7s6.500-1.700 8.500-4.700M12 15.200V18.500M6.800 13.800 5 16.600M17.200 13.800 19 16.600" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
 };
@@ -294,6 +295,23 @@ export function Sheet({ label, onClose, children, top, className = '' }: { label
   );
 }
 
+/** 아래에서 올라오는 메뉴 (기록·답글·할 일) */
+export function MenuSheet({ label, rows, onClose }: { label: string; rows: { label: string; onClick?: () => void; disabled?: boolean }[]; onClose: () => void }) {
+  return (
+    <Sheet label={label} onClose={onClose} className="pb-safe">
+      <ul className="m-0 list-none px-4 py-0">
+        {rows.map((r, i) => (
+          <li key={r.label} className={i > 0 ? 'border-t border-line-soft' : ''}>
+            <button type="button" disabled={r.disabled} onClick={r.onClick} className="flex h-14 w-full cursor-pointer items-center text-body font-semibold disabled:cursor-default disabled:opacity-35">
+              {r.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
 export function Dialog({ title, children, error }: { title: string; children: ReactNode; error?: string }) {
   const ref = useModal();
   return (
@@ -321,7 +339,7 @@ export function Dialog({ title, children, error }: { title: string; children: Re
 }
 
 export function Screen({ children, bg = 'bg-paper' }: { children: ReactNode; bg?: string }) {
-  return <div className={`relative flex h-full flex-col overflow-hidden ${bg}`}>{children}</div>;
+  return <div className={`relative flex h-full flex-col frame-clip ${bg}`}>{children}</div>;
 }
 
 export function Busy({ className = '' }: { className?: string }) {
