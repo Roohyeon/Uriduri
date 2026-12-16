@@ -228,7 +228,7 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       if (!isValidText(text, TODO_MAX)) throw new BackendError('invalid', '할 일');
       if (!isIsoDate(date)) throw new BackendError('invalid', '날짜');
       if (more?.endDate && (!isIsoDate(more.endDate) || !isValidEnd(date, more.endDate))) throw new BackendError('invalid', '끝나는 날');
-      if (!isValidTimes(date, more?.endDate, more?.startTime, more?.endTime) || (more?.hidden && more.shared)) throw new BackendError('invalid', '시간');
+      if (!isValidTimes(date, more?.endDate, more?.startTime, more?.endTime)) throw new BackendError('invalid', '시간');
       const db = load();
       const t: Todo = {
         id: uid(),
@@ -253,7 +253,7 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       const db = load();
       const t = db.todos[id];
       // 공통은 둘 다, 아니면 적은 사람만. 공통 켜고 끄기는 적은 사람만
-      if (!t || (t.authorId !== me() && !t.shared) || ((patch.shared !== undefined || patch.hidden !== undefined) && t.authorId !== me())) throw new BackendError('forbidden', '적은 사람만');
+      if (!t || (t.authorId !== me() && (!t.shared || t.hidden)) || ((patch.shared !== undefined || patch.hidden !== undefined) && t.authorId !== me())) throw new BackendError('forbidden', '적은 사람만');
       const next: Todo = {
         ...t,
         ...(patch.text !== undefined ? { text: patch.text.trim() } : {}),
@@ -269,14 +269,14 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
         else delete next.endDate;
       }
       if (next.endDate && (!isIsoDate(next.endDate) || !isValidEnd(next.date, next.endDate))) throw new BackendError('invalid', '끝나는 날');
-      if (!isValidTimes(next.date, next.endDate, next.startTime, next.endTime) || (next.hidden && next.shared)) throw new BackendError('invalid', '시간');
+      if (!isValidTimes(next.date, next.endDate, next.startTime, next.endTime)) throw new BackendError('invalid', '시간');
       db.todos[id] = next;
       save(db);
     },
     async deleteTodo(id) {
       const db = load();
       const t = db.todos[id];
-      if (!t || (t.authorId !== me() && !t.shared)) throw new BackendError('forbidden', '적은 사람만');
+      if (!t || (t.authorId !== me() && (!t.shared || t.hidden))) throw new BackendError('forbidden', '적은 사람만');
       delete db.todos[id];
       save(db);
     },

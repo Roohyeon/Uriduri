@@ -209,7 +209,7 @@ export function CalendarScreen({
   const setHidden = async (t: Todo) => {
     close();
     try {
-      await backend.updateTodo(t.id, t.hidden ? { hidden: false } : { hidden: true, shared: false });
+      await backend.updateTodo(t.id, { hidden: !t.hidden });
       say(t.hidden ? "상대에게 보여요" : "상대에게 숨겼어요");
     } catch {
       showSaveErr();
@@ -512,7 +512,7 @@ export function CalendarScreen({
           label="할 일 메뉴"
           rows={[
             { label: "수정", onClick: () => setUi({ kind: "edit", id: editing.id }) },
-            // 내가 적은 일만. 숨기면 공통은 꺼진다 (2026-12-16 대표 결정: 상대에게만 안 보임)
+            // 내가 적은 일만. 공통이어도 숨길 수 있고, 숨기기가 이긴다 (2026-12-16 대표 결정: 상대에게만 안 보임)
             ...(editing.authorId === who.me
               ? [{ label: editing.hidden ? "상대에게 보이기" : "상대에게 숨기기", onClick: () => void setHidden(editing) }]
               : []),
@@ -777,7 +777,7 @@ function TodoSheet({
       </div>
     );
   };
-  /* 공통 · 상대에게 숨기기: 할 일 목록과 같은 체크칸. 함께 켤 수는 없어서 하나를 켜면 다른 하나는 꺼진다 */
+  /* 공통 · 상대에게 숨기기: 할 일 목록과 같은 체크칸. 둘 다 켤 수 있고, 그때는 숨기기가 이긴다 (2026-12-16 대표 결정) */
   const check = (label: string, on: boolean, onClick: () => void) => (
     <button
       type="button"
@@ -871,11 +871,9 @@ function TodoSheet({
           <div className={BOX}>
             {check("공통", shared, () => {
               setShared((v) => !v);
-              setHidden(false);
             })}
             {check("상대에게 숨기기", hidden, () => {
               setHidden((v) => !v);
-              setShared(false);
             })}
           </div>
         )}
