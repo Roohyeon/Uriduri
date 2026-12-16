@@ -176,3 +176,14 @@ test('같은 날은 종일 → 시간 순', () => {
   const d = (id: string, startTime?: string) => ({ id, authorId: 'A', date: '2026-12-18', startTime, done: false, createdAt: 0 });
   assert.deepEqual(sortTodos([d('late', '19:00'), d('early', '09:00'), d('all')]).map((t) => t.id), ['all', 'early', 'late']);
 });
+
+import { BAND_MAX, moreOn } from '../src/lib/calendar.ts';
+test('하루 세 개까지, 나머지는 +n개', () => {
+  const cells = monthCells('2026-12');
+  const five = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ({ id, date: '2026-12-18', createdAt: i }));
+  const bands = todoBands(five, cells); // 12/18은 셋째 줄 금요일(4)
+  assert.equal(bands.filter((b) => b.lane < BAND_MAX).length, 3);
+  assert.equal(moreOn(bands, 2, 4), 2);
+  assert.equal(moreOn(bands, 2, 5), 0);
+  assert.equal(moreOn(todoBands(five.slice(0, 3), cells), 2, 4), 0);
+});

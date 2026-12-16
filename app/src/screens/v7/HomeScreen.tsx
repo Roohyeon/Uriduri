@@ -92,9 +92,9 @@ export function HomeScreen({ partner }: { partner?: Member }) {
   };
   const openDay = (e: Entry) => nav({ name: 'diaryDay', date: e.date });
 
-  // 오른쪽으로 밀면 캘린더. 왼쪽은 아무 일 없음. 세로 스크롤과 헷갈리지 않게 가로로 충분히 밀었을 때만 (useSwipe)
+  // 오른쪽으로 밀면 캘린더, 왼쪽으로 밀면 오늘 Dear Diary (2026-12-16 대표 요청). 세로 스크롤과 헷갈리지 않게 가로로 충분히 밀었을 때만 (useSwipe)
   const rootRef = useRef<HTMLDivElement>(null);
-  useSwipe(rootRef, { onRight: () => nav({ name: 'calendar' }) });
+  useSwipe(rootRef, { onRight: () => nav({ name: 'calendar' }), onLeft: () => nav({ name: 'diaryDay', date: todayIso() }) });
 
   const say = (text: string) => {
     // 같은 글이 또 와도 다시 읽어 주게 한 번 비우고 넣는다

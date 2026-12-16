@@ -24,6 +24,7 @@ import {
   Status,
 } from "../../components/v7/ui";
 import {
+  BAND_MAX,
   TODO_MAX,
   isValidTimes,
   shiftHour,
@@ -36,6 +37,7 @@ import {
   monthCells,
   monthOf,
   monthTitleEn,
+  moreOn,
   todoBands,
   todoDateText,
   todoEnd,
@@ -395,7 +397,7 @@ export function CalendarScreen({
                 {!loading && (
                   <div className="grid grid-cols-7 items-start gap-x-1 gap-y-0.5 pt-0.5 pb-1">
                     {bands
-                      .filter((b) => b.row === r)
+                      .filter((b) => b.row === r && b.lane < BAND_MAX)
                       .map((b) => {
                         const t = todoById.get(b.id)!;
                         const gender = t.authorId === who.me ? who.meGender : who.partner?.gender;
@@ -409,6 +411,19 @@ export function CalendarScreen({
                           </span>
                         );
                       })}
+                    {/* 하루 세 개를 넘으면 나머지는 +n개 (2026-12-16 대표 요청) */}
+                    {[0, 1, 2, 3, 4, 5, 6].map((c) => {
+                      const n = moreOn(bands, r, c);
+                      return n ? (
+                        <span
+                          key={`more-${c}`}
+                          className="px-[3px] text-[9px] leading-[12px] font-bold"
+                          style={{ gridColumn: c + 1, gridRow: BAND_MAX + 1 }}
+                        >
+                          +{n}개
+                        </span>
+                      ) : null;
+                    })}
                   </div>
                 )}
               </div>
@@ -510,6 +525,7 @@ export function CalendarScreen({
           edit={editing}
           today={today}
           onClose={close}
+          onBack={() => setUi({ kind: "menu", id: editing.id })}
           canShare={editing.authorId === who.me}
           onSave={async (text, date, more) => {
             await backend.updateTodo(editing.id, { text, date, ...more });
@@ -648,6 +664,7 @@ function TodoSheet({
   today,
   canShare,
   onClose,
+  onBack,
   onSave,
 }: {
   edit?: Todo;
@@ -655,6 +672,8 @@ function TodoSheet({
   /** 공통·숨기기 켜고 끄기: 새 할 일과 내가 적은 할 일만 */
   canShare: boolean;
   onClose: () => void;
+  /** 수정일 때만: 저장 옆 [이전] → 수정·숨기기·삭제 메뉴로 (2026-12-16 대표 요청) */
+  onBack?: () => void;
   onSave: (text: string, date: IsoDate, more: TodoMore) => Promise<void>;
 }) {
   const [text, setText] = useState(edit?.text ?? "");
@@ -845,9 +864,12 @@ function TodoSheet({
             저장하지 못했어요. 다시 해 주세요
           </p>
         )}
-        <PrimaryButton className="mt-4 mb-4" disabled={!ok} busy={busy} onClick={save}>
-          저장
-        </PrimaryButton>
+        <div className="mt-4 mb-4 flex gap-2">
+          {onBack && <SoftButton onClick={onBack}>이전</SoftButton>}
+          <PrimaryButton disabled={!ok} busy={busy} onClick={save}>
+            저장
+          </PrimaryButton>
+        </div>
       </div>
     </Sheet>
   );

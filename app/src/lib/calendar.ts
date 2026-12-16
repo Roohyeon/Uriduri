@@ -137,6 +137,11 @@ export function todoDateText(t: { date: IsoDate; endDate?: IsoDate; done: boolea
   return { text: monthOf(t.date) === ym ? `${d}일` : `${+t.date.slice(5, 7)}월 ${d}일`, late: false };
 }
 
+/** 달력 칸에는 하루 세 개까지, 나머지는 '+n개' (2026-12-16 대표 요청) */
+export const BAND_MAX = 3;
+/** 그 칸에서 안 보이는 일정 수 */
+export const moreOn = (bands: Band[], row: number, col: number): number =>
+  bands.filter((b) => b.row === row && b.lane >= BAND_MAX && b.from <= col && col <= b.to).length;
 export type Band = { id: string; row: number; from: number; to: number; lane: number; openLeft: boolean; openRight: boolean };
 
 /** 달력 칸의 일정 글자 (2026-12-16 대표 요청: 하루짜리·끝낸 일도, 겹치면 아래로 모두 쌓는다): 달력 줄(주)마다 조각. from·to는 0~6 칸, openLeft·openRight는 앞뒤 주로 이어짐 */
