@@ -1703,9 +1703,7 @@ html[data-slide="prev"]::view-transition-new(root) { animation-name: slide-in-fr
   --color-photo-empty: #e6e7e9;
   --color-pill-pink: #f6d3dc;
   --color-pill-blue: #cfe0f3;
-  /* 달력 칸 일정: 흰 글자가 읽히는 진한 분홍·파랑, 공통은 보라 (2026-12-16 대표 요청) */
-  --color-band-pink: #b5486c;
-  --color-band-blue: #3a6ba5;
+  /* 공통은 보라 (2026-12-16 대표 요청) */
   --color-together: #6d3fb0;
   --color-seal: #b8372a;
   --color-seal-ink: #a92e21;

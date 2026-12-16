@@ -404,7 +404,7 @@ export function CalendarScreen({
                         return (
                           <span
                             key={b.id}
-                            className={`clamp-2 px-[3px] py-px text-[9px] leading-[12px] font-bold tracking-[-0.02em] break-all text-card ${gender === "male" ? "bg-band-blue" : "bg-band-pink"} ${b.openLeft ? "" : "rounded-l-[4px]"} ${b.openRight ? "" : "rounded-r-[4px]"} ${t.done ? "line-through" : ""}`}
+                            className={`clamp-2 px-[3px] py-px text-[9px] leading-[12px] font-bold tracking-[-0.02em] break-all ${gender === "male" ? "bg-pill-blue" : "bg-pill-pink"} ${b.openLeft ? "" : "rounded-l-[4px]"} ${b.openRight ? "" : "rounded-r-[4px]"} ${t.done ? "line-through" : ""}`}
                             style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1 }}
                           >
                             {t.text}
@@ -724,25 +724,22 @@ function TodoSheet({
     }
   };
 
+  /* 시안 1 (2026-12-16 대표 선택): 연한 칸 안에 한 줄씩, 오른쪽에 값이나 스위치 */
   const row = (which: "start" | "end") => {
     const name = which === "start" ? "시작" : "종료";
     const day = which === "start" ? start : end;
     const on = picking === which;
     return (
-      <div className="flex min-h-11 items-center gap-2">
-        <span className="w-9 shrink-0 text-label font-semibold">{name}</span>
+      <div className="flex min-h-[50px] items-center border-t border-line-soft">
+        <span className="flex-1 text-body font-semibold">{name}</span>
         <button
           type="button"
           aria-expanded={on}
           aria-label={`${name} 날짜 ${dayText(day)}, 바꾸기`}
           onClick={() => setPicking(on ? false : which)}
-          className="flex h-11 cursor-pointer items-center"
+          className={`flex h-11 cursor-pointer items-center text-body whitespace-nowrap tnum ${on ? "font-bold underline underline-offset-4" : "font-medium"}`}
         >
-          <span
-            className={`flex h-9 items-center rounded-full px-3.5 text-label font-semibold whitespace-nowrap tnum ${on ? "bg-ink text-paper" : "border border-ink-soft/80 bg-paper-fill"}`}
-          >
-            {dayText(day)}
-          </span>
+          {dayText(day)}
         </button>
         {!allDay && (
           <input
@@ -760,23 +757,26 @@ function TodoSheet({
                 if (start === end && v < from) setFrom(shiftHour(v, -1));
               }
             }}
-            className="field field-box h-9 min-w-0 rounded-full border border-ink-soft/80 bg-paper-fill px-3 text-input font-semibold tnum"
+            className="field ml-3 h-11 min-w-0 bg-transparent text-right text-input font-medium tnum"
           />
         )}
       </div>
     );
   };
-  const toggle = (label: string, on: boolean, onColor: string, onClick: () => void) => (
+  const toggle = (label: string, on: boolean, purple: boolean, first: boolean, onClick: () => void) => (
     <button
       type="button"
-      aria-pressed={on}
+      role="switch"
+      aria-checked={on}
       onClick={onClick}
-      className="flex h-11 cursor-pointer items-center"
+      className={`flex min-h-[50px] w-full cursor-pointer items-center text-left text-body font-semibold ${first ? "" : "border-t border-line-soft"}`}
     >
+      <span className={`flex-1 ${purple ? "text-together" : ""}`}>{label}</span>
       <span
-        className={`flex h-9 items-center rounded-full border px-4 text-label font-semibold ${on ? onColor : "border-ink-soft/80 bg-paper-fill"}`}
+        aria-hidden="true"
+        className={`flex h-7 w-[46px] items-center rounded-full p-0.5 transition-colors ${on ? (purple ? "bg-together" : "bg-ink") : "bg-rule"}`}
       >
-        {label}
+        <span className={`h-6 w-6 rounded-full bg-card transition-transform ${on ? "translate-x-[18px]" : ""}`} />
       </span>
     </button>
   );
@@ -817,7 +817,8 @@ function TodoSheet({
             {countChars(text)}/{TODO_MAX}
           </span>
         </div>
-        <div className="mt-3">
+        <div className="mt-3.5 rounded-card bg-paper-deep px-3.5">
+          {toggle("종일", allDay, false, true, () => setAllDay((v) => !v))}
           {row("start")}
           {row("end")}
         </div>
@@ -832,28 +833,13 @@ function TodoSheet({
             onPick={pickDay}
           />
         )}
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={allDay}
-          onClick={() => setAllDay((v) => !v)}
-          className="flex h-11 cursor-pointer items-center gap-2 text-label font-semibold"
-        >
-          <span
-            aria-hidden="true"
-            className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] border-ink ${allDay ? "bg-ink text-paper" : ""}`}
-          >
-            {allDay && <Icon name="check" size={12} />}
-          </span>
-          종일
-        </button>
         {canShare && (
-          <div className="flex flex-wrap gap-2">
-            {toggle("공통", shared, "border-together bg-together text-card", () => {
+          <div className="mt-3.5 rounded-card bg-paper-deep px-3.5">
+            {toggle("공통", shared, true, true, () => {
               setShared((v) => !v);
               setHidden(false);
             })}
-            {toggle("상대에게 숨기기", hidden, "border-ink bg-ink text-paper", () => {
+            {toggle("상대에게 숨기기", hidden, false, false, () => {
               setHidden((v) => !v);
               setShared(false);
             })}
