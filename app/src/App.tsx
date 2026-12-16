@@ -7,7 +7,8 @@ import { InkFilterDefs } from './components/Receipt';
 import { Button, Notice } from './components/ui';
 import { parseRoute, routePath, routeTitle, type Route } from './lib/route';
 import { todayIso } from './lib/dates';
-import { backend, lastProvider, loginFailed, loginReturn, pendingInvite, pendingStep, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
+import { firstDay, lastDay, monthOf } from './lib/calendar';
+import { backend, lastProvider, lastSession, peekView, putView, loginFailed, loginReturn, pendingInvite, pendingStep, type Position, type Profile, type ReceiptRec, type RoomInfo, type User } from './services';
 import type { Receipt } from './data';
 import { DevPersonSwitch } from './components/DevPersonSwitch';
 import { resumeStep } from './lib/start';
@@ -61,8 +62,18 @@ const START_SCREENS: Route['name'][] = ['intro', 'nickname', 'gender', 'annivers
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname, todayIso()));
-  const [boot, setBoot] = useState(true);
-  const [sess, setSess] = useState<Session>({ user: null, profile: null, room: null });
+  // 지난번에 쓰던 사람이면 그 정보로 바로 열고, 확인은 뒤에서 한다 (2026-12-16 처음 로딩). 로그인하고 돌아온 때·초대 링크는 예전처럼 확인부터
+  const [quick] = useState<Session | null>(() => {
+    if (loginReturn.waiting() || parseRoute(window.location.pathname).name === 'invite') return null;
+    const s = lastSession.get();
+    if (!s) return null;
+    lastSession.set(s);
+    return s;
+  });
+  const [boot, setBoot] = useState(!quick);
+  const [sess, setSessRaw] = useState<Session>(quick ?? { user: null, profile: null, room: null });
+  // 달라진 게 없으면 화면을 다시 그리지 않는다
+  const setSess = useCallback((next: Session) => setSessRaw((o) => (JSON.stringify(o) === JSON.stringify(next) ? o : next)), []);
 
   const navigate: Nav = useCallback((r, opts) => {
     const url = routePath(r);
@@ -87,16 +98,17 @@ export default function App() {
 
   const loadSession = useCallback(async (): Promise<Session> => {
     const user = await backend.getUser();
-    const profile = user ? await backend.getProfile() : null;
-    // 방을 못 불러온 것(연결 문제)을 "방 없음"으로 착각하지 않게, 실패는 그대로 던진다
-    const room: RoomInfo | null = profile ? await backend.getMyRoom() : null;
-    return { user, profile, room };
+    // 방을 못 불러온 것(연결 문제)을 "방 없음"으로 착각하지 않게, 실패는 그대로 던진다. 둘은 같이 묻는다
+    const [profile, myRoom] = user ? await Promise.all([backend.getProfile(), backend.getMyRoom()]) : [null, null];
+    const next: Session = { user, profile, room: profile ? myRoom : null };
+    lastSession.set(next);
+    return next;
   }, []);
   const refreshSession = useCallback(async (): Promise<Session> => {
     const next = await loadSession();
     setSess(next);
     return next;
-  }, [loadSession]);
+  }, [loadSession, setSess]);
   /** 사람·방 정보를 다시 읽고 그 화면으로. 둘을 한 번에 바꿔 중간에 다른 화면으로 튀지 않게 한다 (처음 들어오는 길) */
   const enter = useCallback(
     async (to: Route) => {
@@ -104,16 +116,16 @@ export default function App() {
       setSess(next);
       navigate(to, { replace: true });
     },
-    [loadSession, navigate],
+    [loadSession, navigate, setSess],
   );
 
   // 랜딩(로고): 로그인 전 상태로 앱을 처음 열었을 때만. 초대 링크로 들어온 사람은 바로 초대 화면으로
-  const [splash, setSplash] = useState<'wait' | 'show' | 'done'>('wait');
+  const [splash, setSplash] = useState<'wait' | 'show' | 'done'>(quick ? 'done' : 'wait');
   const endSplash = useCallback(() => setSplash('done'), []);
 
   const [bootErr, setBootErr] = useState(false);
   const bootUp = useCallback(() => {
-    setBoot(true);
+    if (!quick) setBoot(true);
     refreshSession()
       .then(async (s) => {
         // 서버 모드: 카카오·구글에서 돌아왔으면 로그인 직후 할 일(닉네임 저장·방 만들기)을 마치고 그 화면으로 (2026-12-15).
@@ -128,9 +140,9 @@ export default function App() {
         setBootErr(false);
         setSplash((v) => (v === 'wait' ? (s.user || parseRoute(window.location.pathname).name === 'invite' ? 'done' : 'show') : v));
       })
-      .catch(() => setBootErr(true))
+      .catch(() => !quick && setBootErr(true)) // 지난 내용을 보고 있으면 그대로 둔다
       .finally(() => setBoot(false));
-  }, [refreshSession, loadSession, navigate]);
+  }, [refreshSession, loadSession, navigate, setSess, quick]);
   useEffect(() => {
     bootUp();
   }, [bootUp]);
@@ -152,6 +164,23 @@ export default function App() {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [refreshSession]);
+
+  // 홈을 보는 동안 이번 달 캘린더를 미리 불러 둔다 (처음 눌러도 바로 보이게, 2026-12-16)
+  const roomId = sess.room?.id;
+  useEffect(() => {
+    if (boot || !roomId) return;
+    const id = window.setTimeout(() => {
+      const ym = monthOf(todayIso());
+      if (peekView('month', ym) && peekView('todos')) return;
+      Promise.all([backend.listEntries(firstDay(ym), lastDay(ym)), backend.listTodos()])
+        .then(([es, ts]) => {
+          putView('month', ym, es, true);
+          putView('todos', '', ts, true);
+        })
+        .catch(() => {}); // 캘린더를 열 때 다시 부른다
+    }, 800);
+    return () => window.clearTimeout(id);
+  }, [boot, roomId]);
 
   // 화면이 바뀌면 탭 제목을 '{화면 이름} - 우리두리'로 바꾸고, 새 화면의 제목(h1)으로 초점을 옮긴다 [03-2.4.2, 03-2.4.3]
   const screenRef = useRef<HTMLDivElement>(null);
@@ -198,7 +227,8 @@ export default function App() {
     const who = { me, meName: sess.profile.nickname, meGender: sess.profile.gender, partner };
     return (
       <NavContext.Provider value={navigate}>
-        <div ref={screenRef} key={key} className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
+        {/* Dear Diary는 날짜를 바꿔도 새로 켜지 않고 내용만 바꾼다 (2026-12-16) */}
+        <div ref={screenRef} key={route.name === 'diaryDay' ? 'diary' : key} className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-paper">
           {route.name === 'news' && <HomeScreen partner={partner} />}
           {route.name === 'calendar' && <CalendarScreen who={who} roomCreatedAt={sess.room.createdAt} />}
           {route.name === 'diaryDay' && <DiaryScreen date={route.date} who={who} />}

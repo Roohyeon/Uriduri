@@ -2,7 +2,7 @@
 // 기준: prd v7 6-2, 핸드오프 4·5·7·8장, 시안 design/uriduri/ui/src/screens/Diary.tsx, dev/uriduri/prompts/02-Dear-Diary.md
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { backend, type DiaryWeek, type Entry, type Gender, type Member, type PreparedPhoto, type Reply } from '../../services';
+import { backend, peekView, putView, type DiaryWeek, type Entry, type Gender, type Member, type PreparedPhoto, type Reply } from '../../services';
 import { preparePhoto } from '../../services/photos';
 import { todayIso, type IsoDate } from '../../lib/dates';
 import { clampDay, datelineEn, dayCellLabel, fmtTime, isValidReply, isValidTitle, mondayOf, weekDays, DIARY_LIMITS, WEEK_EN } from '../../lib/diary';
@@ -10,7 +10,7 @@ import { addDays } from '../../lib/dates';
 import { countChars } from '../../lib/text';
 import { useSwipe } from '../../lib/useSwipe';
 import { useNav } from '../../components/v7/nav';
-import { BottomNav, Busy, Dateline, Dialog, Icon, Masthead, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
+import { BottomNav, Busy, Dateline, Dialog, Icon, MainHeader, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
 import { flash } from './diaryFlash';
 
 export type Who = { me: string; meName: string; meGender?: Gender; partner?: Member };
@@ -39,25 +39,35 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   useEffect(() => setWs(mondayOf(picked)), [picked]);
 
   /* ───────── 데이터 ───────── */
-  const [weeks, setWeeks] = useState<Record<IsoDate, DiaryWeek>>({});
+  const [weeks, setWeeks] = useState<Record<IsoDate, DiaryWeek>>(() => {
+    const seen = peekView<DiaryWeek>('week', mondayOf(picked)); // 지난번에 본 주는 바로 (2026-12-16)
+    return seen ? { [mondayOf(picked)]: seen } : {};
+  });
   const [loadErr, setLoadErr] = useState(false);
+  const [fresh, setFresh] = useState(false); // 새 내용을 한 번이라도 불러왔는지 (맨 아래로 맞추기용)
   const want = useMemo(() => [...new Set([mondayOf(picked), ws])], [picked, ws]);
   const wantRef = useRef(want);
   wantRef.current = want;
   const reload = useCallback(async (mondays: IsoDate[] = wantRef.current) => {
     try {
       const got = await Promise.all(mondays.map((m) => backend.listWeek(m)));
+      mondays.forEach((m, i) => putView('week', m, got[i], m === mondayOf(todayIso())));
       setWeeks((old) => {
         const next = { ...old };
         mondays.forEach((m, i) => (next[m] = got[i]));
         return next;
       });
       setLoadErr(false);
+      setFresh(true);
     } catch {
       setLoadErr(true);
     }
   }, []);
   useEffect(() => {
+    setWeeks((old) => {
+      const seen = want.filter((m) => !old[m]).map((m) => [m, peekView<DiaryWeek>('week', m)] as const).filter(([, w]) => w);
+      return seen.length ? { ...old, ...(Object.fromEntries(seen) as Record<IsoDate, DiaryWeek>) } : old;
+    });
     void reload(want);
   }, [want, reload]);
   // 상대(다른 창)가 저장하면 새로 고침 없이 다시 그린다
@@ -75,12 +85,12 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
       const k = `${e.photoPath}@${e.updatedAt}`;
       if (urls[k]) continue;
       backend
-        .entryPhotoUrl(e.photoPath)
+        .entryPhotoUrl(e.photoPath, e.updatedAt)
         .then((u) => setUrls((o) => ({ ...o, [k]: u })))
         .catch(() => {});
     }
   }, [dayEntries]); // eslint-disable-line react-hooks/exhaustive-deps
-  const photoOf = (e: Entry) => urls[`${e.photoPath}@${e.updatedAt}`];
+  const photoOf = (e: Entry) => urls[`${e.photoPath}@${e.updatedAt}`] ?? backend.peekEntryPhotoUrl(e.photoPath, e.updatedAt);
 
   /* ───────── 화면 상태 ───────── */
   const [ui, setUi] = useState<Ui>({ kind: 'none' });
@@ -90,6 +100,11 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const [posted] = useState(() => flash.peekPosted());
   useEffect(() => flash.clearPosted(), []);
   const writing = !!editing;
+  // 날짜를 바꾸면 열려 있던 판·고치기를 닫는다 (이 화면은 날짜가 바뀌어도 새로 켜지지 않는다)
+  useEffect(() => {
+    setUi({ kind: 'none' });
+    setEditing(null);
+  }, [picked]);
 
   useEffect(() => {
     if (loading) setStatus('불러오는 중');
@@ -102,15 +117,19 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
   const [showId] = useState(() => flash.peekShow());
   useEffect(() => flash.clearShow(), []);
   const shown = useRef(false);
+  const auto = useRef<{ day: IsoDate; top: number } | null>(null); // 마지막으로 맞춰 둔 자리
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || loading) return;
+    // 지난 내용을 먼저 보여 준 뒤 새 내용이 왔을 때: 그사이 직접 움직였거나 홈에서 온 카드를 보고 있으면 건드리지 않는다
+    if (auto.current?.day === picked && (shown.current || Math.abs(el.scrollTop - auto.current.top) > 4)) return;
     const card = showId && !shown.current ? el.querySelector<HTMLElement>(`[data-entry="${showId}"]`) : null;
     if (card) {
       shown.current = true;
       el.scrollTop += card.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
     } else el.scrollTop = el.scrollHeight;
-  }, [loading, picked, showId]);
+    auto.current = { day: picked, top: el.scrollTop };
+  }, [loading, picked, showId, fresh]);
 
   const pick = (d: IsoDate) => nav({ name: 'diaryDay', date: d });
   const moveWeek = (n: number) => setWs((w) => {
@@ -230,10 +249,9 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
 
   return (
     <Screen>
-      <Masthead title="Dear Diary" />
-      <div className="flex items-center justify-between pr-1">
+      <MainHeader title="Dear Diary">
         <Dateline text={datelineEn(picked)} />
-        <div className="flex shrink-0">
+        <div className="mr-1 ml-auto flex shrink-0">
           <button type="button" aria-label="지난주" onClick={() => moveWeek(-1)} className="flex h-11 w-11 cursor-pointer items-center justify-center">
             <Icon name="back" size={20} />
           </button>
@@ -247,7 +265,7 @@ export function DiaryScreen({ date, who }: { date: string; who: Who }) {
             <Icon name="next" size={20} />
           </button>
         </div>
-      </div>
+      </MainHeader>
       <div ref={stripRef}>
         <WeekStrip start={ws} picked={picked} today={today} days={new Set((weeks[ws]?.entries ?? []).map((e) => e.date))} onPick={pick} />
       </div>

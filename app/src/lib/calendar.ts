@@ -60,9 +60,9 @@ export function entriesByDay<E extends { date: IsoDate; createdAt: number }>(ent
   return out;
 }
 
-/** 칸 이름 (핸드오프 8장): '12월 7일, 기록 2개, 할 일 있음, 오늘' */
-export function dayCellName(iso: IsoDate, count: number, hasTodo: boolean, today: IsoDate): string {
-  return `${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일${count ? `, 기록 ${count}개` : ''}${hasTodo ? ', 할 일 있음' : ''}${iso === today ? ', 오늘' : ''}`;
+/** 칸 이름 (핸드오프 8장): '12월 7일, 기록 2개, 할 일 꽃 사기, 오늘' — 칸에 보이는 일정 글자도 읽어 준다 (2026-12-16) */
+export function dayCellName(iso: IsoDate, count: number, todos: string[], today: IsoDate): string {
+  return `${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일${count ? `, 기록 ${count}개` : ''}${todos.length ? `, 할 일 ${todos.join(', ')}` : ''}${iso === today ? ', 오늘' : ''}`;
 }
 
 /* ───────── 할 일 ───────── */
@@ -114,31 +114,25 @@ export function todoDateText(t: { date: IsoDate; endDate?: IsoDate; done: boolea
   return { text: monthOf(t.date) === ym ? `${d}일` : `${+t.date.slice(5, 7)}월 ${d}일`, late: false };
 }
 
-/** 할 일 점을 찍을 날 (그 달의 못 한 하루짜리 일. 연속 일정은 띠로) */
-export function todoDays(todos: { date: IsoDate; endDate?: IsoDate; done: boolean }[], ym: YearMonth): Set<IsoDate> {
-  return new Set(todos.filter((t) => !t.done && todoEnd(t) === t.date && monthOf(t.date) === ym).map((t) => t.date));
-}
-
-export const BAND_LANES = 2; // 한 주에 겹쳐 그리는 띠는 두 줄까지 (칸이 작다)
 export type Band = { id: string; row: number; from: number; to: number; lane: number; openLeft: boolean; openRight: boolean };
 
-/** 연속 일정 띠 (2026-12-15 대표 결정): 달력 줄(주)마다 조각. from·to는 0~6 칸, openLeft·openRight는 앞뒤 주로 이어짐 */
-export function todoBands(todos: { id: string; date: IsoDate; endDate?: IsoDate; done: boolean }[], cells: (IsoDate | null)[]): Band[] {
-  const ranges = todos
-    .filter((t) => !t.done && todoEnd(t) !== t.date)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : todoEnd(b) < todoEnd(a) ? -1 : 1));
+/** 달력 칸의 일정 글자 (2026-12-16 대표 요청: 하루짜리·끝낸 일도, 겹치면 아래로 모두 쌓는다): 달력 줄(주)마다 조각. from·to는 0~6 칸, openLeft·openRight는 앞뒤 주로 이어짐 */
+export function todoBands(todos: { id: string; date: IsoDate; endDate?: IsoDate; createdAt?: number }[], cells: (IsoDate | null)[]): Band[] {
+  const days = (t: { date: IsoDate; endDate?: IsoDate }) => daysBetween(t.date, todoEnd(t));
+  // 먼저 시작한 것 → 긴 것 → 먼저 적은 것
+  const list = [...todos].sort((a, b) => daysBetween(b.date, a.date) || days(b) - days(a) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
   const out: Band[] = [];
   for (let row = 0; row * 7 < cells.length; row++) {
     const week = cells.slice(row * 7, row * 7 + 7);
-    const used: [number, number][][] = Array.from({ length: BAND_LANES }, () => []);
-    for (const t of ranges) {
+    const used: [number, number][][] = [];
+    for (const t of list) {
       const end = todoEnd(t);
       const cols = week.map((d, c) => (d && d >= t.date && d <= end ? c : -1)).filter((c) => c >= 0);
       if (!cols.length) continue;
       const from = cols[0];
       const to = cols[cols.length - 1];
-      const lane = used.findIndex((l) => l.every(([a, b]) => to < a || from > b));
-      if (lane < 0) continue;
+      let lane = used.findIndex((l) => l.every(([a, b]) => to < a || from > b));
+      if (lane < 0) lane = used.push([]) - 1;
       used[lane].push([from, to]);
       out.push({ id: t.id, row, from, to, lane, openLeft: week[from]! > t.date, openRight: week[to]! < end });
     }

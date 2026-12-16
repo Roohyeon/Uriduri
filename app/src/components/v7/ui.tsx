@@ -2,7 +2,7 @@
 // 바뀐 점: 화면 이동은 useNav(주소), Photo는 실제 사진(src)을 보여 준다, Sheet는 끌어내려 닫을 수 있다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { todayIso } from '../../lib/dates';
-import { useNav } from './nav';
+import { settingsBack, useNav } from './nav';
 
 /* ---------- 아이콘: 22px 선 아이콘, 굵기 1.7 ---------- */
 const PATHS: Record<string, ReactNode> = {
@@ -95,6 +95,17 @@ export function Masthead({ title, left, right, line = true }: { title: string; l
       </div>
       {line && <div className="mx-4 border-t border-ink" />}
     </header>
+  );
+}
+
+/** 홈 · 캘린더 · Dear Diary가 함께 쓰는 위쪽 틀 (2026-12-16 대표 요청): 제호 줄 → 선 → 44px 한 줄. 화면마다 이름과 이 줄의 내용만 다르다 */
+export function MainHeader({ title, children }: { title: string; children: ReactNode }) {
+  const nav = useNav();
+  return (
+    <>
+      <Masthead title={title} right={<IconButton icon="gear" label="설정" onClick={() => settingsBack.open(nav)} />} />
+      <div className="relative flex h-11 shrink-0 items-center">{children}</div>
+    </>
   );
 }
 

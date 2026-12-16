@@ -13,7 +13,7 @@ import {
   Busy,
   Dialog,
   Icon,
-  Masthead,
+  MainHeader,
   NAV_CLEARANCE,
   NamePill,
   Photo,
@@ -37,7 +37,6 @@ import {
   monthTitleEn,
   todoBands,
   todoDateText,
-  todoDays,
   todoEnd,
   todoGroups,
   type YearMonth,
@@ -46,7 +45,7 @@ import { addDays, todayIso, toIso, type IsoDate } from "../../lib/dates";
 import { getCalendarStart, weekHeads } from "../../lib/calendarStart";
 import { clip, countChars, isValidText } from "../../lib/text";
 import { useSwipe } from "../../lib/useSwipe";
-import { backend, type Entry, type Todo, type TodoMore } from "../../services";
+import { backend, peekView, putView, type Entry, type Todo, type TodoMore } from "../../services";
 import type { Who } from "./DiaryScreen";
 
 /** 보던 달은 이 화면의 기록(history.state)에 둔다: 뒤로 가기로 돌아오면 그 달, 다른 탭에서 하단 메뉴로 새로 들어오면 이번 달 */
@@ -102,7 +101,8 @@ export function CalendarScreen({
 
   /* ───────── 데이터: 기록은 읽기만, 할 일은 이 화면에서 ───────── */
   const [entries, setEntries] = useState<Record<YearMonth, Entry[]>>({});
-  const [todos, setTodos] = useState<Todo[] | null>(null);
+  // 지난번에 본 것은 바로 (2026-12-16)
+  const [todos, setTodos] = useState<Todo[] | null>(() => peekView<Todo[]>("todos") ?? null);
   // 불러오기 실패는 그 달에만 (다른 달로 넘어가면 새로 불러오는 중)
   const [errYm, setErrYm] = useState<YearMonth | null>(null);
   const loadErr = errYm === ym;
@@ -117,6 +117,8 @@ export function CalendarScreen({
         backend.listEntries(firstDay(want), lastDay(want)),
         backend.listTodos(),
       ]);
+      putView("month", want, es, want === monthOf(todayIso()));
+      if (n === seq.current) putView("todos", "", ts, true);
       setEntries((o) => ({ ...o, [want]: es }));
       // 할 일은 마지막으로 부른 것만 (먼저 부른 느린 응답이 방금 바꾼 체크를 되돌리지 않게)
       if (n === seq.current) setTodos(ts);
@@ -131,10 +133,9 @@ export function CalendarScreen({
   // 상대(다른 창)가 기록을 올리거나 할 일을 바꾸면 다시 그린다
   useEffect(() => backend.onChange(() => void reload()), [reload]);
 
-  const monthEntries = entries[ym];
+  const monthEntries = entries[ym] ?? peekView<Entry[]>("month", ym);
   const loading = !monthEntries || !todos;
   const days = useMemo(() => entriesByDay(monthEntries ?? []), [monthEntries]);
-  const dots = useMemo(() => todoDays(todos ?? [], ym), [todos, ym]);
   // 지난달 이전의 못 한 일을 여기서 끝내면, 이 달을 보는 동안은 끝낸 일로 남긴다 (잘못 눌러도 되돌릴 수 있게)
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setKept(new Set()), [ym]);
@@ -150,11 +151,14 @@ export function CalendarScreen({
       const k = `${e.photoPath}@${e.updatedAt}`;
       if (urls[k]) continue;
       backend
-        .entryPhotoUrl(e.photoPath)
+        .entryPhotoUrl(e.photoPath, e.updatedAt)
         .then((u) => setUrls((o) => ({ ...o, [k]: u })))
         .catch(() => {}); // 못 부르면 photo-empty 자리
     }
   }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const photoOf = (e: Entry) =>
+    urls[`${e.photoPath}@${e.updatedAt}`] ??
+    backend.peekEntryPhotoUrl(e.photoPath, e.updatedAt);
 
   /* ───────── 알림 ───────── */
   const [status, setStatus] = useState<string | undefined>();
@@ -220,28 +224,20 @@ export function CalendarScreen({
   useSwipe(mainRef, { onLeft: () => nav({ name: "news" }), from: (t) => !gridRef.current?.contains(t) });
 
   const cells = monthCells(ym, getCalendarStart());
-  // 연속 일정 띠 (2026-12-15 대표 결정): 줄마다 조각. 띠가 지나는 칸은 점을 띠 위로 올린다
+  // 칸 아래 일정 글자 (2026-12-16 대표 요청): 주마다 조각. 연속 일정은 띠로 이어진다
   const bands = useMemo(() => todoBands(todos ?? [], cells), [todos, cells.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const bandLanes = new Map<IsoDate, number>();
-  for (const b of bands)
-    for (let c = b.from; c <= b.to; c++) {
-      const iso = cells[b.row * 7 + c]!;
-      bandLanes.set(iso, Math.max(bandLanes.get(iso) ?? 0, b.lane + 1));
-    }
+  const todoById = useMemo(() => new Map((todos ?? []).map((t) => [t.id, t])), [todos]);
+  const namesOn = (row: number, col: number) =>
+    bands.filter((b) => b.row === row && b.from <= col && col <= b.to).map((b) => todoById.get(b.id)!.text);
   const canEdit = (t: Todo) => t.authorId === who.me || !!t.shared;
   const isThisMonth = ym === thisYm;
   const [y, m] = ym.split("-").map(Number);
 
   return (
     <Screen>
-      <Masthead title="Calendar" />
-      <main
-        ref={mainRef}
-        className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 ${NAV_CLEARANCE} [&>*]:shrink-0`}
-        aria-busy={loading || undefined}
-      >
+      <MainHeader title="Calendar">
         {/* < 달 > 은 가운데, [오늘]은 오른쪽 끝 (2026-12-14 사용자 요청) */}
-        <div className="relative flex h-14 items-center justify-center">
+        <div className="flex flex-1 items-center justify-center">
           <div className="flex items-center">
             <button
               type="button"
@@ -273,7 +269,7 @@ export function CalendarScreen({
             <button
               type="button"
               onClick={() => setYm(thisYm)}
-              className="absolute top-1/2 right-0 flex h-11 -translate-y-1/2 cursor-pointer items-center"
+              className="absolute top-1/2 right-4 flex h-11 -translate-y-1/2 cursor-pointer items-center"
             >
               <span className="flex h-7 items-center rounded-full bg-paper-fill px-3 text-label font-semibold">
                 오늘
@@ -281,7 +277,12 @@ export function CalendarScreen({
             </button>
           )}
         </div>
-
+      </MainHeader>
+      <main
+        ref={mainRef}
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 ${NAV_CLEARANCE} [&>*]:shrink-0`}
+        aria-busy={loading || undefined}
+      >
         <Status text={status} />
         {loadErr && loading && (
           <div className="flex flex-col items-center gap-2 pb-4">
@@ -315,74 +316,83 @@ export function CalendarScreen({
             ))}
           </div>
           {Array.from({ length: cells.length / 7 }, (_, r) => (
-            <div key={r} className="relative grid grid-cols-7 gap-1">
-              {cells.slice(r * 7, r * 7 + 7).map((iso, i) => {
-                if (!iso) return <span key={i} aria-hidden="true" />;
-                if (loading)
+            /* 한 주: 정사각 날짜 칸 아래로 일정 글자가 쌓인다. 누르는 자리(버튼)는 글자까지 덮는다 (2026-12-16 대표 요청) */
+            <div key={r} className="relative">
+              <div className="absolute inset-0 grid grid-cols-7 gap-1">
+                {cells.slice(r * 7, r * 7 + 7).map((iso, i) => {
+                  if (!iso) return <span key={i} aria-hidden="true" />;
+                  if (loading)
+                    return (
+                      <Busy key={i} className="aspect-square rounded-photo" />
+                    );
+                  const day = days.get(iso);
+                  const n = day?.count ?? 0;
+                  const future = iso > today;
+                  const isToday = iso === today;
                   return (
-                    <Busy key={i} className="aspect-square rounded-photo" />
-                  );
-                const day = days.get(iso);
-                const n = day?.count ?? 0;
-                const future = iso > today;
-                const isToday = iso === today;
-                const dot = dots.has(iso);
-                const lanes = bandLanes.get(iso) ?? 0;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-disabled={future || undefined}
-                    aria-label={dayCellName(iso, n, dot || lanes > 0, today)}
-                    aria-current={isToday ? "date" : undefined}
-                    onClick={() =>
-                      !future && nav({ name: "diaryDay", date: iso })
-                    }
-                    className="relative aspect-square cursor-pointer overflow-hidden rounded-photo aria-disabled:cursor-default"
-                  >
-                    {day && (
-                      <Photo
-                        src={
-                          urls[`${day.first.photoPath}@${day.first.updatedAt}`]
-                        }
-                        className="absolute inset-0"
-                      />
-                    )}
-                    {/* 날짜는 왼쪽 위, 점은 아래 가운데. 320px 칸(약 38px)에서도 겹치지 않게 작게 둔다 (2026-12-14 사용자 요청) */}
-                    {/* 날짜 글자: 동그라미 배경 없이. 사진 위에서는 흰 글자 + 그림자 (2026-12-14 사용자 결정 A).
-                        오늘은 굵게 */}
-                    <span
-                      className={`absolute top-0.5 left-0.5 flex h-[18px] min-w-[18px] items-center justify-center px-1 text-tiny tnum ${future ? "opacity-35" : ""} ${isToday || n ? "font-bold" : ""} ${n ? "text-paper" : ""}`}
-                      style={n ? { textShadow: "0 1px 3px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.9)" } : undefined}
+                    <button
+                      key={i}
+                      type="button"
+                      aria-disabled={future || undefined}
+                      aria-label={dayCellName(iso, n, namesOn(r, i), today)}
+                      aria-current={isToday ? "date" : undefined}
+                      onClick={() =>
+                        !future && nav({ name: "diaryDay", date: iso })
+                      }
+                      className="flex h-full min-w-0 cursor-pointer flex-col justify-start rounded-photo aria-disabled:cursor-default"
                     >
-                      {+iso.slice(8, 10)}
-                    </span>
-                    {/* 기록이 있거나 할 일이 있으면 같은 점 하나 (2026-12-14 사용자 요청: 투두 표시로 통일, 개수 표시 뺌) */}
-                    {(dot || n > 0) && (
-                      <span aria-hidden="true" className="absolute inset-x-0 bottom-1 flex justify-center" style={lanes ? { bottom: 4 + lanes * 5 } : undefined}>
-                        {/* 사진 위 점은 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장 실제 사진 확인) */}
-                        <span className={`h-1 w-1 rounded-full ${n ? "bg-card ring-[1.5px] ring-ink/75" : "bg-ink"}`} />
+                      <span className="relative block aspect-square w-full shrink-0 overflow-hidden rounded-photo">
+                        {day && (
+                          <Photo
+                            src={photoOf(day.first)}
+                            className="absolute inset-0"
+                          />
+                        )}
+                        {/* 날짜 글자: 왼쪽 위, 동그라미 배경 없이. 사진 위에서는 흰 글자 + 그림자 (2026-12-14 사용자 결정 A).
+                            오늘은 굵게 */}
+                        <span
+                          className={`absolute top-0.5 left-0.5 flex h-[18px] min-w-[18px] items-center justify-center px-1 text-tiny tnum ${future ? "opacity-35" : ""} ${isToday || n ? "font-bold" : ""} ${n ? "text-paper" : ""}`}
+                          style={n ? { textShadow: "0 1px 3px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.9)" } : undefined}
+                        >
+                          {+iso.slice(8, 10)}
+                        </span>
+                        {/* 기록이 있는 날의 점. 사진 위 점은 밝은 사진에서도 보이게 얇은 진한 테두리 (핸드오프 9장).
+                            할 일 점은 칸 아래 글자로 바뀌었다 (2026-12-16) */}
+                        {n > 0 && (
+                          <span aria-hidden="true" className="absolute inset-x-0 bottom-1 flex justify-center">
+                            <span className="h-1 w-1 rounded-full bg-card ring-[1.5px] ring-ink/75" />
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-              {!loading &&
-                bands
-                  .filter((b) => b.row === r)
-                  .map((b) => (
-                    /* 띠: 칸 아래쪽에 가는 줄. 이어지는 쪽은 모서리를 둥글리지 않는다. 사진 위에서도 보이게 흰 테두리 */
-                    <span
-                      key={`${b.id}-${r}`}
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute h-[3px] bg-ink ring-1 ring-card ${b.openLeft ? "" : "rounded-l-full"} ${b.openRight ? "" : "rounded-r-full"}`}
-                      style={{
-                        bottom: 3 + b.lane * 5,
-                        left: `calc((100% - 24px) / 7 * ${b.from} + ${b.from * 4}px + ${b.openLeft ? 0 : 3}px)`,
-                        width: `calc((100% - 24px) / 7 * ${b.to - b.from + 1} + ${(b.to - b.from) * 4}px - ${(b.openLeft ? 0 : 3) + (b.openRight ? 0 : 3)}px)`,
-                      }}
-                    />
-                  ))}
+                    </button>
+                  );
+                })}
+              </div>
+              <div aria-hidden="true" className="pointer-events-none relative">
+                {/* 날짜 칸 높이만큼 자리 */}
+                <div className="grid grid-cols-7 gap-1">
+                  <span className="aspect-square" />
+                </div>
+                {!loading && (
+                  <div className="grid grid-cols-7 items-start gap-x-1 gap-y-0.5 pt-0.5 pb-1">
+                    {bands
+                      .filter((b) => b.row === r)
+                      .map((b) => {
+                        const t = todoById.get(b.id)!;
+                        const gender = t.authorId === who.me ? who.meGender : who.partner?.gender;
+                        return (
+                          <span
+                            key={b.id}
+                            className={`clamp-2 px-[3px] py-px text-meta leading-[14px] tracking-[-0.02em] break-all ${gender === "male" ? "bg-pill-blue" : "bg-pill-pink"} ${b.openLeft ? "" : "rounded-l-[4px]"} ${b.openRight ? "" : "rounded-r-[4px]"} ${t.done ? "text-ink-soft line-through" : ""}`}
+                            style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1 }}
+                          >
+                            {t.text}
+                          </span>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -875,7 +885,7 @@ function MiniMonth({
               type="button"
               disabled={past}
               aria-pressed={on}
-              aria-label={dayCellName(iso, 0, false, today)}
+              aria-label={dayCellName(iso, 0, [], today)}
               onClick={() => onPick(iso)}
               className="flex h-11 cursor-pointer items-center justify-center disabled:cursor-default"
             >

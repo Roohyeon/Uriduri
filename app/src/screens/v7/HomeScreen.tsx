@@ -3,13 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNav } from '../../components/v7/nav';
 import { useInviteShare } from '../../components/v7/useInviteShare';
-import { BottomNav, Busy, Dateline, Icon, IconButton, Masthead, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Status } from '../../components/v7/ui';
+import { BottomNav, Busy, Dateline, Icon, MainHeader, NAV_CLEARANCE, Photo, PrimaryButton, Screen, Status } from '../../components/v7/ui';
 import { todayIso } from '../../lib/dates';
 import { datelineEn, mondayOf } from '../../lib/diary';
 import { homePage, type HomePage } from '../../lib/home';
 import { useSwipe } from '../../lib/useSwipe';
-import { backend, type Entry, type Member } from '../../services';
+import { backend, peekView, putView, type DiaryWeek, type Entry, type Member } from '../../services';
 import { flash } from './diaryFlash';
+
+/** 지난번에 본 이번 주 (있으면 기다리지 않고 바로) */
+const seenPage = (monday: string): HomePage<Entry> | null => {
+  const week = peekView<DiaryWeek>('week', monday);
+  return week ? homePage(week, monday) : null;
+};
 
 export function HomeScreen({ partner }: { partner?: Member }) {
   const nav = useNav();
@@ -30,7 +36,7 @@ export function HomeScreen({ partner }: { partner?: Member }) {
   const monday = mondayOf(today);
 
   /* ───────── 데이터: Dear Diary의 이번 주 기록을 읽기만 한다 ───────── */
-  const [page, setPage] = useState<HomePage<Entry> | null>(null);
+  const [page, setPage] = useState<HomePage<Entry> | null>(() => seenPage(monday));
   const [loadErr, setLoadErr] = useState(false);
   // 늦게 온 지난주 응답이 새 주(월요일 0시 넘김)를 덮지 않게, 지금 보는 주의 응답만 받는다
   const mondayRef = useRef(monday);
@@ -39,6 +45,7 @@ export function HomeScreen({ partner }: { partner?: Member }) {
     try {
       const week = await backend.listWeek(monday);
       if (mondayRef.current !== monday) return;
+      putView('week', monday, week, true);
       setPage(homePage(week, monday));
       setLoadErr(false);
     } catch {
@@ -46,9 +53,9 @@ export function HomeScreen({ partner }: { partner?: Member }) {
     }
   }, [monday]);
   useEffect(() => {
-    setPage(null);
+    setPage(seenPage(monday));
     void reload();
-  }, [reload]);
+  }, [reload, monday]);
   // 상대(다른 창)가 새로 올리거나 1면이 바뀌면 다시 그린다
   useEffect(() => backend.onChange(() => void reload()), [reload]);
 
@@ -61,12 +68,12 @@ export function HomeScreen({ partner }: { partner?: Member }) {
       const k = `${e.photoPath}@${e.updatedAt}`;
       if (urls[k]) continue;
       backend
-        .entryPhotoUrl(e.photoPath)
+        .entryPhotoUrl(e.photoPath, e.updatedAt)
         .then((u) => setUrls((o) => ({ ...o, [k]: u })))
         .catch(() => {}); // 못 부르면 photo-empty 자리
     }
   }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
-  const photoOf = (e: Entry) => urls[`${e.photoPath}@${e.updatedAt}`];
+  const photoOf = (e: Entry) => urls[`${e.photoPath}@${e.updatedAt}`] ?? backend.peekEntryPhotoUrl(e.photoPath, e.updatedAt);
 
   const loading = !alone && !page && !loadErr;
   const [status, setStatus] = useState<string | undefined>();
@@ -103,8 +110,9 @@ export function HomeScreen({ partner }: { partner?: Member }) {
   return (
     <div ref={rootRef} className="h-full">
       <Screen>
-        <Masthead title="The UriDuri Times" right={<IconButton icon="gear" label="설정" onClick={() => nav({ name: 'settings' })} />} />
-        <Dateline text={datelineEn(today)} />
+        <MainHeader title="The UriDuri Times">
+          <Dateline text={datelineEn(today)} />
+        </MainHeader>
         <div className="mx-4 border-t border-ink" />
 
         <main className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 ${NAV_CLEARANCE}`} aria-busy={loading || undefined}>

@@ -4,7 +4,7 @@ import { answer, dropEntry, isValidReply, isValidTitle, mondayOf, propose, DIARY
 import { addDays, isIsoDate } from '../lib/dates';
 import { isValidEnd } from '../lib/calendar';
 import { countChars, isValidText } from '../lib/text';
-import { entryPhotoUrl, putEntryPhoto, removeEntryPhoto } from './entryPhotos';
+import { entryPhotoUrl, peekEntryPhotoUrl, putEntryPhoto, removeEntryPhoto } from './entryPhotos';
 import { BackendError, type BackendV7, type Entry, type Front, type FrontProposal, type Heart, type Reply, type Todo } from './types';
 
 export type V7Tables = {
@@ -207,6 +207,7 @@ export function createLocalV7<DB extends V7Tables>({ load, save, me, roomId, fai
       return frontState(db, roomId(db)).fronts.find((f) => f.week === monday) ?? null;
     },
     entryPhotoUrl,
+    peekEntryPhotoUrl,
     onChange(cb) {
       // 같은 브라우저의 다른 창(상대)이 저장하면 storage 이벤트가 온다. 서버로 옮기면 실시간 구독으로 바꾼다
       const on = (e: StorageEvent) => {

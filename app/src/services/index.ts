@@ -3,12 +3,17 @@
 import { createLocalBackend, localPerson } from './local';
 import { usingSupabase } from './sbClient';
 import { createSupabaseBackend, LOGIN_RETURN_KEY } from './supabase';
-import type { Backend, Provider } from './types';
+import type { Backend, Profile, Provider, RoomInfo, User } from './types';
+import { peekView, putView, setViewOwner } from './viewCache';
 
 export const backend: Backend = usingSupabase() ? createSupabaseBackend() : createLocalBackend();
 
 /** 카카오·구글 화면에 다녀오는 중 (서버 모드). 돌아오면 App이 이어서 로그인을 마친다 */
 export const loginReturn = {
+  /** 다녀오는 중인지 보기만 한다 */
+  waiting: (): boolean => {
+    try { return !!localStorage.getItem(LOGIN_RETURN_KEY); } catch { return false; }
+  },
   take: (): Provider | null => {
     try {
       const v = localStorage.getItem(LOGIN_RETURN_KEY);
@@ -17,6 +22,18 @@ export const loginReturn = {
     } catch {
       return null;
     }
+  },
+};
+/** 지난번에 보던 사람·방 정보 (2026-12-16). 있으면 앱을 열 때 빈 화면으로 기다리지 않는다 */
+const viewer = () => (backend.mode === 'local' ? localPerson() : 'me');
+type Seen = { user: User | null; profile: Profile | null; room: RoomInfo | null };
+export const lastSession = {
+  get: (): Seen | undefined => peekView<Seen>('session', viewer()),
+  /** 로그인·방이 다 있을 때만 남기고, 아니면 이 기기에 남은 내용을 모두 지운다 */
+  set: (s: Seen) => {
+    const full = !!(s.user && s.profile?.gender && s.room);
+    setViewOwner(full ? `${s.user!.id}/${s.room!.id}` : null);
+    if (full) putView('session', viewer(), s, true);
   },
 };
 /** 다녀왔는데 로그인이 안 됐을 때(취소·오류) 로그인 화면에 지금 있는 실패 문구를 한 번 띄운다 */
@@ -36,6 +53,7 @@ export const loginFailed = {
   },
 };
 export * from './types';
+export { peekView, putView } from './viewCache';
 
 /** 이 기기에서 마지막으로 쓴 로그인 방식 (R1, D28) — 로그인 방식과 상관없이 기기에 남긴다 */
 // 로컬 모드는 한 브라우저에서 A·B 두 사람을 흉내 내므로 사람마다 따로 기억한다

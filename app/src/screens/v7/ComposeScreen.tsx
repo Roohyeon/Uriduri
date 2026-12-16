@@ -1,10 +1,10 @@
 // 새 기록 (v7) — 사진과 제목이 있어야 올릴 수 있다. 하단 메뉴는 숨는다.
 // 기준: prd v7 6-2, 핸드오프 5·7장, 시안 design/uriduri/ui/src/screens/Compose.tsx, 02-Dear-Diary 5장
 import { useEffect, useRef, useState } from 'react';
-import { backend, type PreparedPhoto } from '../../services';
+import { backend, peekView, putView, type DiaryWeek, type PreparedPhoto } from '../../services';
 import { isHeic, preparePhoto } from '../../services/photos';
 import { todayIso } from '../../lib/dates';
-import { clampDay, DIARY_LIMITS, isValidTitle } from '../../lib/diary';
+import { clampDay, DIARY_LIMITS, isValidTitle, mondayOf } from '../../lib/diary';
 import { countChars } from '../../lib/text';
 import { useNav } from '../../components/v7/nav';
 import { Dialog, Icon, IconButton, Photo, PrimaryButton, Screen, SoftButton, Status } from '../../components/v7/ui';
@@ -52,6 +52,9 @@ export function ComposeScreen({ date: wanted }: { date: string }) {
       setProgress(10);
       const e = await backend.addEntry({ date, title, body, photo: p, onProgress: (pct) => setProgress(10 + Math.round(pct * 0.9)) });
       setProgress(100);
+      // 기억해 둔 그 주에도 넣어 두어, 돌아가면 새 카드가 바로 보이게 (2026-12-16)
+      const week = peekView<DiaryWeek>('week', mondayOf(date));
+      if (week && !week.entries.some((x) => x.id === e.id)) putView('week', mondayOf(date), { ...week, entries: [...week.entries, e] });
       flash.setPosted(e.id);
       backToDiary();
     } catch {

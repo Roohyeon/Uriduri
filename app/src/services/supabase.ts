@@ -1,14 +1,14 @@
 // 서버 구현 (Supabase, 2026-12-15) — 설계 dev/uriduri/04-server.md, SQL app/supabase/migrations/0001_v7.sql.
 // 화면은 local.ts와 똑같은 Backend 모양으로 부른다. 막아야 할 것(남의 방·남의 글)은 서버의 RLS 규칙과 함수가 막는다.
 // v7 화면이 부르지 않는 예전(v6) 함수는 'not_in_v7' 오류로 둔다 (04-server.md 1장 목록).
-import type { PostgrestError } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type PostgrestError } from '@supabase/supabase-js';
 import { isValidReply, isValidTitle, DIARY_LIMITS } from '../lib/diary';
 import { addDays, isIsoDate, type IsoDate } from '../lib/dates';
 import { INVITE_TTL_MS } from '../lib/invite';
 import { isValidEnd } from '../lib/calendar';
 import { disablePush, notifyPartner } from './push';
 import { countChars, isValidText, LIMITS } from '../lib/text';
-import { entryPhotoUrl, putEntryPhoto, removeEntryPhoto, removeEntryPhotos } from './entryPhotos';
+import { entryPhotoUrl, peekEntryPhotoUrl, putEntryPhoto, removeEntryPhoto, removeEntryPhotos } from './entryPhotos';
 import { sb } from './sbClient';
 import {
   BackendError,
@@ -92,12 +92,15 @@ export function createSupabaseBackend(): Backend {
     if (!id) throw new BackendError('auth', '로그인이 필요해요');
     return id;
   };
-  /** 내 방 id (없으면 'no_room') */
+  /** 내 방 id (없으면 'no_room'). 부를 때마다 묻지 않게 기억한다. 방이 바뀌는 일을 하면 잊는다 (2026-12-16) */
+  let myRoom: { me: string; id: string } | null = null;
   const roomId = async (): Promise<string> => {
     const me = await uid();
+    if (myRoom?.me === me) return myRoom.id;
     const row = ok(await db().from('room_members').select('room_id').eq('user_id', me).maybeSingle());
     if (!row) throw new BackendError('no_room');
-    return row.room_id as string;
+    myRoom = { me, id: row.room_id as string };
+    return myRoom.id;
   };
   const getEntry = async (id: string): Promise<EntryRow> => {
     const row = ok(await db().from('entries').select('*').eq('id', id).maybeSingle());
@@ -119,7 +122,9 @@ export function createSupabaseBackend(): Backend {
 
     // ───────── 로그인 ─────────
     async getUser(): Promise<User | null> {
-      const { data } = await db().auth.getSession();
+      const { data, error } = await db().auth.getSession();
+      // 인터넷이 끊겨 로그인 확인을 못 한 것은 로그아웃이 아니다
+      if (error && isAuthRetryableFetchError(error)) throw new BackendError('network', error.message);
       const u = data.session?.user;
       if (!u) return null;
       const provider = (u.app_metadata?.provider === 'google' ? 'google' : 'kakao') as Provider;
@@ -146,6 +151,7 @@ export function createSupabaseBackend(): Backend {
     async signOut() {
       await disablePush().catch(() => {}); // 로그아웃한 휴대폰으로는 알림이 가지 않게
       await db().auth.signOut({ scope: 'local' });
+      myRoom = null;
     },
 
     // ───────── 사람 ─────────
@@ -176,10 +182,14 @@ export function createSupabaseBackend(): Backend {
 
     // ───────── 방·초대 ─────────
     async getMyRoom(): Promise<RoomInfo | null> {
-      return ok(await db().rpc('get_my_room')) as RoomInfo | null;
+      const me = await uid();
+      const room = ok(await db().rpc('get_my_room')) as RoomInfo | null;
+      myRoom = room ? { me, id: room.id } : null;
+      return room;
     },
     async createRoom(anniversary) {
       if (!isIsoDate(anniversary)) throw new BackendError('invalid', '사귄 날');
+      myRoom = null;
       return ok(await db().rpc('create_room', { anniversary })) as Invite;
     },
     async currentInvite() {
@@ -199,6 +209,7 @@ export function createSupabaseBackend(): Backend {
       return ok(await db().rpc('peek_invite', { token })) as PeekResult;
     },
     async acceptInvite(token) {
+      myRoom = null;
       return ok(await db().rpc('accept_invite', { token })) as PeekResult;
     },
     async switchRoomByInvite(token) {
@@ -206,7 +217,9 @@ export function createSupabaseBackend(): Backend {
       const res = (await backend.peekInvite(token)) as PeekResult;
       if (res.status !== 'other_room' || res.ifFree !== 'ok' || !res.alone) return res;
       await removeEntryPhotos(await roomPhotoPaths(await roomId()));
-      return ok(await db().rpc('switch_room_by_invite', { token })) as PeekResult;
+      const moved = ok(await db().rpc('switch_room_by_invite', { token })) as PeekResult;
+      myRoom = null;
+      return moved;
     },
     async setAnniversary(date) {
       if (!isIsoDate(date)) throw new BackendError('invalid', '사귄 날');
@@ -353,6 +366,7 @@ export function createSupabaseBackend(): Backend {
       return f ? { week: f.week as IsoDate, entryId: f.entry_id, at: ms(f.created_at)! } : null;
     },
     entryPhotoUrl,
+    peekEntryPhotoUrl,
 
     onChange(cb) {
       // 상대가 바꾸면 Realtime으로 알림이 온다 (서버 규칙이 우리 방 것만 보낸다). 여러 개가 한꺼번에 와도 한 번만 다시 읽는다

@@ -248,7 +248,10 @@ export interface BackendV7 {
   answerFront(entryId: string, yes: boolean): Promise<void>;
   /** 그 주 1면 */
   getFront(monday: IsoDate): Promise<Front | null>;
-  entryPhotoUrl(path: string): Promise<string>;
+  /** version: 고친 시각(updatedAt). 사진을 바꾸면 새 주소를 받게 */
+  entryPhotoUrl(path: string, version?: number): Promise<string>;
+  /** 이미 아는 사진 주소면 바로 (2026-12-16) */
+  peekEntryPhotoUrl(path: string, version?: number): string | undefined;
 
   /** 데이터가 바뀌면 부른다 (기기 안 구현: 다른 창에서 저장했을 때). 돌려준 함수로 그만 듣는다 */
   onChange(cb: () => void): () => void;

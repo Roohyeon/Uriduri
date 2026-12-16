@@ -2,7 +2,7 @@
 // 옅은 종이 바탕 위 둥근 흰 상자 묶음. 제호 아래 선 없음. 하단 메뉴 없음.
 // ME(닉네임·성별) · US(사귄 날, 혼자면 초대 링크) · ACCOUNT(로그인 방식·로그아웃) · 맨 아래 작게 방 지우기·탈퇴
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNav } from '../../components/v7/nav';
+import { settingsBack, useNav } from '../../components/v7/nav';
 import { DateWheel, GenderPicker } from '../../components/v7/pickers';
 import { DangerButton, Dialog, IconButton, PrimaryButton, Screen, Sheet, SoftButton, Status } from '../../components/v7/ui';
 import { useInviteShare } from '../../components/v7/useInviteShare';
@@ -48,7 +48,7 @@ export function SettingsScreen({ user, profile, room, onChanged }: { user: User;
     <Screen bg="bg-paper-deep">
       <header className="relative flex shrink-0 items-center justify-center bg-paper pt-3.5 pb-3">
         <div className="absolute top-1/2 left-1 -translate-y-1/2">
-          <IconButton icon="back" label="홈으로" onClick={() => nav({ name: 'news' })} />
+          <IconButton icon="back" label="뒤로" onClick={() => settingsBack.back(nav)} />
         </div>
         <h1 lang="en" translate="no" className="m-0 font-masthead text-masthead font-bold outline-none">
           Settings

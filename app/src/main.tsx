@@ -1,17 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/600.css';
-import '@fontsource/nanum-pen-script/400.css';
 // 종이 신문 리뉴얼 글꼴 (2026-11-23) — 셋 다 SIL OFL 1.1: 상업적 사용·앱 포함 가능, 글꼴 파일 단독 판매만 금지
-import '@fontsource/noto-serif-kr/400.css';
-import '@fontsource/noto-serif-kr/600.css';
+// v7 화면이 쓰는 굵기만 부른다 (2026-12-16 처음 로딩 빠르게). 예전 v6 화면을 다시 쓰면 그 글꼴도 여기서 다시 부른다:
+// noto-serif-kr 400·600, playfair-display 500, gaegu, gowun-dodum, nanum-pen-script, ibm-plex-mono 400·600
 import '@fontsource/noto-serif-kr/700.css';
-import '@fontsource/gaegu/400.css';
-import '@fontsource/playfair-display/500.css'; // 일기면 'Dear Diary' (2026-12-09)
 import '@fontsource/playfair-display/700.css';
-import '@fontsource/gowun-dodum/400.css'; // 기사 글 내용 (2026-12-09)
 import './index.css';
 import App from './App';
 import { resetAllLocal } from './services/local';
